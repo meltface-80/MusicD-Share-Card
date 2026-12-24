@@ -2090,6 +2090,15 @@ was simply not there, however carefully the DIDL was parsed.
   comments first, because the script quotes the broken form on purpose — the
   same rule as the `data.selected` scan that matched the comment explaining its
   own fix.
+- **AND A KEPT COPY MAY NEVER STOP THE THING IT IS A COPY OF, WHICH IS THE SAME
+  RULE A SECOND TIME.** 1.0.30's first CI run passed every test and every check
+  and went red on "Upload test report": the ACCOUNT's artifact storage was full.
+  This repository held none of it. That one step skipped the APK and the image,
+  because both need the job it was in, so nothing would have published until
+  something unrelated was deleted. Every upload is `continue-on-error` now and
+  `check-ci-cache.sh` reads the workflow per step to keep it so. Nothing here
+  downloads an artifact: a release is committed to `dist/`, which is why losing
+  the copy costs nothing.
 - **THE CONTAINER UPDATES ITS OWN CODE, AND IT IS NOT GIVEN THE DOCKER
   SOCKET.** Pulling a real image needs `/var/run/docker.sock`, which is root on
   the host — handed to a process that answers the whole LAN and whose every

@@ -68,6 +68,37 @@ $offenders
   fi
 fi
 
+# AND A KEPT COPY MAY NEVER STOP THE THING IT IS A COPY OF. The same rule, met
+# again: the account's artifact storage filled up and "Upload test report" was
+# refused, on a run whose every test and check had passed. That one red step
+# skipped the APK and the image, because both need the job it was in — so a full
+# drawer somewhere else would have stopped every release until it emptied.
+#
+# Nothing here downloads an artifact. What is published is committed to dist/ or
+# pushed to a registry, and what fails a build is a test. If a job is ever made
+# to read one back, its upload has to be allowed to fail and this should say so.
+#
+# Read per STEP, since the key may sit above or below the line it belongs to.
+uploads=$(sed 's/#.*//' "$WORKFLOW" | awk '
+  function done_step() { if (up) { print (safe ? "safe" : "FATAL line " at) } up = 0; safe = 0 }
+  /^      - / { done_step() }
+  /^  [a-z]/ { done_step() }
+  /uses: *actions\/upload-artifact/ { up = 1; at = NR }
+  /^ +(- )?continue-on-error: *true *$/ { safe = 1 }
+  END { done_step() }')
+
+if [ -n "$uploads" ]; then
+  offenders=$(printf '%s\n' "$uploads" | grep FATAL || true)
+  if [ -n "$offenders" ]; then
+    bad "an artifact upload can fail the build:
+$offenders
+     Add continue-on-error: true to that step. A full storage quota must be a
+     warning; the build it was keeping a copy of has already succeeded."
+  else
+    say "ok   all $(printf '%s\n' "$uploads" | wc -l | tr -d ' ') artifact upload(s) are non-fatal"
+  fi
+fi
+
 if [ "$fail" -ne 0 ]; then
   printf '\nCI cache checks FAILED.\n'
   exit 1
