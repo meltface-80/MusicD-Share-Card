@@ -33,6 +33,17 @@
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!--
+      Roon and Roon ARC, so that Discover can open whichever is installed.
+      Android 11 and later answer "not installed" for any package an app has
+      not named here, which would read as Roon being missing on a phone that
+      has it. The list is RoonApp.PACKAGES, and a test keeps the two in step.
+    -->
+    <queries>
+        <package android:name="com.roon.mobile" />
+        <package android:name="com.roon.onthego" />
+    </queries>
+
     <application
         android:name=".ShareCardApplication"
         android:allowBackup="true"

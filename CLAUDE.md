@@ -1032,6 +1032,33 @@ was simply not there, however carefully the DIDL was parsed.
   `-webkit-touch-callout: none` is set on `a[data-service]` ONLY, because held,
   an iOS link raises a preview sheet instead — and the card image must keep its
   callout, since that menu is the one way an iPhone copies the picture.
+- **AND THEN DISCOVER NEEDED A SCREEN FOR IT, WHICH NARROWS THE RULE ABOVE.**
+  Asked for as "link to a preferred streaming service/app on my phone. Spotify,
+  Qobuz, tidal, Roon etc". A held chip could not carry that: it is a gesture
+  nobody is told about, it needs the service switched on under every card first,
+  and Roon has no chip to hold. So a Discover record LEADS with one button for
+  the chosen app and `showServicePicker` asks which, once; holding a chip still
+  works and still means the same thing. Three decisions in it. **NOBODY HAVING
+  CHOSEN IS NOT QOBUZ.** A suggestion chip has to point somewhere; a button with
+  a service's name on it does not, so it says "Choose your music app". **IT IS
+  NOT FILTERED BY Settings → Services**: that screen is about every card in the
+  house and this is about one device, and a suggestion's link has always worked
+  that way. `/api/extras?service=` builds it, so the encoding rules keep one
+  home, and `/api/qobuz?picked=1` is the one narrow exception to "switched off
+  means not looked up", because without the album id that button lands on the
+  download store. **AND THE RECORD SCREEN NO LONGER WAITS FOR THE LOOKUPS**: it
+  drew nothing until MusicBrainz, Wikipedia and Pitchfork had answered, so on a
+  slow connection a button needing none of them sat behind a spinner.
+- **ROON ON DISCOVER IS "OPEN ROON", AND THE WORDS ARE THE DECISION.** Asked for
+  by name, and there is still no link to an album: re-checked on RoonLabs' own
+  forum, where it is a feature request and `roonarc://` only opens the app. So
+  the button opens the app with the record's name on the clipboard, says so
+  BEFORE it is chosen, and never reads "Find on Roon". `RoonApp` decides which
+  of the two packages goes first (Roon while a Core is paired, ARC otherwise)
+  and what is copied, folded the way the queue folds it. The links row under the
+  card still has no Roon chip, which was asked for and declined twice.
+  **ANDROID 11 ANSWERS "NOT INSTALLED" FOR A PACKAGE THE MANIFEST DOES NOT
+  NAME**, so `<queries>` and `RoonApp.PACKAGES` are held together by a test.
 - **THAT PREFERENCE LIVES IN `localStorage`, AND THAT IS TWO DECISIONS.** It is
   per-DEVICE, so the phone and the iPad across the house may reasonably differ.
   And it keeps every route a read: only three things in this app touch disk and
@@ -2063,6 +2090,15 @@ was simply not there, however carefully the DIDL was parsed.
   comments first, because the script quotes the broken form on purpose — the
   same rule as the `data.selected` scan that matched the comment explaining its
   own fix.
+- **AND A KEPT COPY MAY NEVER STOP THE THING IT IS A COPY OF, WHICH IS THE SAME
+  RULE A SECOND TIME.** 1.0.30's first CI run passed every test and every check
+  and went red on "Upload test report": the ACCOUNT's artifact storage was full.
+  This repository held none of it. That one step skipped the APK and the image,
+  because both need the job it was in, so nothing would have published until
+  something unrelated was deleted. Every upload is `continue-on-error` now and
+  `check-ci-cache.sh` reads the workflow per step to keep it so. Nothing here
+  downloads an artifact: a release is committed to `dist/`, which is why losing
+  the copy costs nothing.
 - **THE CONTAINER UPDATES ITS OWN CODE, AND IT IS NOT GIVEN THE DOCKER
   SOCKET.** Pulling a real image needs `/var/run/docker.sock`, which is root on
   the host — handed to a process that answers the whole LAN and whose every
@@ -2634,6 +2670,40 @@ was simply not there, however carefully the DIDL was parsed.
   hand, and when both are playing a full record the house is what this app is
   for. Naming the zone still reaches it directly, because a named zone is a
   lock rather than a preference.
+- **EXCEPT TO THE PERSON HOLDING IT, WHO OVERTURNED THAT.** "If the music is
+  being played from an app on this phone it must detect it and generate the
+  share card regardless of what's detected on the local network." The rule above
+  is still right for a browser across the house. On LOOPBACK the phone is asked
+  FIRST, through `Sources.here()`, before the ladder and before the chooser, and
+  the house is not consulted at all. It answers only for music coming out of
+  THIS phone: playing, with an act or an album, and not
+  `PLAYBACK_TYPE_REMOTE` — Spotify casting to the kitchen publishes a session
+  here too, and would have captioned the kitchen's record "This device". THAT
+  FIELD IS DOCUMENTED AND NOT OBSERVED; the report says "casting to another
+  device" beside a session that sets it, and an app that does not costs a wrong
+  room name over the right record. A room
+  picked by name is still a lock, and the zone filter still applies.
+- **AND IT IS ASKED BEFORE THE ROOMS ARE LISTED, WHICH WAS THE OTHER HALF.**
+  `load()` awaited `/api/zones` first and that is a discovery sweep, so with no
+  Wi-Fi the phone's own card waited for a network to fail to answer.
+  `?here=1` opens no socket and does not write `preferredZoneId`. Measured in a
+  browser against a network answering in five seconds: the card in under one.
+- **THE APP KNEW EXACTLY WHY IT COULD SEE NOTHING AND SAID SO ONLY IN THE
+  DIAGNOSTICS.** The same report carried the answer: This device switched on,
+  `NOTIFICATION ACCESS IS NOT GRANTED`, and a card area that said nothing was
+  playing to somebody listening to Spotify. No code can grant it. What code can
+  do is open the screen: `grant` is served beside the card, to loopback only,
+  and the page draws two numbered steps with a button each — the app's own
+  switch, and App info for "Allow restricted settings", which Android offers
+  only AFTER it has refused once, so the order is part of the instruction. Under
+  a card from another room it is one line rather than the panel.
+- **THE SHELL TELLS THE PAGE WHEN SOMEBODY COMES BACK FROM THAT SCREEN, AND ONLY
+  THEN.** "Coming back to the app is not a request" stands. `settingsOpened` is
+  set by the button and spent on the next return, and the page looks again only
+  if the steps are still on screen. It is window focus and not an activity
+  result, because Settings may open in its own task and Android then reports
+  "cancelled" as it opens rather than when it closes. UNTESTED ON A DEVICE, as
+  is every line of the bridge.
 - **SPOTIFY'S COVER IS RECONSTRUCTED FROM ITS `content://`, AND I REFUSED THAT
   ONCE BEFORE THE FIELD OVERTURNED IT.** Qobuz's session gives
   `https://static.qobuz.com/...`, which `ArtProxy` allows unchanged on its

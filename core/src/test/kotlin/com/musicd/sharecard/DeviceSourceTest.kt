@@ -259,6 +259,66 @@ class DeviceSourceTest {
         assertEquals(emptyList<String>(), source(granted(qobuz)).artHosts().toList())
     }
 
+    // -------------------------------------- this phone, ahead of the house
+
+    /** Spotify Connect to a speaker: PLAYING here, and heard over there. */
+    private val casting = spotify.copy(remote = true)
+
+    @Test
+    fun `music coming out of this phone is what here answers`() {
+        val here = source(granted(spotify, qobuz)).here()
+        assertEquals("Ensoulment", here?.album)
+        assertEquals("android:this", here?.zoneId)
+    }
+
+    @Test
+    fun `an app steering a speaker is not this phone playing`() {
+        // Answering with it would caption the card "This device" over a record
+        // coming out of the kitchen, which has a source of its own.
+        assertNull(source(granted(casting)).here())
+    }
+
+    @Test
+    fun `a paused app does not speak over a house that is playing`() {
+        assertNull(source(granted(qobuz)).here())
+    }
+
+    @Test
+    fun `a bare title is not worth interrupting the house for`() {
+        // A video, a voice note, a satnav. It still makes a card when it is
+        // all there is; it does not get to go first.
+        val clip = Session(packageName = "org.clips", state = "PLAYING", title = "Clip 12")
+        assertNull(source(granted(clip)).here())
+        assertNotNull(source(granted(clip)).nowPlaying(null))
+    }
+
+    @Test
+    fun `here is silent until Android allows it`() {
+        assertNull(source(Report(Access.DENIED, listOf(spotify))).here())
+        assertNull(source(Report.UNSUPPORTED).here())
+    }
+
+    @Test
+    fun `music on this phone beats an app steering another device`() {
+        // Same state, same quality, and the remote one listed first.
+        val local = qobuz.copy(state = "PLAYING")
+        assertEquals("Dizzy Gillespie", source(granted(casting, local)).nowPlaying(null)?.artist)
+        // And with nothing else, the remote is still an answer: a Chromecast
+        // is spoken to by no source in this app.
+        assertEquals("The The", source(granted(casting)).nowPlaying(null)?.artist)
+    }
+
+    @Test
+    fun `the button and the sentence agree about whether there is anything to do`() {
+        for (report in listOf(Report.DENIED, Report.UNSUPPORTED, granted(spotify))) {
+            for (on in listOf(true, false)) {
+                val it = source(report, enabled = on)
+                assertEquals("$report enabled=$on", it.notice() != null, it.needsAccess())
+            }
+        }
+        assertTrue(source(Report.DENIED, enabled = true).needsAccess())
+    }
+
     // ----------------------------------------------------- the named zone
 
     @Test

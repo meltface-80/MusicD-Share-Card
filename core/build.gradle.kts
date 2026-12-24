@@ -59,6 +59,9 @@ tasks.test {
         fileTree("$rootDir/app/src/main/assets/web") {
             include("**/*.js", "**/*.html", "**/*.css")
         },
-        fileTree("$rootDir/app/src/main/java") { include("**/*.kt") }
+        fileTree("$rootDir/app/src/main/java") { include("**/*.kt") },
+        // RoonAppTest reads this one: a package missing from <queries> is
+        // answered "not installed" on a phone that has it.
+        file("$rootDir/app/src/main/AndroidManifest.xml")
     ).withPropertyName("scannedSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }

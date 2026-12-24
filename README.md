@@ -45,8 +45,17 @@ Cover art comes from the record rather than from the article beside it — the
 picture at the top of a review is usually a press shot, and a press shot under
 an album title is worse than no picture at all.
 
-Tap any sleeve and you get the same row of links the card has: the review it
-came from if it came from one, then Wikipedia, AllMusic and the services.
+Tap any sleeve and the first button is **your** music app: *Find on Spotify*,
+*Find on Qobuz*, *Find on TIDAL*, whichever you chose. It asks the first time,
+**Change app** is beside it, and it is also under **Settings → Music app**. The
+choice is kept on that device, so a phone and an iPad can differ. In the Android
+app **Roon** is on the list too, with one difference worth knowing: Roon
+publishes no link to an album, so the button opens Roon, or Roon ARC when you
+are away from your Core, with the record's name copied ready to paste into its
+search.
+
+Under that is the same row of links the card has: the review it came from if it
+came from one, then Wikipedia, AllMusic and the services.
 
 The screen is remembered for an hour, so switching tabs costs nothing.
 **Refresh** asks again, and on this tab it refreshes this tab.
@@ -74,9 +83,24 @@ the thing that drives your lock screen and Bluetooth buttons — can appear here
 
 It is a room like any other, so it is **switched off until you ask for it**:
 open **Settings → Zones** and turn on *This device*. Android also has to grant
-notification access before the app can see any of it, and the app says so, on
-that screen, once you have switched the room on. iOS gives a third-party app no
-equivalent, so this is Android-only and the container has no such thing at all.
+**notification access** before the app can see any of it, and until it does the
+app shows the two steps with a button for each:
+
+1. **Turn on notification access** opens the switch.
+2. **Only if Android refuses**, which it usually does the first time for an app
+   that did not come from the Play Store: this opens App info, where the three
+   dots at the top have **Allow restricted settings**. Then do step 1 again.
+   Android may ask for this again after an update.
+
+It sees what is playing and never reads a notification. iOS gives a third-party
+app no equivalent, so this is Android-only and the container has no such thing
+at all.
+
+**In the app on that phone, the phone comes first.** While it is playing music
+of its own you get that card straight away, whatever else is on in the house and
+with no Wi-Fi at all; pick another room from the list to see it instead. A phone
+that is only steering a speaker does not count, and a browser on another device
+still sees the whole house.
 
 Every room it can see is in one list, whichever source found it. Leave it on
 **Whatever's playing** and one room playing goes straight to its card. More than

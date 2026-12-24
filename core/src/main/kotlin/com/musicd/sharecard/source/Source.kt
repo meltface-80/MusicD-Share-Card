@@ -69,6 +69,30 @@ interface Source {
 
     /** Re-look for devices. What the Refresh button asks for. */
     fun refresh() {}
+
+    /**
+     * What the device RUNNING this app is playing out of itself, or null.
+     *
+     * Every source but one is asking about somewhere else and says nothing
+     * here. It is separate from [nowPlaying] because it is a separate question:
+     * "what is on in the house" has several right answers, and "what is on the
+     * phone in my hand" has one. See [Sources.here] for why that answer is not
+     * made to compete with a network's.
+     *
+     * It must open no socket. The whole value of it is that it is there before
+     * a discovery sweep has begun.
+     */
+    fun here(): Playing? = null
+
+    /**
+     * This source is switched on and is waiting for a permission only the
+     * person holding the device can give.
+     *
+     * A FLAG BESIDE [notice] AND NOT A REPLACEMENT FOR IT. The sentence is for
+     * anybody looking, including a browser in another room; this is what lets
+     * the page on the device itself offer a button that opens the right screen.
+     */
+    fun needsAccess(): Boolean = false
 }
 
 /*

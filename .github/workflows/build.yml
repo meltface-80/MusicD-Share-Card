@@ -110,8 +110,13 @@ jobs:
       - name: Check a refused cache cannot fail a build
         run: sh tools/check-ci-cache.sh
 
+      # A COPY, SO IT MAY NOT STOP THE BUILD. The account's artifact storage
+      # filled up, this step was refused after every test had passed, and the
+      # APK and the image were skipped because both need this job. The same goes
+      # for the two uploads below; tools/check-ci-cache.sh holds all of them.
       - name: Upload test report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: core-test-report
@@ -229,6 +234,7 @@ jobs:
           echo "apk=$out" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: ${{ steps.debugname.outputs.apk }}
           path: ${{ steps.debugname.outputs.apk }}
@@ -278,6 +284,7 @@ jobs:
           echo "apk=$out" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: ${{ steps.name.outputs.apk }}
           path: ${{ steps.name.outputs.apk }}

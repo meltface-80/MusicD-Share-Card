@@ -76,9 +76,10 @@ class CardApi(
     /**
      * What is playing on the device running this, where it can tell.
      *
-     * A PROBE, NOT A SOURCE: it never reaches a card and has no zone. Null on
-     * any host that cannot see its own audio, which is every host but the
-     * Android app — see [com.musicd.sharecard.device.DeviceAudio].
+     * For the REPORT only. The card asks [com.musicd.sharecard.device
+     * .DeviceSource], which reads the same sessions as a room. Null on any
+     * host that cannot see its own audio, which is every host but the Android
+     * app — see [com.musicd.sharecard.device.DeviceAudio].
      */
     private val deviceAudio: DeviceAudio? = null,
     /**
@@ -478,6 +479,11 @@ class CardApi(
      * card for an idle WiiM came back describing a Roon zone.
      */
     private fun nowPlaying(request: Request): Response {
+        // Taken from the socket, like every trust decision here: the person
+        // asking from loopback is the person holding the device.
+        val onDevice = access.isLoopback(request.remoteAddress)
+        if (request.param("here") == "1") return hereFirst(onDevice)
+
         // EMPTY IS NOT A ZONE. "Whatever's playing" sends no zone at all, and
         // a named one is a lock rather than a hint — see [Sources.inZone].
         val wanted = request.param("zone")?.takeIf { it.isNotBlank() }
@@ -491,9 +497,12 @@ class CardApi(
         // one tile costs a tap and shows nothing the card would not — so that
         // still draws the card, and so does a house where everything is paused.
         if (wanted == null) {
+            // THE PHONE IN YOUR HAND OUTRANKS THE HOUSE, and is asked first so
+            // that the house is not even consulted. See [Sources.here].
+            if (onDevice) sources.here()?.let { return card(it, onDevice, null) }
             val rooms = sources.rooms()
             if (rooms.count { it.playing?.state?.isPlaying == true } > 1) {
-                return Json.obj(chooserJson(rooms))
+                return Json.obj(chooserJson(rooms, onDevice))
             }
         }
 
@@ -502,11 +511,12 @@ class CardApi(
             return Json.obj(
                 JSONObject()
                     .put("playing", false)
-                    .put("reason", reasonForNothing(wanted))
+                    .put("reason", reasonForNothing(wanted, onDevice))
+                    .put("grant", grant(onDevice, wanted))
                     // Something the user can act on beats a description of the
                     // symptom — a first Roon run is not a broken app, it is one
                     // waiting to be let in.
-                    .put("notices", Json.strings(sources.notices()))
+                    .put("notices", Json.strings(sources.notices(onDevice)))
             )
         }
 
@@ -514,6 +524,52 @@ class CardApi(
         // answered this time: "whatever's playing" has to keep meaning that,
         // and pinning it made the next refresh answer about a room the user
         // never chose.
+        return card(playing, onDevice, wanted)
+    }
+
+    /**
+     * IS IT THIS PHONE? — answered at once, before anything is discovered.
+     *
+     * The page asks this before it lists rooms, because listing rooms is a
+     * discovery sweep: nine seconds of silence on a network with no players,
+     * and on mobile data there is no network to have any. Music playing on the
+     * phone needs none of that, so waiting for it was the network deciding
+     * whether the phone got a card.
+     *
+     * IT TOUCHES NOTHING IT DID NOT ANSWER. In particular it does not write
+     * `preferredZoneId`: a room somebody chose before reloading the page is
+     * still their choice, so with one remembered this declines and the ordinary
+     * request that follows answers about that room.
+     */
+    private fun hereFirst(onDevice: Boolean): Response {
+        val chosen = sources.preferredZoneId
+        val playing = if (onDevice) sources.here() else null
+        if (playing != null && (chosen == null || chosen == playing.zoneId)) {
+            return card(playing, onDevice, chosen)
+        }
+        return Json.obj(
+            JSONObject().put("playing", false).put("grant", grant(onDevice, chosen))
+        )
+    }
+
+    /**
+     * Should the page offer the button that opens Android's own screen?
+     *
+     * ONLY TO THE DEVICE ITSELF. The permission is granted by a hand on that
+     * phone, so a browser in another room gets the sentence in `notices` and no
+     * button — the same rule the update bar follows.
+     */
+    private fun grant(onDevice: Boolean, zoneId: String?): Boolean =
+        onDevice && sources.needsAccess(zoneId)
+
+    /**
+     * The answer for a real record, remembered on the way out.
+     *
+     * @param wanted the room that was ASKED for, which decides whether a
+     *   blocked phone is worth mentioning: beside "whatever's playing" it is,
+     *   and beside a card of the Kitchen somebody picked by name it is not.
+     */
+    private fun card(playing: Playing, onDevice: Boolean, wanted: String?): Response {
         /*
          * REMEMBERED AFTER THE ANSWER IS BUILT, NEVER BEFORE IT.
          *
@@ -522,7 +578,9 @@ class CardApi(
          * another thread so that nothing about the card waits on a file. See
          * [PlayHistory] for what is kept and what deliberately is not.
          */
-        val answer = cardJson(playing).put("notices", Json.strings(sources.notices()))
+        val answer = cardJson(playing)
+            .put("notices", Json.strings(sources.notices(onDevice)))
+            .put("grant", grant(onDevice, wanted))
         val artist = playing.artist
         val album = playing.album
         if (artist.isNotBlank()) {
@@ -552,7 +610,7 @@ class CardApi(
      * be full of music. It is that ROOM that is quiet, and saying so is the
      * difference between an answer and a shrug.
      */
-    private fun reasonForNothing(zoneId: String?): String = when {
+    private fun reasonForNothing(zoneId: String?, onDevice: Boolean): String = when {
         /*
          * "NO PLAYERS FOUND" IS A LIE WHEN THE PLAYERS ARE SIMPLY SWITCHED OFF,
          * and it is the worst possible lie here: it sends somebody to the
@@ -565,6 +623,11 @@ class CardApi(
         settingsStore.read().noZonesChosen ->
             "No players found yet. They appear in Settings \u2192 Zones as they answer."
         !sources.anyZones() -> "No players found on the network."
+        // "NOTHING IS PLAYING" IS A LIE WHEN THE APP IS NOT ALLOWED TO LOOK,
+        // and it was told to somebody with Spotify playing in their hand. The
+        // same family as the "no players found" two branches up: name the
+        // cause, or the reader goes looking for a different one.
+        grant(onDevice, zoneId) -> "Android is not letting this app see what your phone is playing."
         zoneId == null -> "Nothing is playing."
         else -> {
             val name = sources.zones().firstOrNull { it.id == zoneId }?.name
@@ -584,7 +647,10 @@ class CardApi(
      * answer. A grid of only the live rooms reads as the others having dropped
      * off the network.
      */
-    internal fun chooserJson(rooms: List<Room>): JSONObject = JSONObject()
+    internal fun chooserJson(
+        rooms: List<Room>,
+        onDevice: Boolean = false
+    ): JSONObject = JSONObject()
         .put("choose", true)
         // The page hides the card's own rows on this, and they have nothing to
         // act on, so say plainly there is no card rather than leaving it out.
@@ -606,7 +672,8 @@ class CardApi(
                 }
             )
         )
-        .put("notices", Json.strings(sources.notices()))
+        .put("notices", Json.strings(sources.notices(onDevice)))
+        .put("grant", grant(onDevice, null))
 
     /**
      * The card payload.
@@ -759,6 +826,24 @@ class CardApi(
             chip(Reviews.ALLMUSIC_ARTIST, Reviews.artistUrl(artist))
         }
 
+        /*
+         * THE ONE SERVICE THIS PHONE HAS SAID IT USES, for Discover's button.
+         *
+         * NOT FILTERED BY Settings -> Services, unlike the row of links below.
+         * That screen says which chips sit under every card in the house; this
+         * is one device saying where IT listens, and a suggestion's link has
+         * always worked the same way. Making somebody switch a service on in
+         * one place before they could choose it in another would be a dead end
+         * with nothing on the screen to explain it.
+         *
+         * Built here for the reason [linkFor] is: the storefront and encoding
+         * rules live in [StreamingLinks] with a test each. A name nobody knows
+         * gets nothing, never somebody else's service.
+         */
+        val preferred = request.param("service")?.let { wanted ->
+            StreamingLinks.forAlbum(artist, album).firstOrNull { it.service == wanted }
+        }
+
         return Json.obj(
             JSONObject()
                 .put("release", extras?.year?.toString() ?: JSONObject.NULL)
@@ -798,6 +883,15 @@ class CardApi(
                                     .put("url", it.url)
                             }
                     )
+                )
+                .put(
+                    "preferred",
+                    preferred?.let {
+                        JSONObject()
+                            .put("service", it.service)
+                            .put("name", it.name)
+                            .put("url", it.url)
+                    } ?: JSONObject.NULL
                 )
                 // The page shows nothing different for a cached miss than for a
                 // lookup never made, but the distinction is what tells a
@@ -988,8 +1082,15 @@ class CardApi(
          * off www.qobuz.com behind a rate gate to resolve a real album id. So
          * turning Qobuz off in Settings has to stop the REQUEST, not just hide
          * the chip it would have upgraded.
+         *
+         * `picked=1` IS THE EXCEPTION AND IT IS NARROW: this device chose Qobuz
+         * as the app Discover opens records in, and one record is open. Without
+         * the album's id that button lands on Qobuz's download store, which is
+         * the failure this whole route exists for. It is one lookup for a
+         * record somebody tapped, never one per card.
          */
-        if (!enabledServices.serviceEnabled("qobuz")) {
+        val picked = request.param("picked") == "1"
+        if (!picked && !enabledServices.serviceEnabled("qobuz")) {
             return Json.obj(JSONObject().put("url", JSONObject.NULL))
         }
         val q = qobuz ?: return Json.obj(JSONObject().put("url", JSONObject.NULL))

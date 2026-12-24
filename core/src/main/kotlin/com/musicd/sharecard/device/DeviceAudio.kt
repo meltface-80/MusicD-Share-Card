@@ -72,7 +72,14 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
         /** `METADATA_KEY_ALBUM_ART_URI`, or empty. */
         val artUri: String = "",
         /** `"640x640"` where a bitmap was attached, else empty. */
-        val artBitmap: String = ""
+        val artBitmap: String = "",
+        /**
+         * The app is a REMOTE CONTROL: Android says the sound is coming out of
+         * something else (`PLAYBACK_TYPE_REMOTE`). Spotify Connect to a speaker
+         * is the ordinary case — the session on the phone still says PLAYING
+         * and still names the record, and none of it is this phone's audio.
+         */
+        val remote: Boolean = false
     )
 
     /**
@@ -257,7 +264,10 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
                 .filter { it.isNotBlank() }
                 .joinToString(" / ")
                 .ifEmpty { "nothing described" }
-            return "  $who - $state: $record - art: ${artNote(session)}"
+            // Said in the line because it decides who gets the card: a phone
+            // steering a speaker is not a phone playing music.
+            val where = if (session.remote) " (casting to another device)" else ""
+            return "  $who - $state$where: $record - art: ${artNote(session)}"
         }
 
         /**

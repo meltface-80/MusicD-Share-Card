@@ -111,14 +111,18 @@ object StreamingLinks {
     /*
      * The four that are NOT inherited, and what is known about each.
      *
-     * TIDAL — tidal.com/search?q=. Its apps claim tidal.com but only a listed
-     * set of paths, and /search is not among them, so this reaches the browser.
-     * Inherited and confirmed working in MusicD Remote Lite.
+     * TIDAL — tidal.com/search?q=. This said /search was not among the paths
+     * its apps claim, so it reached the browser. NO LONGER: read off tidal.com
+     * itself in December 2026, the iOS list names /search and the Android
+     * file claims every path but one carrying ?noapp=true. So this should open
+     * in the app now, on a screen it has — and if a phone ever shows TIDAL's
+     * home screen instead, noapp=true is their own way to ask for the browser.
      *
      * SPOTIFY — open.spotify.com/search/<q>. The query is a PATH segment, not
      * a parameter, which is Spotify's own shape for it. Their apps claim
-     * open.spotify.com on both platforms and do have a search screen, so this
-     * should open in the app; a browser gets the web player's search.
+     * open.spotify.com on both platforms, and the iOS list names everything
+     * under /search/, so this should open in the app; a browser gets the web
+     * player's search.
      *
      * APPLE MUSIC — music.apple.com/search?term=. No storefront segment: Apple
      * redirects a storefront-less URL to the visitor's own, which avoids

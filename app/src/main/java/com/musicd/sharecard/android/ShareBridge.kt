@@ -3,13 +3,18 @@ package com.musicd.sharecard.android
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Base64
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.core.content.FileProvider
+import com.musicd.sharecard.roon.RoonApp
 import java.io.File
 
 /**
@@ -42,7 +47,11 @@ import java.io.File
  * API" is the shell's problem to solve, not something to branch on in shared
  * JavaScript.
  */
-class ShareBridge(private val activity: Activity) {
+class ShareBridge(
+    private val activity: Activity,
+    /** A Settings screen was opened from the page; see MainActivity. */
+    private val onSettingsOpened: () -> Unit = {}
+) {
 
     companion object {
         private const val TAG = "ShareBridge"
@@ -196,6 +205,85 @@ class ShareBridge(private val activity: Activity) {
                 Log.w(TAG, "share failed", e)
             }
         }
+    }
+
+    /**
+     * Android's switch for "let this app see what is playing", as near to it as
+     * this version of Android will go.
+     *
+     * THREE DOORS, MOST DIRECT FIRST. From Android 11 one app's own switch can
+     * be opened directly; before that there is only the list of every app; and
+     * a build of Android that carries neither still has the app's own page. The
+     * path in words has been on the screen all along, and it is four levels
+     * deep in a menu every manufacturer rearranges.
+     *
+     * NOT TESTED. There is no device in this repository.
+     */
+    @JavascriptInterface
+    fun openNotificationAccess() {
+        val doors = ArrayList<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            doors += Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(activity, MediaAccess::class.java).flattenToString()
+            )
+        }
+        doors += Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        doors += appInfo()
+        openFirst(doors)
+    }
+
+    /**
+     * This app's own page in Settings, which is where "Allow restricted
+     * settings" hides — behind the three dots, and only once Android has
+     * refused the switch above.
+     */
+    @JavascriptInterface
+    fun openAppInfo() = openFirst(listOf(appInfo()))
+
+    private fun appInfo() = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", activity.packageName, null)
+    )
+
+    /** Somewhere the answer may change, so the page is asked to look again. */
+    private fun openFirst(doors: List<Intent>) {
+        activity.runOnUiThread {
+            for (door in doors) {
+                try {
+                    activity.startActivity(door)
+                    onSettingsOpened()
+                    return@runOnUiThread
+                } catch (e: Exception) {
+                    Log.w(TAG, "nothing here opens ${door.action}", e)
+                }
+            }
+        }
+    }
+
+    /**
+     * Open whichever Roon app is installed, with the record's name ready to
+     * paste. False when neither is, so the page can say so.
+     *
+     * NOT A LINK TO THE RECORD, because Roon has none — see [RoonApp], which
+     * also decides which app is tried first and what is copied.
+     */
+    @JavascriptInterface
+    fun openRoon(artist: String, album: String): Boolean {
+        val coreHere = CardService.instance?.app?.roon?.isPaired == true
+        for (name in RoonApp.order(coreHere)) {
+            try {
+                val launch = activity.packageManager.getLaunchIntentForPackage(name) ?: continue
+                copyText(RoonApp.searchText(artist, album))
+                activity.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                LinkLog.note("$name -> opened (Roon takes no link to a record)")
+                return true
+            } catch (e: Exception) {
+                Log.w(TAG, "$name would not open", e)
+            }
+        }
+        LinkLog.note("Roon -> neither app could be opened")
+        return false
     }
 
     /** A share cache holding exactly the file being shared right now. */
