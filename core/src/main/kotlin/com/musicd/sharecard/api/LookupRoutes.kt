@@ -72,9 +72,21 @@ internal class LookupRoutes(
                     JSONArray(links.filter { chosen.serviceEnabled(it.service) }.map(::linkJson))
                 )
                 .put("preferred", preferred?.let(::linkJson) ?: JSONObject.NULL)
-                .put("cached", fast)
+                .put("whole", !fast || nothingLeftToAsk(chosen, extras, album, artist))
         )
     }
+
+    /**
+     * Whether asking again without `fast` could add anything. A source switched on
+     * after this record was remembered has not been asked about it yet.
+     */
+    private fun nothingLeftToAsk(
+        chosen: Settings,
+        extras: Metadata.AlbumExtras?,
+        album: String,
+        artist: String
+    ): Boolean = extras != null &&
+        (!chosen.reviewEnabled(Reviews.PITCHFORK) || pitchfork.hasLookedUp(album, artist))
 
     /**
      * The chips that are only a link, so they cost no lookup. A label is always a

@@ -65,6 +65,7 @@ function extras(house, u) {
     reading: [{ name: "AllMusic", url: "https://www.allmusic.com/x" }],
     links: links.filter((l) => (house.on || []).includes(l.service)),
     preferred: links.find((l) => l.service === u.searchParams.get("service")) || null,
+    whole: !fast,
     ...house.extras
   };
 }

@@ -26,6 +26,7 @@ What changed in each version, newest first. Versions before 1.0.30 are in the
 - From another device in the house, saving that file needs the PIN, because it says
   what has been played.
 - Records on Discover are the size of their sleeves again when there are only a few.
+- Switching Pitchfork on now adds the score to records you had already seen, too.
 
 ## 1.0.31
 

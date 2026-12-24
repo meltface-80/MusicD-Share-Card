@@ -32,7 +32,7 @@ export async function buildCard(mine, playing) {
   // to other people's servers, so it is not waited for to the end.
   const known = await lookUp("/api/extras?fast=1&" + params);
   if (mine !== state.token) return;
-  if (known.release && known.bio && known.genres.length) {
+  if (known.whole) {
     await paint(mine, playing, known);
     return;
   }

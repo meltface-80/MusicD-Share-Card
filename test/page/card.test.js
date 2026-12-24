@@ -38,6 +38,20 @@ test("the card says the date, the record, the act, its genres and the review", a
   assert.deepEqual(page.faults, []);
 });
 
+test("a score not looked up before is added to a card that was remembered", async () => {
+  const known = { release: "1991-09-23", bio: "An album.", genres: ["Rock"], reading: [], links: [] };
+  const page = await app.open({ ...record, answer: (_, u) => u.pathname !== "/api/extras" ? undefined :
+    { json: u.searchParams.get("fast") ? { ...known, whole: false } : { ...known, score: 9.4, whole: true } }
+  }, { before: spyOnCanvas });
+  await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("9.4"));
+});
+
+test("a card remembered whole is not looked up again", async () => {
+  const page = await app.open({ ...record, extras: { whole: true } });
+  await page.waitForSelector("#similar a");
+  assert.deepEqual(app.asked.filter((a) => a.startsWith("GET /api/extras") && !a.includes("fast=1")), []);
+});
+
 test("in the app, Copy hands over the picture on screen and says so", async () => {
   const page = await app.open(record);
   await page.waitForSelector("#actions button");

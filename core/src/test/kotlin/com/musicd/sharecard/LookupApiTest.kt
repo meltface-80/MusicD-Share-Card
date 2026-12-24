@@ -1,13 +1,13 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.metadataHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,9 +46,8 @@ class LookupApiTest {
     @Test
     fun `extras answers from cache without opening a socket when fast is set`() {
         val body = api.get("/api/extras", record("Spiderland", "Slint")).json
-        assertTrue(body.getBoolean("cached"))
         assertTrue(body.isNull("release"))
-        assertNotNull(body)
+        assertFalse("so the page asks again, and waits", body.getBoolean("whole"))
     }
 
     @Test
@@ -89,6 +88,21 @@ class LookupApiTest {
         assertEquals("1991-09-16", body.getString("release"))
         // A link must never arrive without the words it is the source of.
         assertTrue(body.getString("bio").isNotEmpty())
+    }
+
+    @Test
+    fun `a record remembered before Pitchfork was switched on is asked about again`() {
+        val key = Normalize.text("Spiderland") + "||" + Normalize.text("Slint")
+        val facts = shelfWith("extras", key to JSONObject().put("v", 4).put("date", "1991-03-27").toString())
+        fun whole(shelf: CacheStore) =
+            TwoRooms().api(shelf).get("/api/extras", record("Spiderland", "Slint")).json.getBoolean("whole")
+
+        assertFalse("nobody has asked Pitchfork", whole(facts))
+        val noReview = shelfWith("reviews", key to "[]")
+        val both = object : CacheStore by facts {
+            override fun load(namespace: String) = facts.load(namespace) + noReview.load(namespace)
+        }
+        assertTrue("it was asked and has no review", whole(both))
     }
 
     /**

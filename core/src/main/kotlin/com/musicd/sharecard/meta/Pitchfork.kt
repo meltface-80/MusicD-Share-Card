@@ -64,6 +64,10 @@ class Pitchfork(
     fun cachedReviewFor(title: String, credit: String): Review? =
         cache.peek(key(title, Normalize.primaryArtist(credit)))?.firstOrNull()
 
+    /** Whether this record has been looked up lately, whatever was found. */
+    fun hasLookedUp(title: String, credit: String): Boolean =
+        cache.peek(key(title, Normalize.primaryArtist(credit))) != null
+
     /** The last few lookups, for /api/debug. */
     fun attempts(): List<String> = notes.all()
 

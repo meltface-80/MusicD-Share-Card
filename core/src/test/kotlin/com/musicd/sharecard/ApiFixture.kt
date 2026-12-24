@@ -50,7 +50,7 @@ internal fun cardApi(
 ): CardApi {
     val http = metadataHttpClient()
     return CardApi(
-        sources, Metadata(http, "test", shelf), Pitchfork(http, "test"), ArtProxy(http),
+        sources, Metadata(http, "test", shelf), Pitchfork(http, "test", store = shelf), ArtProxy(http),
         assets, "1.0.0",
         hostNotes = hostNotes, webhooks = webhooks, updater = updater, qobuz = qobuz,
         similar = similar, settingsStore = settings, roonBrowse = roonBrowse,

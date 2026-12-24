@@ -16,12 +16,13 @@
  * @property {Link[]} reading
  * @property {Link[]} links
  * @property {Link | null} preferred
+ * @property {boolean} whole nothing more is to be found by asking again
  */
 
 /** @type {Extras} */
 export const EMPTY = {
   release: "", bio: "", bioSource: "", bioUrl: "", genres: [], score: null,
-  isBestNewMusic: false, reviewUrl: "", reading: [], links: [], preferred: null
+  isBestNewMusic: false, reviewUrl: "", reading: [], links: [], preferred: null, whole: false
 };
 
 /** @param {any} j @returns {Extras} */
@@ -39,7 +40,8 @@ export function extrasOf(j) {
     reviewUrl: answer.reviewUrl || "",
     reading: list(answer.reading).filter((r) => r && r.url && r.name),
     links: list(answer.links).filter((l) => l && l.url && l.name),
-    preferred: answer.preferred || null
+    preferred: answer.preferred || null,
+    whole: !!answer.whole
   };
 }
 
@@ -60,7 +62,8 @@ export function merge(a, b) {
     reviewUrl: b.reviewUrl || a.reviewUrl,
     reading: b.reading.length ? b.reading : a.reading,
     links: b.links.length ? b.links : a.links,
-    preferred: b.preferred || a.preferred
+    preferred: b.preferred || a.preferred,
+    whole: b.whole || a.whole
   };
 }
 
