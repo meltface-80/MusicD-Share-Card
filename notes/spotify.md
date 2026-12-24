@@ -30,6 +30,14 @@ The owner wanted both, and chooses in Settings.
 - A playlist, a radio and a shuffled album have no end to add to and are refused with the
   reason. The page then opens the record in Spotify, as it did before.
 
+## Which taps add
+
+- A suggestion goes to the room's own queue first, where it has one (Roon, Lyrion). Then it goes
+  to Spotify, if that is the app it would open in. Discover has no room and does the second only.
+- Seen: Spotify playing to a WiiM is the WiiM's room on the card, by UPnP. So the room cannot say
+  whether Spotify is what is playing, and Spotify is asked when the tap comes.
+- A device that would need the PIN is not offered it. Its button opens Spotify.
+
 ## Hearing the last song
 
 - `SongWatcher` is told by Android when Spotify's media session changes its song. Nothing asks

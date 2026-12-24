@@ -121,7 +121,7 @@ internal class LookupRoutes(
     }
 
     /** Where a tap adds the record instead of opening the service, or null where it only opens it. */
-    private fun queueFor(service: String, request: Request): String? =
+    private fun queueFor(service: String?, request: Request): String? =
         if (service == DeviceSource.SPOTIFY) queue.spotifyZone(request) else null
 
     private fun linkJson(link: StreamingLinks.Link): JSONObject = JSONObject()
@@ -166,16 +166,19 @@ internal class LookupRoutes(
         return Json.obj(
             JSONObject()
                 .put("cached", fast)
-                .put("acts", JSONArray(records.orEmpty().take(Alike.SHOWN).map { suggestion(it, service, reviewed) }))
+                .put("acts", JSONArray(records.orEmpty().take(Alike.SHOWN).map {
+                    val link = linkFor(it.artist, it.album, service)
+                    suggestion(it, link, reviewed).putOrNull("queue", queueFor(link?.service, request))
+                }))
         )
     }
 
     /** Its review is AllMusic's, the one link that can be built without a lookup. */
-    private fun suggestion(record: Alike.Record, service: String, reviewed: Boolean) = JSONObject()
+    private fun suggestion(record: Alike.Record, link: StreamingLinks.Link?, reviewed: Boolean) = JSONObject()
         .put("name", record.artist)
         .putOrNull("album", record.album)
         .put("year", record.year ?: JSONObject.NULL)
-        .putOrNull("url", linkFor(record.artist, record.album, service))
+        .putOrNull("url", link?.url)
         .putOrNull(
             "review",
             record.album?.takeIf { reviewed }?.let { Reviews.albumUrl(record.artist, it) }
@@ -186,8 +189,8 @@ internal class LookupRoutes(
      * A search on the service the page asked for, or on the first one when it named
      * none this app knows. An act with no record named is searched for by name.
      */
-    private fun linkFor(act: String, album: String?, service: String): String? {
+    private fun linkFor(act: String, album: String?, service: String): StreamingLinks.Link? {
         val links = StreamingLinks.forAlbum(act, album ?: act)
-        return (links.firstOrNull { it.service == service } ?: links.firstOrNull())?.url
+        return links.firstOrNull { it.service == service } ?: links.firstOrNull()
     }
 }

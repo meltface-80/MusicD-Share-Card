@@ -266,7 +266,8 @@ are the ones ListenBrainz and Deezer put closest to this one, and the album is t
 theirs that most people on MusicBrainz file under the same styles as this record. No account
 and no key.
 
-They open in the first app chosen under **Settings → Music apps**. **Hold a service
+They open in the first app chosen under **Settings → Music apps**. If that is Spotify and it is
+connected, a tap adds the record to it instead, whichever room the card is from. **Hold a service
 chip** under the card — Qobuz, TIDAL, whichever — to put that one first. It takes a
 tick, and it's remembered per device, so your phone and the iPad can differ.
 
