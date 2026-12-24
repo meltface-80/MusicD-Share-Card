@@ -14,6 +14,7 @@ import com.musicd.sharecard.spotify.OnDevice
 import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyRefused
 import com.musicd.sharecard.spotify.SpotifyRemote
+import com.musicd.sharecard.spotify.SpotifyRemote.Dial
 import com.musicd.sharecard.spotify.SpotifyRemote.Outcome
 import com.musicd.sharecard.spotify.SpotifyRemote.Press
 import com.musicd.sharecard.spotify.SpotifySource.Companion.asPlaying
@@ -33,15 +34,16 @@ internal class PlayerRoutes(
     private class Named(val album: String, val artist: String)
 
     /**
-     * The buttons for the record on the card, or `shown: false` where they would act on something
-     * else: on another record, or for somebody who may not press them.
+     * The buttons for the record that is shown, and how far its song is, or `shown: false` where
+     * they would act on something else: on another record, or for somebody who may not press them.
+     * `heard` is the song this phone has just told of, and `playing` whether it said that it plays.
      *
-     * With nothing active there is still something to resume, if the card came from Spotify.
+     * With nothing active there is still something to resume, if the record came from Spotify.
      */
     fun read(request: Request): Response {
         val remote = spotify?.takeIf { it.connected && access.mayConfigure(request) }?.remote ?: return hidden()
         val now = try {
-            remote.look()
+            remote.look(request.param("heard").orEmpty(), request.param("playing")?.let { it == "1" })
         } catch (e: SpotifyRefused) {
             Log.i(API_TAG, "no buttons for Spotify: ${e.why}")
             return hidden()
@@ -58,14 +60,34 @@ internal class PlayerRoutes(
 
     private fun hidden(): Response = Json.obj(JSONObject().put("shown", false))
 
+    /** The songs that are still to come, and the records that wait behind them. */
+    fun queue(request: Request): Response = access.guard(request) {
+        connected(spotify) { spotify ->
+            val next = spotify.player.next().map { song ->
+                JSONObject().put("uri", song.uri).put("title", song.title).put("artist", song.artist)
+                    .put("album", song.album).put("lengthMs", song.lengthMs)
+                    .putOrNull("art", song.artUrl.takeIf { it.isNotEmpty() }?.let(::artLink))
+            }
+            val waiting = spotify.state.waiting.map { JSONObject().put("album", it.album).put("artist", it.artist) }
+            Json.obj(JSONObject().put("next", Json.array(next)).put("waiting", Json.array(waiting)))
+        }
+    }
+
     /** What the music can be sent to. Somebody's own devices, so not for the whole house. */
     fun devices(request: Request): Response = access.guard(request) {
         connected(spotify) { Json.obj(JSONObject().put("devices", listed(it.remote.devices()))) }
     }
 
     fun press(request: Request): Response = with(request) { spotify, body ->
-        val press = Press.of(body.str("do")) ?: return@with Json.error(400, "There is no such button.")
-        answer(request, spotify.remote.press(press, body.strOrNull("device")), named(body))
+        val what = body.str("do")
+        val dial = Dial.of(what)?.takeIf { it.takes(body.str("to")) }
+        val press = Press.of(what)
+        val outcome = when {
+            dial != null -> spotify.remote.set(dial, body.str("to"))
+            press != null -> spotify.remote.press(press, body.strOrNull("device"))
+            else -> return@with Json.error(400, "There is no such button.")
+        }
+        answer(request, outcome, named(body))
     }
 
     fun move(request: Request): Response = with(request) { spotify, body ->
@@ -130,10 +152,23 @@ internal class PlayerRoutes(
             .put("shown", true)
             .put("playing", on?.playing == true)
             .put("device", device?.name.orEmpty())
+            .put("track", on?.track.orEmpty())
+            .put("atMs", on?.atMs ?: 0)
+            .put("lengthMs", on?.lengthMs ?: 0)
+            .put("shuffle", on?.shuffled == true)
+            .put("repeat", on?.repeat ?: "off")
+            .put("volume", device?.volume ?: JSONObject.NULL)
+            .put("sets", Json.strings(DIALS.filter { (dial, _) -> canSet(dial, device, on) }.map { it.key.wire }))
             .put("buttons", Json.array(drawn.map { press ->
                 JSONObject().put("do", press.wire).put("can", REFUSALS[press] !in on?.cannot.orEmpty())
             }))
             .putOrNull("why", device?.takeIf { it.restricted }?.let(SpotifyRemote::notLetInto))
+    }
+
+    private fun canSet(dial: Dial, device: Device?, on: OnDevice?): Boolean = when {
+        on == null || device == null || device.restricted -> false
+        dial == Dial.VOLUME -> device.volume != null
+        else -> DIALS.getValue(dial).none(on.cannot::contains)
     }
 
     private fun listed(devices: List<Device>) = Json.array(devices.map {
@@ -143,5 +178,11 @@ internal class PlayerRoutes(
     private companion object {
         /** What Spotify calls the skips that it would refuse. */
         val REFUSALS = mapOf(Press.PREVIOUS to "skipping_prev", Press.NEXT to "skipping_next")
+
+        /** And the settings. */
+        val DIALS = mapOf(
+            Dial.SEEK to listOf("seeking"), Dial.VOLUME to emptyList(), Dial.SHUFFLE to listOf("toggling_shuffle"),
+            Dial.REPEAT to listOf("toggling_repeat_context", "toggling_repeat_track")
+        )
     }
 }

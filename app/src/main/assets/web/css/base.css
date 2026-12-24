@@ -56,9 +56,12 @@ body {
   width: 100%;
   max-width: 980px;
   margin: 0 auto;
-  padding: 14px calc(16px + env(safe-area-inset-right))
-    calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  padding: 14px calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));
 }
+/* With nothing over it, it keeps clear of the clock and the camera itself. */
+.bar.hidden + .update.hidden + .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
+.bar.hidden + .update.hidden + .wrap.edge { padding-top: env(safe-area-inset-top); }
+.bar.hidden + .update { padding-top: calc(10px + env(safe-area-inset-top)); }
 
 .hidden { display: none !important; }
 

@@ -96,6 +96,7 @@ const ANSWERS = {
   }),
   "/api/new": () => ({ picks: PICKS }),
   "/api/spotify/player": () => ({ shown: false }),
+  "/api/changes": () => ({ have: 0, follows: false }),
   "/api/genres": () => ({ genres: GENRES, decades: [1970, 1980, 1990, 2000, 2010, 2020] }),
   "/api/update/status": () => ({ onDevice: true, current: "1.0.99", available: false,
     latest: null, blocked: null, phase: { name: "idle", error: null } }),
@@ -166,6 +167,10 @@ export async function start() {
       if (before) await page.addInitScript(before);
       await page.goto(`http://127.0.0.1:${address.port}/`);
       return page;
+    },
+    /** Close every page, so that none goes on asking in the next test. */
+    async leave() {
+      for (const context of browser.contexts()) await context.close();
     },
     async stop() {
       await browser.close();

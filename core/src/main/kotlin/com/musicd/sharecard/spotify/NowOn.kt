@@ -1,11 +1,17 @@
 package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.bool
+import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.SoundQuality
 import com.musicd.sharecard.str
 import org.json.JSONObject
 
 /** The songs that come after this one. [queued] when they come out of Spotify's own queue. */
 internal data class Next(val songs: List<String>, val queued: Boolean)
+
+/** Whether the song this phone has [heard] is the one Spotify [told]. It is when none was heard. */
+internal fun isSameSong(heard: String, told: String): Boolean =
+    heard.isBlank() || Normalize.text(SoundQuality.strip(heard)) == Normalize.text(told)
 
 /** What Spotify says it is playing, at one moment. */
 internal data class NowOn(

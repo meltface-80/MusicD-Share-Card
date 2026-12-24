@@ -176,7 +176,7 @@ test("going back does not look again, and Refresh does without leaving", async (
   await page.click("text=Back to Discover");
   await page.waitForSelector(".newtile");
   assert.deepEqual(app.asked.filter((a) => a.includes("/api/new")), ["GET /api/new?have=0"]);
-  await page.click("#refresh");
+  await page.click(".focus-pill.again");
   await pause(300);
   assert.ok(app.asked.includes("GET /api/new?refresh=1&have=0"));
   assert.ok(!app.asked.some((a) => a.includes("/api/now-playing") || a.includes("/api/zones")), app.asked.join("\n"));

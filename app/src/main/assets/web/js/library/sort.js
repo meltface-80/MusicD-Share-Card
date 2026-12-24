@@ -1,13 +1,13 @@
 // @ts-check
 /* Sort by: the ways to order a shelf. */
 import { bind, stage } from "../dom.js";
-import { claimStage, panel, selectTab } from "../stage.js";
+import { claimStage, panel, selectScreen } from "../stage.js";
 import { ORDERS, arrow, currentView, setView, sorted } from "./view.js";
 
 /** @param {string} shelf @param {() => void} show go back to the shelf as it now is */
 export function showSort(shelf, show) {
   claimStage();
-  selectTab("library");
+  selectScreen("library");
   const view = currentView(shelf);
   const rows = ORDERS[shelf].map((order) => {
     const isOn = order.id === view.sort;

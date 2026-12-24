@@ -3,7 +3,7 @@
 import { button, errEl, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson } from "../net.js";
-import { claimStage, clearCardRows, selectTab, showNode, spinnerHtml } from "../stage.js";
+import { claimStage, clearCardRows, selectScreen, showNode, spinnerHtml } from "../stage.js";
 import { recall, remember } from "../storage.js";
 import { element, says, tile } from "../tiles.js";
 import { count } from "../focus/choices.js";
@@ -59,7 +59,7 @@ export function forgetLibrary() {
 export async function showLibrary(force) {
   const mine = claimStage();
   clearCardRows();
-  selectTab("library");
+  selectScreen("library");
   const shelf = recall(SHELF_KEY) === "playlists" ? "playlists" : "albums";
   const query = viewQuery(currentView(shelf));
   const typed = wall?.shelf === shelf ? wall.search.value : "";
@@ -69,7 +69,7 @@ export async function showLibrary(force) {
   here.node.firstElementChild?.replaceWith(libraryBar(shelf, here.search, (id) => {
     remember(SHELF_KEY, id);
     showLibrary(false);
-  }));
+  }, () => showLibrary(true)));
   showNode(here.node);
   stage.scrollTop = here.top;
   stage.onscroll = () => {

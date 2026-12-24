@@ -3,7 +3,7 @@
 import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText } from "../net.js";
-import { claimStage, panel, selectTab } from "../stage.js";
+import { claimStage, panel, selectScreen } from "../stage.js";
 import { toChooseFrom } from "../focus/kept.js";
 import { asItIs, currentView, marks, sameView, setView, viewInWords } from "./view.js";
 
@@ -14,7 +14,7 @@ const NONE = "Choose a focus and an order for your albums, and then keep them he
 /** @param {() => void} show go back to the albums as they now are */
 export async function showBookmarks(show) {
   const mine = claimStage();
-  selectTab("library");
+  selectScreen("library");
   try {
     const { genres } = await toChooseFrom();
     if (mine === state.token) draw(genres, show);

@@ -3,7 +3,7 @@
 import { errEl, escapeHtml } from "./dom.js";
 import { state } from "./state.js";
 import { errorText, getJson } from "./net.js";
-import { claimStage, clearCardRows, selectTab, showNode, spinnerHtml } from "./stage.js";
+import { claimStage, clearCardRows, selectScreen, showNode, spinnerHtml } from "./stage.js";
 import { focusBar } from "./focus/bar.js";
 import { asQuery, count } from "./focus/choices.js";
 import { currentFocus } from "./focus/kept.js";
@@ -20,7 +20,7 @@ import { showRecord } from "./record.js";
 export async function showNewMusic(force) {
   const mine = claimStage();
   clearCardRows();
-  selectTab("new");
+  selectScreen("new");
   const wall = drawWall();
   const focus = asQuery(currentFocus());
   /** @type {Answer} */
@@ -51,7 +51,7 @@ export async function showNewMusic(force) {
 function drawWall() {
   const wall = element('<div class="newwall"><div class="newgrid"></div><div class="newwall-end"></div></div>');
   const [grid, end] = wall.children;
-  wall.prepend(focusBar(() => showNewMusic(false)));
+  wall.prepend(focusBar(() => showNewMusic(false), () => showNewMusic(true)));
   end.innerHTML = spinnerHtml("Looking for music…");
   showNode(wall);
   wall.querySelector(".bookmark.on")?.scrollIntoView({ block: "nearest", inline: "center" });

@@ -17,16 +17,21 @@ anywhere.
 
 Under the card it links to the **Wikipedia** article and to the music apps you use.
 
-Everything fits one screen — card, buttons, links, suggestions — and the page
-does not scroll. The card stays put until you press **Refresh**; leaving the app
-and coming back does not throw it away.
+The row at the foot of the screen has everything: **Playing**, **Library**, **Discover** and
+**Settings**. With [Spotify connected](#adding-to-spotify), Playing is a player with the queue behind it,
+and the button at its top right makes the card. Without it, Playing is the card.
 
-<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, Copy image, Spotify's buttons, links to read about it and to hear it, and three suggestions">
+<p>
+  <img src="docs/screenshots/playing.jpg" width="330" alt="Now playing: a large sleeve, the song, the artist and the album, how far the song is, shuffle, back, pause, next and repeat, and under them the player, a heart and the volume">
+  <img src="docs/screenshots/app.jpg" width="330" alt="The share card: the room it is playing in, Copy image, links to read about it and to hear it, and three suggestions">
+</p>
+
+The card, its button, the links and the suggestions fit one screen. The card stays put until
+you press **Refresh**; leaving the app and coming back does not throw it away.
 
 ## Discover
 
-A second tab at the top, for when nothing is on, or when what is on has been on long
-enough. It carries on from the three suggestions under the card: a wall of sleeves, old
+For when nothing is on, or when what is on has been on long enough. It carries on from the three suggestions under the card: a wall of sleeves, old
 and new, from several places that take turns:
 
 1. **New records by acts you've played, and acts like them.** The app remembers the last
@@ -77,8 +82,8 @@ came from one, then Wikipedia and the services.
 
 <img src="docs/screenshots/discover.jpg" width="360" alt="Discover: Focus and two bookmarks at the top, then nine sleeves, each with the record, the artist and why it is there">
 
-The screen is remembered for an hour, so switching tabs costs nothing.
-**Refresh** asks again, and brings records you have not just been shown.
+The screen is remembered for an hour, so going back and forth costs nothing.
+The round arrow beside Focus asks again, and brings records you have not just been shown.
 
 ## Where it finds the music
 
@@ -143,8 +148,8 @@ what is on somewhere else.
 **Rooms are opt-in.** A fresh install finds everything on the network and shows
 none of it: open **Settings → Zones** and switch on the ones you want. Anything
 that was powered off — a TV, an amp — joins that list the next time it answers,
-switched off, so nothing appears in your picker unasked. The cog beside the
-title also holds **Services** — which work the same way, switched off until you
+switched off, so nothing appears in your picker unasked. Settings also
+holds **Services** — which work the same way, switched off until you
 ask for them, so the links under the card are the ones you actually use and
 nothing is looked up that you don't.
 
@@ -248,7 +253,7 @@ record — likely, since a suggestion is something you haven't played — the ta
 opens the streaming search as it always did.
 
 **Spotify can do the same** once you connect it, and more: see [Adding to Spotify](#adding-to-spotify)
-and [Spotify's buttons](#spotifys-buttons).
+and [Now playing](#now-playing).
 
 ## Similar records
 
@@ -281,27 +286,41 @@ album to add to, so the tap says so and opens the record in Spotify.
 
 <img src="docs/screenshots/spotify.jpg" width="360" alt="The Spotify screen, connected: Straight away is ticked, and under it At the last song">
 
-## Spotify's buttons
+## Now playing
 
-With Spotify connected, its buttons are under the card whenever Spotify is playing the record on
-it, whichever player that is on:
+With Spotify connected this is the first screen, for whatever Spotify is playing on whichever player.
 
-- **Back, pause or play, and next.** Skip on to another album and its card is drawn.
+- **Back, pause or play, and next**, with **shuffle** and **repeat** on either side.
+- **The line of dashes** says how far the song is. Drag along it to go somewhere else in the song.
 - **The name of the player**, such as *FiiO R7*. Tap it to send the music to another one that Spotify
   is open on. The song goes on where it was.
-- **▶ beside a suggestion** plays that album now, from its first song. Discover has **Play now** for
-  the same. If Spotify is not playing anywhere, you are asked where.
-
 - **The heart** saves the album to your Spotify library, and takes it out again. A record opened from
   Discover has **Save to Spotify** for the same.
+- **The speaker** opens the volume. It is not there for a player that keeps its volume to itself.
+- **Queue** has the songs that come next, about twenty of them, which is as far as Spotify tells. A
+  record that waits for the last song is under them.
+- **The button at the top right** makes the share card.
 
-They are on the phone that runs Share Card, and need Spotify Premium. A few players take no
+The other screens have a bar with what is playing, above the foot row. Tap its words for the whole
+screen.
+
+The next song is shown by itself as long as Spotify is open on this phone, because Android tells Share
+Card when it changes. If Spotify is closed here and the music is on another player, press **Playing** to
+look again.
+
+**▶ beside a suggestion** plays that album now, from its first song. Discover has **Play now** for the
+same. If Spotify is not playing anywhere, you are asked where.
+
+The buttons are on the phone that runs Share Card, and need Spotify Premium. A few players take no
 commands from other apps. Spotify says which, and then the reason is there in place of the buttons.
+For music that does not come from Spotify the screen is there without them.
+
+<img src="docs/screenshots/queue.jpg" width="360" alt="Queue: the song that is on, and under it the songs that come next, each with its sleeve, its artist and its length">
 
 ## Your Spotify library
 
-With Spotify connected there is a third tab on the phone, **Library**. It has the albums you saved
-and your playlists.
+With Spotify connected there is a **Library** in the foot row on the phone. It has the albums you
+saved and your playlists.
 
 - **Tap an album** to play it now, add it to the end of the one that is on, or read about it.
 - **Tap a playlist** to play it, or to open it in Spotify.
@@ -314,13 +333,14 @@ and your playlists.
 
 The first time, all of it is read from Spotify: a few seconds for hundreds of albums, two or three
 minutes for ten thousand. You can use what is there already. It is kept on the phone, and after
-that only what changed is asked for, when you open the tab after an hour or press **Refresh**.
+that only what changed is asked for, when you open the library after an hour or press the
+round arrow.
 
 Genres and original release dates come from MusicBrainz, the first time you open Focus or sort by
 release date. That is once for every album, and half an hour or more for many thousands. It goes on
 while you do something else.
 
-If you connected Spotify before version 1.0.49, the tab asks you to sign in once more, because
+If you connected Spotify before version 1.0.49, the library asks you to sign in once more, because
 Spotify wants your permission for it. Signing out of Spotify in Settings removes what was kept.
 
 <img src="docs/screenshots/library.jpg" width="360" alt="Library: Albums and Playlists to choose from and a search field at the top, Focus, Sort and bookmarks under them, then nine sleeves with the album and the artist">

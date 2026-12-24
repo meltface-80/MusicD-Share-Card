@@ -23,7 +23,7 @@ async function openFocus(page) {
 const looked = () => app.asked.filter((a) => a.includes("/api/new")).map((a) => a.replace(/[?&]have=0$/, ""));
 
 /** @param {any} page the bar, a lit pill in brackets */
-const bar = (page) => page.$$eval(".focus-pill", (/** @type {Element[]} */ all) =>
+const bar = (page) => page.$$eval(".focus-pill:not(.again)", (/** @type {Element[]} */ all) =>
   all.map((p) => p.classList.contains("on") ? `[${p.textContent}]` : p.textContent));
 
 /** Jazz, shoegaze and no metal. @param {any} page */
@@ -39,13 +39,14 @@ test("the genres chosen are what Discover asks for", async () => {
   const page = await app.open(house);
   await openFocus(page);
   assert.ok(!(await page.isVisible("[data-style=Shoegaze]")), "styles are folded away");
+  assert.equal(await page.textContent(".foot .on span"), "Discover");
   await choose(page);
   assert.equal(await page.getAttribute("[data-genre=metal]", "aria-label"), "Metal, left out");
   await page.click("#focus-show");
   await page.waitForSelector(".newtile");
   assert.equal(looked().at(-1), "GET /api/new?with=jazz%2Calt%3AShoegaze&without=metal");
   assert.deepEqual(await bar(page), ["[Focus · 3]"]);
-  await page.click("#refresh");
+  await page.click(".focus-pill.again");
   await page.waitForSelector(".newtile");
   assert.equal(looked().at(-1), "GET /api/new?with=jazz%2Calt%3AShoegaze&without=metal&refresh=1");
 });
@@ -169,11 +170,11 @@ test("nothing for a focus, and no answer about one, are told apart", async () =>
   await page.waitForSelector("text=Nothing found for this focus.");
   assert.deepEqual(await bar(page), ["[Focus · 1]"], "the way out is still there");
   answer = { picks: [], notice: "Some of this could not be looked up." };
-  await page.click("#refresh");
+  await page.click(".focus-pill.again");
   await page.waitForSelector("text=Some of this could not be looked up.");
   assert.ok(!(await page.isVisible("text=Nothing found")));
   answer = { picks: PICKS, notice: "Some of this could not be looked up." };
-  await page.click("#refresh");
+  await page.click(".focus-pill.again");
   await page.waitForSelector(".newtile");
   assert.ok(await page.isVisible("text=Some of this could not be looked up."));
 });

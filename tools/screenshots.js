@@ -17,11 +17,11 @@ const GENRE_TABLE = fileURLToPath(
 const SIZE = { width: 412, height: 915 };
 const EDGE = 12;
 
-/** [album, artist, year, ground, ink, the shape on its sleeve] */
 /** How many albums there are of each genre, style and decade in the picture of the library's focus. */
 const COUNTS = { rock: 41, "rock:Hard Rock": 12, alt: 58, "alt:Shoegaze": 9, "alt:Post-Punk": 16, "alt:Dream Pop": 7, "alt:Grunge": 11, "alt:Indie Rock": 21, jazz: 17, electronic: 23, metal: 14, soul: 11, pop: 26,
   1970: 38, 1980: 47, 1990: 61, 2000: 29, 2010: 12 };
 
+/** [album, artist, year, ground, ink, the shape on its sleeve] */
 const RECORDS = /** @type {[string, string, string, string, string, string][]} */ ([
   ["Harbour Lights", "The Night Ferries", "1994", "#16324f", "#f2c14e", "moon"],
   ["Small Weather", "Ada Quill", "2011", "#e8dcc4", "#b5482f", "bars"],
@@ -32,6 +32,13 @@ const RECORDS = /** @type {[string, string, string, string, string, string][]} *
   ["Salt and Static", "Vera Nought", "2024", "#0f1f24", "#6fd3c7", "bars"],
   ["Slow Machines", "Kestrel Avenue", "1998", "#8d99ae", "#1b2431", "steps"],
   ["Nine Green Doors", "Hollis & Wren", "2008", "#3d5a3c", "#f4f1de", "moon"]
+]);
+
+/** What comes next: [song, which record it is on, seconds] */
+const SONGS = /** @type {[string, number, number][]} */ ([
+  ["Lamplighters", 0, 238], ["Pier Head, 5am", 0, 312], ["The Last Boat", 0, 400], ["Kettle Song", 1, 175],
+  ["Barometer", 1, 241], ["Small Weather", 1, 200], ["Glasshouses", 2, 227], ["Orchard Wall", 2, 273], ["Windfall", 2, 194],
+  ["The Same Clock", 7, 366], ["Idle Hands", 7, 281]
 ]);
 
 /** @type {Record<string, (ink: string) => string>} */
@@ -90,6 +97,7 @@ function genres() {
 }
 
 const [album, artist] = RECORDS[0];
+const TRACK = "Slow Tide Coming";
 /** [why it is there, the day it came out where that is this month] */
 const WHY = [
   ["Because you played The Night Ferries", "2026-12-11"], ["Similar to Tin Parade"], ["Dream Pop, 2003"],
@@ -100,7 +108,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.50" },
+  setup: { version: "1.0.51" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -118,7 +126,11 @@ const house = {
       "/api/spotify/library": { json: { matches: RECORDS.length, note: "", more: false, have: 1, items: RECORDS.map((r, n) =>
         ({ uri: "spotify:album:" + n, album: r[0], artist: r[1], released: r[2], isPlaylist: false, saved: true, art: art(n) })) } },
       "/api/spotify/library/genres": { json: { counts: COUNTS, note: "", more: false, have: 1 } },
-      "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7", saved: true,
+      "/api/spotify/queue": { json: { waiting: [], next: SONGS.map(([title, n, s]) =>
+        ({ title, album: RECORDS[n][0], artist: RECORDS[n][1], lengthMs: s * 1000, art: art(n) })) } },
+      "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7", uri: "spotify:album:0", saved: true,
+        track: TRACK, atMs: 112_000, lengthMs: 266_000, shuffle: false, repeat: "off", volume: 40,
+        sets: ["seek", "volume", "shuffle", "repeat"],
         buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
         ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/" })) } },
@@ -129,17 +141,18 @@ const house = {
     if (u.pathname === "/api/art") return { text: sleeve(Number(u.searchParams.get("u"))), type: "image/svg+xml" };
     if (u.searchParams.get("zone") !== FIIO) return own[u.pathname];
     return u.pathname !== "/api/now-playing" ? own[u.pathname] : { json: {
-      playing: true, album, artist, source: "Spotify", art: art(0), notices: [], grant: false,
+      playing: true, album, artist, track: TRACK, source: "Spotify", service: "spotify", art: art(0), notices: [], grant: false,
       zone: { uid: FIIO, name: "FiiO R7", source: "Spotify", canQueue: true, canPlay: true }
     } };
   }
 };
 
 const app = await start();
-const page = await app.open(house, { size: SIZE, context: { deviceScaleFactor: 2 } });
+const page = await app.open(house, { size: SIZE, context: { deviceScaleFactor: 2 },
+  before: () => localStorage.setItem("sharecard.library", "1") });
 
-/** A picture down to the last thing on the screen, and no further. @param {string} name @param {string} last */
-async function shot(name, last) {
+/** A picture down to the last thing on the screen, and no further. @param {string} name @param {string} [last] */
+async function shot(name, last = ".foot") {
   await page.waitForTimeout(400);
   const bottom = await page.locator(last).last().evaluate((/** @type {Element} */ e) => e.getBoundingClientRect().bottom);
   await page.screenshot({ path: path.join(OUT, name + ".jpg"), type: "jpeg", quality: 88,
@@ -150,17 +163,22 @@ async function shot(name, last) {
 async function setting(row, ready, name = row) {
   await page.click("#settings-" + row);
   await page.waitForSelector(ready);
-  await shot(name, "#stage");
+  await shot(name);
   await page.click("#set-back");
 }
 
 await page.waitForSelector(".room-grid");
-await shot("rooms", "#stage");
+await shot("rooms");
 await page.click(".room >> nth=0");
+await page.waitForSelector(".np .pause");
+await shot("playing");
+await page.click("text=Queue");
+await page.waitForSelector(".queue-row >> nth=4");
+await shot("queue");
+await page.click('[aria-label="Share card"]');
 await page.waitForSelector("#similar a");
-await page.waitForSelector("#player button");
 await page.waitForFunction(() => document.querySelectorAll("#links a").length > 3);
-await shot("app", "#similar");
+await shot("app");
 const card = await page.$eval("#stage > img", async (/** @type {HTMLImageElement} */ img) => {
   const canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth;
@@ -172,7 +190,7 @@ fs.writeFileSync(path.join(OUT, "card.jpg"), Buffer.from(card.split(",")[1], "ba
 
 await page.click("#settings");
 await page.waitForSelector("#settings-updates");
-await shot("settings", "#stage");
+await shot("settings");
 await setting("zones", ".set-toggle");
 await setting("services", ".set-toggle");
 await setting("reviews", ".set-toggle");
@@ -188,11 +206,11 @@ async function bookmark(name, chips) {
 }
 await page.click("#tab-library");
 await page.waitForSelector(".newtile");
-await shot("library", ".newtile");
+await shot("library");
 await page.click("#library-focus");
 await page.click(".focus-chip[data-genre=jazz]:not([data-style])");
 await page.waitForSelector(".focus-chip[data-count]");
-await shot("library-focus", "#stage");
+await shot("library-focus");
 await page.click("#focus-clear");
 await page.click("#tab-new");
 await page.click("#focus-open");
@@ -202,7 +220,7 @@ await bookmark("Loud", ["metal", "rock"]);
 await page.click("#focus-clear");
 await page.click("#focus-show");
 await page.waitForSelector(".newtile");
-await shot("discover", ".newtile");
+await shot("discover");
 await page.click("#focus-open");
 await page.click(".focus-chip[data-genre=rock]");
 await page.click(".focus-chip[data-genre=metal]");
@@ -212,7 +230,7 @@ await page.click("[data-style=Shoegaze]");
 await page.click("[data-style='Dream Pop']");
 await page.selectOption("[data-end=from]", "1980");
 await page.selectOption("[data-end=to]", "2010");
-await shot("focus", "#stage");
+await shot("focus");
 
 if (page.faults.length) throw new Error(page.faults.join("\n"));
 await app.stop();

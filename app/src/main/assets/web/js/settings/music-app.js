@@ -2,10 +2,10 @@
 /* Choosing the apps Discover opens a record in. Every one on this phone is offered, switched on or not. */
 import { bind, el, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
-import { claimStage, panel } from "../stage.js";
+import { claimStage } from "../stage.js";
 import { canOpenRoon } from "../shell.js";
 import { keepOffered, musicApps, preferredService, toggleApp } from "../prefer.js";
-import { loadSettings } from "./parts.js";
+import { loadSettings, settingsPanel } from "./parts.js";
 
 /** @typedef {{ id: string, name: string, note: string }} Choice */
 
@@ -25,7 +25,7 @@ export async function showServicePicker(back) {
   // One that has gone would fill one of the two places without being there to take off. No
   // services at all is a server that did not answer, and says nothing about them.
   if (services.length) keepOffered(apps.map((choice) => choice.id));
-  panel(
+  settingsPanel(
     '<h2 class="set-title">Music apps</h2>',
     '<p class="set-note">Choose one or two. Discover has a button for each. Kept on this device.</p>',
     '<p class="set-note" id="app-first"></p>',

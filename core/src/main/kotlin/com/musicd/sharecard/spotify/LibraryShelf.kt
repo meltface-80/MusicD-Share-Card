@@ -1,5 +1,6 @@
 package com.musicd.sharecard.spotify
 
+import com.musicd.sharecard.Changes
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.atOnce

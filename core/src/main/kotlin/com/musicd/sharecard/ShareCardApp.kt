@@ -170,6 +170,7 @@ class ShareCardApp(
         roonBrowse = RoonBrowse { roon.browseSocket() },
         lmsQueue = LmsQueue(lmsClient) { lms.serverBase() },
         deviceAudio = deviceAudio,
+        songWatch = songWatch,
         history = history,
         newMusic = NewMusic(
             metaHttp, agent, history, editorial,

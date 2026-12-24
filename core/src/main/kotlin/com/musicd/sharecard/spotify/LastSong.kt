@@ -47,7 +47,7 @@ internal class LastSong(
 
     @Synchronized
     fun listen(): Boolean {
-        if (hearing == null) hearing = watch.start(StreamingLinks.SPOTIFY_APP, ::heard)
+        if (hearing == null) hearing = watch.start(StreamingLinks.SPOTIFY_APP) { heard(it.title) }
         return hearing != null
     }
 

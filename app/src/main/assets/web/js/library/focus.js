@@ -3,7 +3,7 @@
 import { bind, errEl, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson } from "../net.js";
-import { claimStage, panel, selectTab, spinner } from "../stage.js";
+import { claimStage, panel, selectScreen, spinner } from "../stage.js";
 import { SAVED, everything } from "../focus/choices.js";
 import { bindForm, formHtml } from "../focus/form.js";
 import { toChooseFrom } from "../focus/kept.js";
@@ -19,7 +19,7 @@ const set = (/** @type {import("./view.js").Focus} */ focus) => setView("albums"
 /** @param {() => void} show go back to the albums with the focus as it now is */
 export async function showLibraryFocus(show) {
   const mine = claimStage();
-  selectTab("library");
+  selectScreen("library");
   spinner("Reading your library…");
   let all;
   /** @type {Counted} */

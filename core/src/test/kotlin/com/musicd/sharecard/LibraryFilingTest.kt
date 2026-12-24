@@ -2,7 +2,6 @@ package com.musicd.sharecard
 
 import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.library.AttemptLog
-import com.musicd.sharecard.spotify.Changes
 import com.musicd.sharecard.spotify.Filed
 import com.musicd.sharecard.spotify.Kept
 import com.musicd.sharecard.spotify.LibraryFiling

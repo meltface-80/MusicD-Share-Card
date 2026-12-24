@@ -2,14 +2,13 @@
 /* One record from Discover or the library: its sleeve, what can be done with it, and where to read about it. */
 import { actions, button, errEl, hintEl, link, relabel } from "./dom.js";
 import { state } from "./state.js";
-import { getJson } from "./net.js";
-import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
-import { EMPTY, extrasOf, merge } from "./extras.js";
+import { claimStage, clearCardRows, selectScreen, showNode, spinner } from "./stage.js";
+import { lookUp, merge } from "./extras.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { musicApps } from "./prefer.js";
 import { queueOnTap } from "./queue.js";
-import { playNow } from "./player/play-now.js";
-import { pickRoom } from "./player/row.js";
+import { playNow } from "./now/play-now.js";
+import { arrived } from "./now/press.js";
 import { shell } from "./shell.js";
 import { sleeve } from "./tiles.js";
 import { showNewMusic } from "./discover.js";
@@ -26,6 +25,7 @@ import { showServicePicker } from "./settings/music-app.js";
 export async function showRecord(pick) {
   const mine = claimStage();
   clearCardRows();
+  selectScreen(pick.uri ? "library" : "new");
   spinner("Looking it up…");
   const params = new URLSearchParams({ album: pick.album, artist: pick.artist });
   // Asked for by name, or a service switched off for the cards has no link here.
@@ -33,7 +33,7 @@ export async function showRecord(pick) {
 
   // The links need no lookup, so the screen is drawn with those and the words
   // join it when they arrive.
-  const known = await lookUp("/api/extras?fast=1&" + params);
+  const known = await lookUp("fast=1&" + params);
   if (mine !== state.token) return;
   showNode(sleeve(pick));
   state.record = { pick, extras: withReview(pick, known) };
@@ -41,7 +41,7 @@ export async function showRecord(pick) {
   hintEl.textContent = pick.why || "";
   drawRecordActions();
 
-  const full = await lookUp("/api/extras?" + params);
+  const full = await lookUp(String(params));
   if (mine !== state.token || !state.record) return;
   state.record.extras = withReview(pick, merge(known, full));
   buildLinks(state.record.extras);
@@ -50,15 +50,6 @@ export async function showRecord(pick) {
 
 /** What is in the library is Spotify's, whichever apps are chosen. @param {Pick} pick */
 const appsFor = (pick) => pick.uri ? [...new Set(["spotify", ...musicApps()])] : musicApps();
-
-/** @param {string} url */
-async function lookUp(url) {
-  try {
-    return extrasOf(await getJson(url));
-  } catch {
-    return EMPTY;
-  }
-}
 
 /** With the review this record was found in. @param {Pick} pick @param {Extras} found @returns {Extras} */
 function withReview(pick, found) {
@@ -96,7 +87,7 @@ export function playButton({ album, artist, uri }) {
   b.onclick = () => playNow({ album, artist, uri }, (is, said) => {
     b.disabled = is === "starting";
     relabel(b, said);
-  }, pickRoom);
+  }, arrived);
   return b;
 }
 

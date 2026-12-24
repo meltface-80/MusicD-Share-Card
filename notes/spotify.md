@@ -61,7 +61,7 @@ listed, and takes pause and play.
 The owner chose them from a list: play, pause and skip, another device, and play now. Written from
 the documentation like the rest. Pause and play have been seen to work with the FiiO R7.
 
-- They are drawn only when Spotify plays the record on the card, by both names. On another record
+- They are drawn only when Spotify plays the record that is shown, by both names. On another record
   they would act on something nobody is looking at.
 - Spotify takes a command before its own answers know of it. `SpotifyRemote` asks up to five times,
   400 ms apart, until they agree. One that never does is believed: the command was taken.
@@ -73,6 +73,13 @@ the documentation like the rest. Pause and play have been seen to work with the 
 - Play now gives the album's address and not a list of songs, so its end can be added to. It starts at
   the first song with shuffle on as well. What waits for the last song goes on waiting.
 - Nothing is started on a player nobody chose: with none active and several open, the page asks.
+- Volume, seeking, shuffle and repeat are `Dial`s. A volume is believed at once: a player rounds it to
+  its own steps, and waiting for the exact number held the slider up. `supports_volume` says who has one.
+- `GET /me/player/queue` tells about twenty songs and no more, also where an album has more left.
+  It says nothing of which were added by hand.
+- Spotify's server is a second or two behind the phone. A question about a song or a pause that the
+  phone has just told of says so (`heard`, `playing`), and is asked again until the answers agree.
+- None of the dials, nor the queue, has been seen with the real Spotify yet.
 - Not known: what becomes of songs in Spotify's own queue when another album is started.
 
 ## The library

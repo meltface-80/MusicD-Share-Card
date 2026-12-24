@@ -3,7 +3,14 @@
 import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson, send } from "../net.js";
+import { panel, selectScreen } from "../stage.js";
 import { showSettings } from "./menu.js";
+
+/** A settings screen. @param {string[]} parts */
+export function settingsPanel(...parts) {
+  selectScreen("settings");
+  panel(...parts);
+}
 
 /** @param {string} id @param {string} name @param {string} note */
 export function menuRow(id, name, note) {

@@ -1,5 +1,6 @@
 // @ts-check
 /* What the lookups found about a record: its date, write-up and links. */
+import { getJson } from "./net.js";
 
 /**
  * @typedef {{ service?: string, name: string, url: string, queue?: string }} Link `queue` is where a tap adds the record
@@ -60,4 +61,25 @@ export function saysMore(was, next) {
   const shown = (/** @type {Extras} */ e) =>
     JSON.stringify([e.release, e.bio, e.genre, e.bioUrl]);
   return shown(was) !== shown(next);
+}
+
+/** @param {string} query what is asked, with the record in it @returns {Promise<Extras>} nothing found where nobody answers */
+export async function lookUp(query) {
+  try {
+    return extrasOf(await getJson("/api/extras?" + query));
+  } catch {
+    return EMPTY;
+  }
+}
+
+/**
+ * The year and the kind of music, as one line. What is remembered first, and then what is found.
+ * @param {{ album?: string, artist?: string }} record @param {(line: string) => void} say
+ */
+export async function recordFacts({ album, artist }, say) {
+  const params = new URLSearchParams({ album: album || "", artist: artist || "" });
+  const line = (/** @type {Extras} */ e) => [e.release.slice(0, 4), e.genre].filter(Boolean).join(" · ");
+  const known = await lookUp("fast=1&" + params);
+  say(line(known));
+  if (!known.whole) say(line(merge(known, await lookUp(String(params)))));
 }

@@ -15,6 +15,21 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
   prevents the default or anything laid over the image takes that away without a sign. Pinch
   is refused through the gesture events for that reason.
 
+## Screens
+
+The owner asked for Mandarin's layout and approved a drawing of four screens: Now playing, its queue,
+the library with the bar, and the card.
+
+- Now playing is for whoever can steer Spotify. For anybody else the first screen is the card, as it
+  was: a player without buttons is a card with less on it.
+- `now/on.js` is the one place that knows what is on. The screen, the bar and the card read it.
+- The clock runs in the page from the second Spotify told, and asks nobody. It stands at the end of a
+  song that nobody tells the next of.
+- An answer that was asked for before a press is let go, or the button jumps back. What only it
+  would have said is asked for again.
+- A card stays when the music stops: it is a picture of what was playing.
+- Back goes to where the bar was tapped.
+
 ## Layout
 
 - The page is one screen and the card gives way. Only when the smallest card leaves too little

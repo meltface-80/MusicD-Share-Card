@@ -3,10 +3,11 @@
 import { button } from "../dom.js";
 import { count, same } from "./choices.js";
 import { bookmarks, currentFocus, toggleBookmark } from "./kept.js";
+import { refreshPill } from "./refresh.js";
 import { showFocus } from "./screen.js";
 
-/** @param {() => void} changed look again with the focus just chosen */
-export function focusBar(changed) {
+/** @param {() => void} changed look again with the focus just chosen @param {() => void} refresh have the server look again */
+export function focusBar(changed, refresh) {
   const focus = currentFocus();
   const chosen = count(focus);
   const bar = document.createElement("div");
@@ -15,7 +16,7 @@ export function focusBar(changed) {
   const open = button("focus-pill" + (chosen ? " on" : ""), chosen ? `Focus · ${chosen}` : "Focus");
   open.id = "focus-open";
   open.onclick = () => showFocus(changed);
-  bar.append(open);
+  bar.append(open, refreshPill("Look for new music", refresh));
 
   for (const bookmark of bookmarks()) {
     const on = same(focus, bookmark.focus);

@@ -12,7 +12,14 @@ const ICONS = {
   speaker: [DRAWN, '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>'],
   heart: [DRAWN, '<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/>'],
   more: [DRAWN, '<path d="M7 10l5 5 5-5"/>'],
-  ribbon: [DRAWN, '<path d="M7 4h10v16l-5-4-5 4z"/>']
+  ribbon: [DRAWN, '<path d="M7 4h10v16l-5-4-5 4z"/>'],
+  back: [DRAWN, '<path d="M14 6l-6 6 6 6"/>'],
+  share: [DRAWN, '<circle cx="6" cy="12" r="2.4"/><circle cx="17" cy="6" r="2.4"/><circle cx="17" cy="18" r="2.4"/>' +
+    '<path d="M8.2 11l6.6-3.8M8.2 13l6.6 3.8"/>'],
+  volume: [DRAWN, '<path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6"/>'],
+  shuffle: [DRAWN, '<path d="M4 7h3l9 10h4M4 17h3l3-3.4M13 10l3-3h4M18 5l2 2-2 2M18 15l2 2-2 2"/>'],
+  repeat: [DRAWN, '<path d="M5 11V9a2 2 0 0 1 2-2h11M16 5l2 2-2 2M19 13v2a2 2 0 0 1-2 2H6M8 19l-2-2 2-2"/>'],
+  again: [DRAWN, '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v5h-5"/>']
 };
 
 /** @typedef {keyof typeof ICONS} Icon */

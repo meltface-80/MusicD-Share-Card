@@ -7,16 +7,16 @@
 import { actions, button, errEl, escapeHtml, relabel } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson, pinParam } from "../net.js";
-import { claimStage, panel, show, spinnerHtml } from "../stage.js";
+import { claimStage, show, spinnerHtml } from "../stage.js";
 import { shell } from "../shell.js";
 import { showSettings } from "./menu.js";
-import { pinField, refreshSetup } from "./parts.js";
+import { pinField, refreshSetup, settingsPanel } from "./parts.js";
 
 const TITLE = '<h2 class="set-title">Diagnostics</h2>';
 
 export async function showDiagnostics() {
   claimStage();
-  panel(TITLE, spinnerHtml("Asking every source…"));
+  settingsPanel(TITLE, spinnerHtml("Asking every source…"));
   await drawReport(() => showSettings());
 }
 

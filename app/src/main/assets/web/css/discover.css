@@ -5,7 +5,7 @@
   align-content: start;
   gap: 10px;
   width: 100%;
-  padding: 2px;
+  padding: 2px 10px 10px;
 }
 .newtile {
   appearance: none;

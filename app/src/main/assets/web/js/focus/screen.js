@@ -3,7 +3,7 @@
 import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText } from "../net.js";
-import { claimStage, panel, selectTab } from "../stage.js";
+import { claimStage, panel, selectScreen } from "../stage.js";
 import { count, everything, inWords, same } from "./choices.js";
 import { bindForm, formHtml } from "./form.js";
 import { addBookmark, bookmarks, currentFocus, removeBookmark, setFocus, toChooseFrom } from "./kept.js";
@@ -14,7 +14,7 @@ const TITLE = '<h2 class="set-title">Focus</h2>';
 /** @param {() => void} show go back to Discover with the focus as it now is */
 export async function showFocus(show) {
   const mine = claimStage();
-  selectTab("new");
+  selectScreen("new");
   /** @type {Genre[]} */
   let all;
   /** @type {number[]} */

@@ -1,8 +1,8 @@
 // @ts-check
 /* The three screens of switches: services, reviews and rooms. */
 import { state } from "../state.js";
-import { claimStage, panel, spinnerHtml } from "../stage.js";
-import { backRow, loadSettings, refreshSetup, toggleRow, wireToggles } from "./parts.js";
+import { claimStage, spinnerHtml } from "../stage.js";
+import { backRow, loadSettings, refreshSetup, settingsPanel, toggleRow, wireToggles } from "./parts.js";
 
 /** @param {string} text */
 const say = (text) => `<p class="set-note">${text}</p>`;
@@ -15,7 +15,7 @@ export async function showServices() {
   await refreshSetup();
   await loadSettings(false);
   if (mine !== state.token) return;
-  panel(
+  settingsPanel(
     '<h2 class="set-title">Services</h2>',
     say("Switched off, a service is not linked under the card and is not looked up."),
     switches(state.settings.services || []),
@@ -29,7 +29,7 @@ export async function showReviews() {
   await refreshSetup();
   await loadSettings(false);
   if (mine !== state.token) return;
-  panel(
+  settingsPanel(
     '<h2 class="set-title">Album reviews</h2>',
     say("A few lines about the album, on its card. Switched off, they are not looked up."),
     switches(state.settings.reviews || []),
@@ -42,13 +42,13 @@ export async function showZones() {
   // Finding rooms is a search of the network and takes seconds, so something is
   // on screen before it starts.
   claimStage();
-  panel('<h2 class="set-title">Zones</h2>', spinnerHtml("Looking for rooms…"));
+  settingsPanel('<h2 class="set-title">Zones</h2>', spinnerHtml("Looking for rooms…"));
   const mine = state.token;
   await refreshSetup();
   await loadSettings(true);
   if (mine !== state.token) return;
   const zones = state.settings.zones || [];
-  panel(
+  settingsPanel(
     '<h2 class="set-title">Zones</h2>',
     say(zones.length
       ? "Only the rooms switched on here appear in the picker. " +

@@ -27,7 +27,7 @@ class LastSongTest {
     private val watch = SongWatch { app, heard ->
         assertEquals("com.spotify.music", app)
         started++
-        changed = heard
+        changed = { title -> heard(SongWatch.Heard("com.spotify.music", title, playing = true)) }
         Closeable { changed = null }
     }
 

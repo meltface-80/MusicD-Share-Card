@@ -3,16 +3,17 @@
 import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText } from "../net.js";
-import { claimStage, panel, spinnerHtml } from "../stage.js";
+import { claimStage, spinnerHtml } from "../stage.js";
 import { check, install, progressText, status } from "../update.js";
 import { showSettings } from "./menu.js";
+import { settingsPanel } from "./parts.js";
 
 const TITLE = '<h2 class="set-title">Updates</h2>';
 const BACK = '<button id="set-back">Back</button>';
 
 export async function showUpdates() {
   claimStage();
-  panel(TITLE, spinnerHtml("Checking…"));
+  settingsPanel(TITLE, spinnerHtml("Checking…"));
   const mine = state.token;
   try {
     const now = await status();
@@ -20,7 +21,7 @@ export async function showUpdates() {
     if (mine === state.token) draw(s);
   } catch (e) {
     if (mine !== state.token) return;
-    panel(TITLE, `<div class="set-buttons">${BACK}</div>`);
+    settingsPanel(TITLE, `<div class="set-buttons">${BACK}</div>`);
     bind("set-back", () => showSettings());
     errEl.textContent = errorText(e);
   }
@@ -30,7 +31,7 @@ export async function showUpdates() {
 function draw(s) {
   const working = progressText(s);
   const mayInstall = s.onDevice && s.available && !s.blocked && !working;
-  panel(
+  settingsPanel(
     TITLE,
     `<div class="set-row"><span class="set-row-text"><b>Installed</b></span>` +
       `<span>${escapeHtml(s.current)}</span></div>`,

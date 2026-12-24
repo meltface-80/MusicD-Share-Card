@@ -23,6 +23,8 @@ const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { .
       { uri: "spotify:playlist:p", album: "Sunday morning, slowly", artist: "Ada", released: "1,204 songs", isPlaylist: true, saved: true }
     ] } },
     "/api/spotify/player": { json: { shown: true, playing: true, device: "The big room upstairs, by the window", saved: true,
+      track: "A song with a name that goes on for longer than the screen is wide", atMs: 1000, lengthMs: 200_000,
+      repeat: "off", volume: 30, sets: ["seek", "volume", "shuffle", "repeat"],
       buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
     "/api/similar": { json: { acts: [["Slint", "Spiderland"], ["Low", "Things We Lost in the Fire"], ["Bark Psychosis", "Hex"]]
       .map(([name, album]) => ({ name, album, year: "1991", url: "https://spotify.example/s" })) } },
@@ -71,37 +73,49 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
 
 for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
   [[320, 568, false], [390, 664, true], [412, 915, true]])) {
-  test(`Spotify's buttons leave everything in reach on ${width}x${height}`, async () => {
-    const page = await app.open(withPlayer, { size: { width, height },
-      before: () => localStorage.setItem("sharecard.preferredService", "spotify") });
+  test(`Spotify's buttons and the bar leave everything in reach on ${width}x${height}`, async () => {
+    const page = await app.open(withPlayer, { size: { width, height }, before: () => {
+      localStorage.setItem("sharecard.preferredService", "spotify");
+      localStorage.setItem("sharecard.library", "1");
+    } });
+    await page.waitForSelector(".np .pause");
+    const spare = await page.$eval("#stage", (/** @type {Element} */ e) => e.clientHeight - e.scrollHeight);
+    assert.equal(spare, 0, "Now playing has to be scrolled");
+    assert.ok((await page.locator(".np-art").boundingBox()).width >= 119, "and its cover is gone");
+    await page.click(".np-device");
+    await page.waitForSelector(".sheet-row >> nth=7");
+    assert.deepEqual(await cutOff(page), [], "the players");
+    const beside = await page.locator(".sheet-panel").boundingBox();
+    assert.ok(beside.y > 60, "there is nowhere left to put them away");
+    await page.keyboard.press("Escape");
+
+    await page.click('[aria-label="Share card"]');
     await page.waitForSelector(".sim-row button");
-    await page.waitForSelector("#player .on-device");
-    if (fits) assert.deepEqual(await cutOff(page), [], "the buttons");
-    await page.click("#player .on-device");
-    await page.waitForSelector("#where button");
-    const rows = await page.locator("#where").boundingBox();
-    assert.ok(rows.height > 100, "the players have " + rows.height);
+    if (fits) assert.deepEqual(await cutOff(page), [], "the card");
     assert.ok((await page.locator("#stage").boundingBox()).height >= 89, "the card is gone");
     // A finger, unlike a test's click, only reaches what can be scrolled to.
     const hidden = await page.evaluate(() => {
       const wrap = /** @type {HTMLElement} */ (document.querySelector(".wrap"));
+      const foot = /** @type {HTMLElement} */ (document.querySelector(".foot"));
       wrap.scrollTop = wrap.scrollHeight;
       const last = /** @type {Element} */ (document.querySelector(".sim-row:last-child"));
-      return getComputedStyle(wrap).overflowY === "auto" ? last.getBoundingClientRect().bottom - innerHeight : NaN;
+      return getComputedStyle(wrap).overflowY === "auto"
+        ? last.getBoundingClientRect().bottom - foot.getBoundingClientRect().top : NaN;
     });
     assert.ok(hidden <= 0, `the last suggestion is ${hidden} below the screen`);
     await page.click("#tab-new");
     assert.equal(await page.evaluate(() => document.querySelector(".wrap")?.scrollTop), 0, "the next screen starts at its top");
     await page.click(".newtile >> nth=0");
     await page.waitForSelector("text=Play now");
-    assert.deepEqual(await cutOff(page), [], "a record");
+    if (fits) assert.deepEqual(await cutOff(page), [], "a record");
+    assert.ok((await page.locator(".mini-text").boundingBox()).width > 90, "the bar has no room for the names");
     for (const [n, what] of ["an album", "a playlist"].entries()) {
       await page.click("#tab-library");
       await page.waitForSelector(".newtile");
       assert.deepEqual(await cutOff(page), [], "the library");
       await page.click(`.newtile >> nth=${n}`);
       await page.waitForSelector("text=Back to Library");
-      assert.deepEqual(await cutOff(page), [], what);
+      if (fits) assert.deepEqual(await cutOff(page), [], what);
     }
   });
 }

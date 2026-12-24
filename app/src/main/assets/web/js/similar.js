@@ -6,9 +6,10 @@ import { getJson } from "./net.js";
 import { preferredService } from "./prefer.js";
 import { qobuzAlbum } from "./links.js";
 import { queueOnTap } from "./queue.js";
-import { iconButton } from "./player/icons.js";
-import { playNow } from "./player/play-now.js";
-import { arrived } from "./player/row.js";
+import { iconButton } from "./icons.js";
+import { playNow } from "./now/play-now.js";
+import { arrived } from "./now/press.js";
+import { showNow } from "./playing.js";
 
 /**
  * @typedef {object} Act
@@ -79,7 +80,10 @@ function playButton(record) {
   b.onclick = () => playNow(record, (is) => {
     b.disabled = is === "starting";
     b.classList.toggle("starting", b.disabled);
-  }, arrived);
+  }, (answer) => {
+    arrived(answer);
+    showNow(null);
+  });
   return b;
 }
 
