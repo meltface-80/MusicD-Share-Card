@@ -134,7 +134,7 @@ class LibraryApiTest {
             val url = post("/api/spotify/sign-in", """{"clientId":""}""", api).json.getString("url").toHttpUrl()
             val scope = url.queryParameter("scope").orEmpty().split(" ")
             val wanted = "user-library-read user-library-modify playlist-read-private playlist-read-collaborative " +
-                "user-read-playback-state user-modify-playback-state"
+                "user-read-playback-state user-modify-playback-state user-read-recently-played"
             assertEquals(wanted.split(" ").toSet(), scope.toSet())
             val state = url.queryParameter("state")
             return post("/api/spotify/signed-in", """{"code":"c","state":"$state"}""", api).json

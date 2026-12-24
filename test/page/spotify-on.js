@@ -25,7 +25,7 @@ export const coming = (title) => ({ uri: "spotify:track:" + title, title, artist
   lengthMs: 185_000, art: "/api/art?u=x" });
 
 /**
- * Opens on Now playing, over a server that answers `at.first` to the question what there is to press,
+ * Goes to Now playing, or stays on Home with `at.staysHome`, over a server that answers `at.first` to the question what there is to press,
  * `at.press` to every command, and `at.queue` to what comes next. All of them can be changed later.
  * @param {any} app what start() gave
  * @param {any} [at] @param {import("./support.js").House} [house] @param {any} [options]
@@ -54,7 +54,21 @@ export async function openOn(app, at = {}, house = {}, options = {}) {
     localStorage.setItem("sharecard.library", "1");
     localStorage.setItem("sharecard.preferredService", "spotify");
   }, ...options });
+  if (!at.staysHome) await toNow(page);
   return { page, sent, said };
+}
+
+/** Has it asked what is on, and goes to Now playing by the bar. @param {any} page */
+export async function lookAgain(page) {
+  await page.click("#tab-home");
+  await toNow(page);
+}
+
+/** From Home to Now playing, by the bar. @param {any} page */
+export async function toNow(page) {
+  await page.waitForSelector(".home");
+  await page.waitForFunction(() => !document.querySelector(".mini-open")?.textContent?.startsWith("Looking"));
+  await page.click(".mini-open");
 }
 
 /** The words of the screen that is up. @param {any} page */

@@ -1,6 +1,6 @@
 // @ts-check
-/* Whether Spotify is there to steer: on the phone itself, once it is connected. The Library goes with it. */
-import { tabLibrary } from "../dom.js";
+/* Whether Spotify is there to steer: on the phone itself, once it is connected. Home and the Library go with it. */
+import { tabCard, tabHome, tabLibrary } from "../dom.js";
 import { getJson } from "../net.js";
 import { recall, remember } from "../storage.js";
 
@@ -11,7 +11,7 @@ const KEY = "sharecard.library";
 export const hasPlayer = () => !tabLibrary.classList.contains("hidden");
 
 export async function offerLibrary() {
-  tabLibrary.classList.toggle("hidden", !recall(KEY));
+  offer(!!recall(KEY));
   try {
     showTab(await getJson("/api/spotify"));
   } catch {
@@ -23,5 +23,12 @@ export async function offerLibrary() {
 export function showTab({ connected, onDevice }) {
   const isThere = connected && onDevice;
   remember(KEY, isThere ? "1" : "");
+  offer(isThere);
+}
+
+/** @param {boolean} isThere */
+function offer(isThere) {
   tabLibrary.classList.toggle("hidden", !isThere);
+  tabHome.classList.toggle("hidden", !isThere);
+  tabCard.classList.toggle("hidden", isThere);
 }

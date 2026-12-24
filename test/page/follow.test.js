@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
 import { onPhone, pause, start } from "./support.js";
-import { coming, controls, onR7, openOn, plays, R7, words } from "./spotify-on.js";
+import { R7, coming, controls, lookAgain, onR7, openOn, plays, words } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
@@ -135,12 +135,14 @@ test("an answer from before a press is let go, and what it had to say is asked f
 
 test("a speaker the phone steers keeps its name, which the phone does not know", async () => {
   const speaker = { ...onPhone, track: "Cloud Cover", zone: { uid: "upnp:w", name: "WiiM", source: "UPnP" }, source: "UPnP" };
-  const { page, its } = await openWith({ first: { shown: false } }, { full: speaker });
+  const { page, said, its } = await openWith({ first: { shown: false } }, { full: speaker });
   await page.waitForSelector("text=Playing in WiiM");
+  said.first = async () => { await pause(300); return { shown: false }; };
   its.here = { ...own, service: undefined, track: "Zen and the Art of Dating" };
   its.tell();
   await plays(page, "Zen and the Art of Dating");
-  assert.equal(await page.textContent(".np-why"), "Playing in WiiM");
+  // Nothing is said of the room until Spotify has answered.
+  await page.waitForSelector("text=Playing in WiiM");
 });
 
 test("while a button is being answered, what the phone tells is not asked about", async () => {
@@ -160,7 +162,7 @@ test("coming back is not a request, and neither is a song that is over", async (
   await pause(100);
   assert.deepEqual(app.asked.filter((line) => line.includes("changes")), ["GET /api/changes", "GET /api/changes?have=4"]);
   assert.equal(asked().filter((line) => line.includes("here=1")).length, 1, "the first count is no news");
-  await page.click("#tab-card");
+  await lookAgain(page);
   await pause(300);
   assert.equal(app.asked.filter((line) => line.includes("changes")).length, 2, "one question waits, however often somebody looks");
   app.asked.length = 0;
@@ -223,16 +225,16 @@ test("music that is put on while nothing played is shown, and a card stays after
   its.tell();
   await pause(500);
   assert.equal(await page.locator("#stage > img").count(), 1);
-  await page.click("#tab-card");
+  await lookAgain(page);
   await page.waitForSelector("text=Find my speakers");
 });
 
 test("where Spotify is not connected a card stays after its music, and Now playing does not", async () => {
   for (const connected of [false, true]) {
-    const { page, its } = await openWith({ first: { shown: false } }, { full: { playing: false, settled: true, reason: "Nothing is playing." },
+    const { page, its } = await openWith({ first: { shown: false }, staysHome: !connected }, { full: { playing: false, settled: true, reason: "Nothing is playing." },
       account: { connected } });
     its.here = onPhone;
-    await page.click("#tab-card");
+    await (connected ? lookAgain(page) : page.click("#tab-card"));
     await page.waitForSelector(connected ? ".np-words >> text=Ensoulment" : "#similar a");
     await pause(200);
     its.here = null;
@@ -249,7 +251,7 @@ test("a page that is told nothing asks once", async () => {
   await pause(500);
   const waits = () => app.asked.filter((line) => line.includes("changes"));
   assert.deepEqual(waits(), ["GET /api/changes"]);
-  await page.click("#tab-card");
+  await page.click("#tab-home");
   await pause(300);
   assert.equal(waits().length, 2, "Android may tell by now, and whoever looks finds out");
 });

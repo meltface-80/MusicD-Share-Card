@@ -1,0 +1,166 @@
+/* Home: the day, an album by chance, and the ways in. */
+.home {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 18px 14px 14px;
+}
+.home-day,
+.home-part {
+  margin: 0;
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.home-hello {
+  margin: 4px 0 16px;
+  font-family: var(--serif);
+  font-size: clamp(26px, 8.4vw, 34px);
+  font-weight: 400;
+  line-height: 1.15;
+}
+.home-pick {
+  display: grid;
+  min-height: calc(clamp(92px, 30vw, 124px) + 26px);
+  margin-bottom: 14px;
+}
+.home-pick.hidden { display: none; }
+.home-chance {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.home-sleeve {
+  flex: none;
+  width: clamp(92px, 30vw, 124px);
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font-size: 26px;
+  cursor: pointer;
+}
+.home-sleeve img,
+.home-sleeves img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-about { flex: 1; min-width: 0; }
+.home-about > b,
+.home-about > p:not(.home-part) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.home-about > b { margin-top: 5px; font-size: 17px; line-height: 1.25; }
+.home-about > p:not(.home-part) {
+  margin: 3px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.home-play {
+  margin-top: 10px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.home-play[disabled] { opacity: .6; }
+.home-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.home-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-tile:active { transform: scale(.98); }
+.home-sleeves {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(52px, 16vw, 68px);
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.home-sleeves.four {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.home-sleeves svg { width: 26px; height: 26px; }
+.home-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.home-words > * {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  line-height: 1.22;
+}
+.home-words > b { font-size: 14px; }
+.home-words > span { color: var(--text-dim); font-size: 11.5px; }
+.home .newwall-note { padding: 12px 2px 0; }
+/* Where "Bookmarks" would not fit beside its sleeves on one line. */
+@media (max-width: 389px) {
+  .home-tiles { gap: 10px; }
+  .home-tile { gap: 8px; padding: 8px; }
+  .home-sleeves { width: clamp(44px, 14vw, 52px); }
+  .home-words > b { font-size: 13px; }
+  .home-words > span { font-size: 11px; }
+}
+@media (max-width: 339px) {
+  .home { padding-right: 10px; padding-left: 10px; }
+  .home-words > b { font-size: 12.5px; }
+}
+
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 10px;
+}
+.home-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 400;
+}

@@ -157,7 +157,7 @@ class LibraryShelfTest {
         startAgain()
         theirs.removeAll { it.uri.endsWith("7") }
         startAgain()
-        theirs.shuffle()
+        theirs.reverse()
         startAgain()
         theirs.clear()
         startAgain()
@@ -240,7 +240,7 @@ class LibraryShelfTest {
     @Test
     fun `what was there stays until there is as much of the new`() {
         val shelf = shelf().apply { open(false) }
-        theirs.shuffle()
+        theirs.reverse()
         var fewest = 1230
         meanwhile = { fewest = minOf(fewest, shelf.now.items.size) }
         shelf.open(true)

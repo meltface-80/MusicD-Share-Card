@@ -6,6 +6,8 @@ import { icon, iconButton } from "../icons.js";
 import { selectScreen, showNode } from "../stage.js";
 import { element } from "../tiles.js";
 import { recordFacts } from "../extras.js";
+import { showHome } from "../home/screen.js";
+import { hasPlayer } from "../library/tab.js";
 import { showCard } from "../playing.js";
 import { playerButton, pressButton, volumeButton } from "./buttons.js";
 import { seekBar } from "./meter.js";
@@ -53,8 +55,8 @@ function drawTab(mine, back, tab) {
 function drawHead(head, tab) {
   const back = iconButton("back", "Back");
   back.className = "icon-btn";
-  back.classList.toggle("gone", !up?.back);
-  back.onclick = () => up?.back?.();
+  back.classList.toggle("gone", !hasPlayer());
+  back.onclick = () => up?.back ? up.back() : showHome(false);
   const share = iconButton("share", "Share card");
   share.className = "icon-btn";
   share.onclick = () => showCard();

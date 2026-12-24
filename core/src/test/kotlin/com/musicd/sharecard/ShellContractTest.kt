@@ -54,6 +54,13 @@ class ShellContractTest {
         assertEquals(1, Regex("""\bloadUrl\(""").findAll(shell).count())
     }
 
+    @Test
+    fun `the screen stays upright when the phone is turned`() {
+        val window = manifest.substringAfter("android:name=\".MainActivity\"").substringBefore('>')
+        assertTrue(window.contains("android:screenOrientation=\"portrait\""))
+        assertFalse("the code would turn it after all", shell.contains("requestedOrientation"))
+    }
+
     /** Without a chrome client a file field does nothing, and one left unanswered is dead for good. */
     @Test
     fun `a file field opens a picker and is always answered`() {

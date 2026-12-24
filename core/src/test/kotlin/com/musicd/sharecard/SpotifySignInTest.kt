@@ -46,7 +46,7 @@ class SpotifySignInTest {
         assertEquals("S256", url.queryParameter("code_challenge_method"))
         assertEquals(
             "user-read-playback-state user-modify-playback-state user-library-read playlist-read-private " +
-                "user-library-modify playlist-read-collaborative",
+                "user-library-modify user-read-recently-played playlist-read-collaborative",
             url.queryParameter("scope")
         )
 

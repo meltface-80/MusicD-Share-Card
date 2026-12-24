@@ -17,9 +17,12 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
 
 ## Screens
 
-The owner asked for Mandarin's layout and approved a drawing of four screens: Now playing, its queue,
-the library with the bar, and the card.
+The owner asked for Mandarin's layout and approved a drawing of four screens: Home, Now playing, its
+queue, and the library with the bar.
 
+- Home is there for whoever has Spotify connected on the phone, in place of Playing in the foot row.
+  Pressing it is a request: another album, and a new look at what is on. Coming back to it is not.
+- The place of its album is kept while it is not known yet, or the tiles under it would jump.
 - Now playing is for whoever can steer Spotify. For anybody else the first screen is the card, as it
   was: a player without buttons is a card with less on it.
 - `now/on.js` is the one place that knows what is on. The screen, the bar and the card read it.
@@ -28,7 +31,8 @@ the library with the bar, and the card.
 - An answer that was asked for before a press is let go, or the button jumps back. What only it
   would have said is asked for again.
 - A card stays when the music stops: it is a picture of what was playing.
-- Back goes to where the bar was tapped.
+- Back goes to where the bar was tapped. A record goes back to the wall it was opened from
+  (`From` in `record.js`), so whoever opens one says where that is.
 
 ## Layout
 

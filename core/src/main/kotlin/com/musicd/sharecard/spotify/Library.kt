@@ -70,7 +70,7 @@ internal class Library(
 
     private fun arranged(shelf: Shelf, view: LibraryView, count: Int, isFiled: Boolean): Look {
         val now = shelves.getValue(shelf).now
-        val all = now.items.filter { it.kept.name.isNotEmpty() && !isTakenOut(it.kept.uri) }.distinctBy { it.kept.uri }
+        val all = shown(shelf)
         val isFiling = isFiled && filing.isGoingOn
         val some = view.arrange(all, isFiling)
         val total = if (now.isWhole) all.size else now.total
@@ -79,6 +79,20 @@ internal class Library(
             reading(now, shelf, view), if (isFiled) filing(all) else null
         )
         return Look(some, total, note.joinToString(" "), now.isReading || isFiling, count)
+    }
+
+    private fun shown(shelf: Shelf): List<Filed> = shelves.getValue(shelf).now.items
+        .filter { it.kept.name.isNotEmpty() && !isTakenOut(it.kept.uri) }.distinctBy { it.kept.uri }
+
+    /** The first [many] albums of a [view], out of what is known now. Nobody is asked, and nothing looked up. */
+    fun some(view: LibraryView, many: Int): List<Filed> =
+        view.arrange(shown(Shelf.ALBUMS), beingFiled = true).take(many)
+
+    /** What was played last, with whether it is in the library as far as that has been read. Null when not allowed. */
+    fun played(): List<Pair<Filed, Boolean>>? {
+        if (!spotify.tellsPlayed) return null
+        val saved = shown(Shelf.ALBUMS).mapTo(HashSet()) { it.kept.uri }
+        return spotify.played().map { Filed(it, filing::of) to (it.uri in saved) }
     }
 
     /** How many albums there are of each genre, style and decade, by the names a focus has for them. */

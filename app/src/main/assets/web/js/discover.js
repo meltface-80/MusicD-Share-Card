@@ -6,11 +6,20 @@ import { errorText, getJson } from "./net.js";
 import { claimStage, clearCardRows, selectScreen, showNode, spinnerHtml } from "./stage.js";
 import { focusBar } from "./focus/bar.js";
 import { asQuery, count } from "./focus/choices.js";
-import { currentFocus } from "./focus/kept.js";
+import { currentFocus, stored } from "./focus/kept.js";
+import { remember } from "./storage.js";
 import { element, says, tile } from "./tiles.js";
 import { showRecord } from "./record.js";
 
 /** @typedef {{ picks: import("./state.js").Pick[], more: boolean, notice?: string }} Answer */
+
+const SLEEVES_KEY = "sharecard.discover.sleeves";
+
+/** The first few that were here the last time, for the way in on Home. @returns {string[]} */
+export function sleevesSeen() {
+  const kept = stored(SLEEVES_KEY);
+  return Array.isArray(kept) ? kept.filter((art) => typeof art === "string") : [];
+}
 
 /**
  * Asks again only for the rest of what was asked for: the server answers when it has more
@@ -41,6 +50,7 @@ export async function showNewMusic(force) {
     drawTiles(wall.grid, answer.picks, next.picks);
     answer = next;
   }
+  remember(SLEEVES_KEY, JSON.stringify(answer.picks.map((pick) => pick.art || "").filter(Boolean).slice(0, 4)));
   wall.end.replaceChildren(...lastWords(answer));
 }
 

@@ -15,8 +15,8 @@ android {
         targetSdk = 36
         // A new versionName on the default branch is what publishes. versionCode
         // must rise with it, or Android refuses the update.
-        versionCode = 108
-        versionName = "1.0.51"
+        versionCode = 109
+        versionName = "1.0.52"
     }
 
     buildFeatures {
@@ -53,6 +53,7 @@ android {
         warningsAsErrors = true
         // Printed by the build when it fails, which otherwise names only the first.
         textReport = true
+        lintConfig = file("lint.xml")
         // These follow what others have published lately, so they would turn a build
         // red with nothing changed here.
         disable += setOf(

@@ -1,5 +1,5 @@
 // @ts-check
-/* The first item in the foot row: Now playing where Spotify can be steered, the share card, a choice of rooms or a reason. */
+/* What is playing: Now playing where Spotify can be steered, the share card, a choice of rooms or a reason. */
 import { backBtn, errEl, hintEl, stage, zoneSel } from "./dom.js";
 import { state } from "./state.js";
 import { errorText, isAborted } from "./net.js";
@@ -8,6 +8,7 @@ import { buildCard } from "./card-screen.js";
 import { drawHint } from "./hint.js";
 import { showChooser } from "./chooser.js";
 import { showGrant } from "./grant.js";
+import { showHome } from "./home/screen.js";
 import { hasPlayer } from "./library/tab.js";
 import { answers, askControls } from "./now/ask.js";
 import { follow, look } from "./now/follow.js";
@@ -30,7 +31,7 @@ function enter(which) {
   const mine = claimStage();
   isCard = which === "card" || !hasPlayer();
   selectScreen(isCard ? "card" : "now");
-  backBtn.classList.toggle("hidden", !(isCard && hasPlayer()));
+  backBtn.classList.toggle("hidden", !hasPlayer());
   return mine;
 }
 
@@ -100,6 +101,12 @@ export function showNow(back) {
   drawNow(mine, back);
   done = { mine, hasRecord: true };
   if (!on.controls && !on.isAsking) askControls();
+}
+
+/** From the card to Now playing, and from what is said when nothing is on to Home. */
+export function goBack() {
+  if (isCard && isRecord(on.playing)) showNow(null);
+  else showHome(false);
 }
 
 /** The share card of what is on. */

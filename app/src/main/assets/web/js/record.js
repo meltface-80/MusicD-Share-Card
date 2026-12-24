@@ -19,13 +19,20 @@ import { showServicePicker } from "./settings/music-app.js";
 /**
  * @typedef {import("./extras.js").Extras} Extras
  * @typedef {import("./state.js").Pick} Pick
+ * @typedef {{ screen: "home" | "library" | "new", back: string, show: () => void }} From where a record was opened, and
+ *   the words on the button that goes back there
  */
 
-/** @param {Pick} pick */
-export async function showRecord(pick) {
+/** @type {From} */
+const LIBRARY = { screen: "library", back: "Back to Library", show: () => showLibrary(false) };
+/** @type {From} */
+const DISCOVER = { screen: "new", back: "Back to Discover", show: () => showNewMusic(false) };
+
+/** @param {Pick} pick @param {From} [from] */
+export async function showRecord(pick, from = pick.uri ? LIBRARY : DISCOVER) {
   const mine = claimStage();
   clearCardRows();
-  selectScreen(pick.uri ? "library" : "new");
+  selectScreen(from.screen);
   spinner("Looking it up…");
   const params = new URLSearchParams({ album: pick.album, artist: pick.artist });
   // Asked for by name, or a service switched off for the cards has no link here.
@@ -36,7 +43,7 @@ export async function showRecord(pick) {
   const known = await lookUp("fast=1&" + params);
   if (mine !== state.token) return;
   showNode(sleeve(pick));
-  state.record = { pick, extras: withReview(pick, known) };
+  state.record = { pick, from, extras: withReview(pick, known) };
   buildLinks(state.record.extras);
   hintEl.textContent = pick.why || "";
   drawRecordActions();
@@ -60,10 +67,10 @@ function withReview(pick, found) {
 /** The buttons: play it now, open it in a chosen app, choose others, go back. */
 export function drawRecordActions() {
   if (!state.record) return;
-  const { pick, extras } = state.record;
+  const { pick, from, extras } = state.record;
   const apps = appsFor(pick);
   const openers = apps.map((app) => opener(app, pick, extras)).filter((b) => b !== null);
-  const change = () => showServicePicker(() => showRecord(pick));
+  const change = () => showServicePicker(() => showRecord(pick, from));
   const others = [];
   // Where a tap can add it, this phone may tell Spotify what to do.
   if (extras.preferred.some((l) => l.queue)) {
@@ -73,9 +80,7 @@ export function drawRecordActions() {
   if (!pick.uri) {
     others.push(openers.length ? tapped("", "Change apps", change) : tapped("primary", "Choose your music app", change));
   }
-  const back = pick.uri ? tapped("", "Back to Library", () => showLibrary(false))
-    : tapped("", "Back to Discover", () => showNewMusic(false));
-  actions.replaceChildren(...openers, ...others, back);
+  actions.replaceChildren(...openers, ...others, tapped("", from.back, from.show));
   // Four in one row are too narrow for their names.
   for (const b of actions.children) b.classList.toggle("half", openers.length > 1);
   upgradeQobuz(state.token, pick.album, pick.artist, apps.includes("qobuz"));

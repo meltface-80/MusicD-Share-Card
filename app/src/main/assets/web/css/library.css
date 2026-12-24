@@ -25,7 +25,8 @@
   font-size: 16px;
 }
 .library-search:focus { border-color: var(--accent); outline: none; }
-.newwall-end .primary {
+.newwall-end .primary,
+.home .primary {
   padding: 11px 22px;
   border: 0;
   border-radius: 999px;

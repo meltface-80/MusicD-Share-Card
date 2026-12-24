@@ -19,6 +19,8 @@ const ICONS = {
   volume: [DRAWN, '<path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6"/>'],
   shuffle: [DRAWN, '<path d="M4 7h3l9 10h4M4 17h3l3-3.4M13 10l3-3h4M18 5l2 2-2 2M18 15l2 2-2 2"/>'],
   repeat: [DRAWN, '<path d="M5 11V9a2 2 0 0 1 2-2h11M16 5l2 2-2 2M19 13v2a2 2 0 0 1-2 2H6M8 19l-2-2 2-2"/>'],
+  list: [DRAWN, '<path d="M4 7h11M4 12h11M4 17h7M18 7v9"/><circle cx="16.5" cy="16.5" r="1.8"/>'],
+  disc: [DRAWN, '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>'],
   again: [DRAWN, '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v5h-5"/>']
 };
 

@@ -91,6 +91,10 @@ measured by that.
 - It takes permissions the first sign-ins did not ask for, and refreshing one never adds any. So
   what was allowed is kept (`SpotifyState.scope`), and without it the page offers the sign-in
   again. Everything else goes on working.
+- Recently played has a permission of its own (`PLAYED`), which came later still. The library goes on
+  without it, and only that tile asks for the sign-in.
+- Home asks for everything on it at once (`/api/spotify/home`), out of what is known: its first answer
+  waits for nothing, and nobody is asked about genres for a bookmark's sleeves.
 - Spotify leaves the scope out of its answer when all that was asked for is allowed.
 - An album in the library carries its address, so playing, adding and saving need no search and
   cannot find another record of that name. A name alone is still looked for.

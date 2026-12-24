@@ -1,16 +1,16 @@
 // @ts-check
 /* The Library tab: the albums and playlists saved at Spotify, to choose one and play it. */
-import { button, errEl, stage } from "../dom.js";
+import { errEl, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson } from "../net.js";
 import { claimStage, clearCardRows, selectScreen, showNode, spinnerHtml } from "../stage.js";
 import { recall, remember } from "../storage.js";
 import { element, says, tile } from "../tiles.js";
 import { count } from "../focus/choices.js";
-import { signInAgain } from "../settings/spotify.js";
 import { libraryBar } from "./bar.js";
 import { showKept } from "./record.js";
-import { currentView, viewQuery } from "./view.js";
+import { askToSignIn } from "./sign-in.js";
+import { currentView, setView, viewQuery } from "./view.js";
 
 /**
  * @typedef {import("../state.js").Pick & { uri: string, isPlaylist: boolean }} Kept
@@ -53,6 +53,14 @@ let wall = null;
 /** What was saved or taken out is on it, or not on it, the next time. */
 export function forgetLibrary() {
   wall = null;
+}
+
+/** A shelf from its top, in this view or as it was left. @param {"albums" | "playlists"} shelf @param {import("./view.js").View} [view] */
+export function openShelf(shelf, view) {
+  forgetLibrary();
+  remember(SHELF_KEY, shelf);
+  if (view) setView(shelf, view);
+  showLibrary(false);
 }
 
 /** @param {boolean} force have Spotify asked what is new, rather than showing it as it was */
@@ -138,7 +146,8 @@ async function fetchPart(mine, here, turn, more) {
     const part = await getJson(`/api/spotify/library?${view}${more}`, { signal: state.requests?.signal });
     if (!isWanted()) return null;
     if (!part.signIn) return part;
-    askToSignIn(here);
+    here.end.replaceChildren(askToSignIn());
+    forgetLibrary();
   } catch (e) {
     if (!isWanted()) return null;
     errEl.textContent = errorText(e);
@@ -193,15 +202,4 @@ function sayIfNone(here) {
   const why = here.search.value.trim() ? "Nothing in your library is called that."
     : count(currentView(here.shelf).focus) ? "None of your albums are in this focus." : "Nothing is saved here yet.";
   here.end.replaceChildren(...(here.tiles.size ? [] : [says(why, "")]));
-}
-
-/** Signed in before there was a library here, so Spotify has to ask once more. @param {Wall} here */
-function askToSignIn(here) {
-  const ask = button("primary", "Sign in to Spotify");
-  ask.onclick = () => signInAgain();
-  const why = says("Spotify has to ask you once more.",
-    "It needs your permission to show this app what you have saved, and to save albums. It takes one tap.");
-  why.append(ask);
-  here.end.replaceChildren(why);
-  forgetLibrary();
 }
