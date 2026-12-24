@@ -2,7 +2,7 @@
 /* Discover: the wall of sleeves, one record, and the app it opens in. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { cutOff, onPhone, pause, start } from "./support.js";
+import { cutOff, onPhone, pause, PICKS, start } from "./support.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
@@ -147,13 +147,57 @@ test("going back does not look again, and Refresh does without leaving", async (
   app.asked.length = 0;
   await page.click("text=Back to Discover");
   await page.waitForSelector(".newtile");
-  assert.deepEqual(app.asked.filter((a) => a.includes("/api/new")), ["GET /api/new"]);
+  assert.deepEqual(app.asked.filter((a) => a.includes("/api/new")), ["GET /api/new?have=0"]);
   await page.click("#refresh");
   await pause(300);
-  assert.ok(app.asked.includes("GET /api/new?refresh=1"));
+  assert.ok(app.asked.includes("GET /api/new?refresh=1&have=0"));
   assert.ok(!app.asked.some((a) => a.includes("/api/now-playing") || a.includes("/api/zones")), app.asked.join("\n"));
   assert.ok(await page.isVisible(".newgrid"));
   assert.ok(!(await page.isVisible("#links")), "nothing of the card is left under it");
+});
+
+test("sleeves are shown as they are found, and stay where they are", async () => {
+  const picks = PICKS.map((pick) => ({ ...pick, artist: "Act of " + pick.album }));
+  /** @type {any} */
+  let last = { picks, more: false };
+  const answer = async (/** @type {any} */ _, /** @type {URL} */ u) => {
+    if (u.pathname !== "/api/new") return undefined;
+    const have = Number(u.searchParams.get("have"));
+    if (have) await pause(500);
+    return { json: have < 6 ? { picks: picks.slice(0, have + 3), more: true } : last };
+  };
+  const page = await app.open({ ...house, answer });
+  await page.click("#tab-new");
+  await page.waitForSelector(".newtile >> nth=2");
+  assert.ok(await page.isVisible("text=Looking for music…"), "it says that there is more to come");
+  await page.evaluate(() => { document.querySelectorAll(".newtile")[1].id = "there"; });
+  await page.waitForSelector(".newtile >> nth=8");
+  await page.waitForSelector(".spinner", { state: "detached" });
+  assert.deepEqual(app.asked.filter((a) => a.includes("/api/new")),
+    ["GET /api/new?have=0", "GET /api/new?have=3", "GET /api/new?have=6"]);
+  assert.equal(await page.locator(".newtile").count(), 9);
+  assert.equal(await page.locator(".newtile >> nth=1").getAttribute("id"), "there", "it was not drawn again");
+
+  last = { picks: picks.slice(2), more: false, notice: "Some of this could not be looked up." };
+  await page.click("#tab-new");
+  await page.waitForSelector(".newwall-note");
+  assert.equal(await page.locator(".newtile").count(), 7, "an answer about something else takes its place");
+  assert.ok((await page.textContent(".newtile"))?.includes(picks[2].album));
+  assert.deepEqual(await cutOff(page), []);
+});
+
+test("a record opened while others are being looked for is left alone", async () => {
+  const answer = async (/** @type {any} */ _, /** @type {URL} */ u) => {
+    if (u.pathname !== "/api/new") return undefined;
+    if (u.searchParams.get("have") === "0") return { json: { picks: PICKS.slice(0, 3), more: true } };
+    await pause(400);
+    return { json: { picks: PICKS, more: true } };
+  };
+  const page = await app.open({ ...house, answer });
+  await openRecord(page);
+  await pause(900);
+  assert.ok(await page.isVisible(".newone"));
+  assert.equal(app.asked.filter((a) => a.includes("/api/new")).length, 2, "and nothing more is asked for");
 });
 
 test("a card still loading does not draw over Discover", async () => {

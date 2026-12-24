@@ -82,6 +82,15 @@ object Normalize {
     }
 
     /**
+     * The word that two names which [namesOverlap] both begin with. A name can be looked for among
+     * thousands by it, where comparing it with each would take seconds.
+     */
+    fun firstWord(name: String): String {
+        val key = act(name)
+        return DESCRIPTOR.replace(key, "").trim().ifEmpty { key }.substringBefore(' ')
+    }
+
+    /**
      * Whether a text names an act: all the words of [needle], in a row, anywhere in
      * [haystack]. Whole words, so that "Low" is not found in "Lowlife".
      *

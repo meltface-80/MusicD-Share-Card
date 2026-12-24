@@ -20,7 +20,7 @@ async function openFocus(page) {
 }
 
 /** Every request for new records since the page was opened. */
-const looked = () => app.asked.filter((a) => a.includes("/api/new"));
+const looked = () => app.asked.filter((a) => a.includes("/api/new")).map((a) => a.replace(/[?&]have=0$/, ""));
 
 /** @param {any} page the bar, a lit pill in brackets */
 const bar = (page) => page.$$eval(".focus-pill", (/** @type {Element[]} */ all) =>

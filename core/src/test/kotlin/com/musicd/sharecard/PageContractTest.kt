@@ -30,7 +30,7 @@ class PageContractTest {
 
     @Test
     fun `every field of a Discover record is read`() {
-        val screen = setOf("picks", "notice")
+        val screen = setOf("picks", "more", "notice")
         val keys = keysIn(SourceText.function(api, "newMusicRoute")) - screen
         assertTrue("$keys", keys.size >= 6)
         assertRead("/api/new", "pick", keys)

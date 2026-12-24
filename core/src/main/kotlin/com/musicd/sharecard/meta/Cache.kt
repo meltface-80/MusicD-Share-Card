@@ -5,10 +5,16 @@ import com.musicd.sharecard.log.HttpTrace
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
-/** Serialises calls to one host and spaces them out. */
-class RateGate(intervalMs: Long, paced: Boolean = PACED) {
-    private val intervalMs = if (paced) intervalMs else 0
-    private var last = 0L
+/**
+ * Serialises calls to one host and spaces them out. A host that allows so many in a while and
+ * not one at a time takes a [burst] of them at once: never more than that many in as many
+ * intervals.
+ */
+class RateGate(intervalMs: Long, paced: Boolean = PACED, private val burst: Int = 1) {
+    private val whileMs = if (paced) intervalMs * burst else 0
+
+    /** When the last [burst] of them were, the oldest first. */
+    private val times = ArrayDeque<Long>()
 
     /** One at a time: the next one waits for this answer, and then the interval. */
     @Synchronized
@@ -17,27 +23,25 @@ class RateGate(intervalMs: Long, paced: Boolean = PACED) {
         try {
             return body()
         } finally {
-            last = System.currentTimeMillis()
+            times[times.lastIndex] = System.currentTimeMillis()
         }
     }
 
     /** Only the starts are spaced out, for a host that counts how often it is asked. */
     fun <T> start(body: () -> T): T {
-        synchronized(this) {
-            waitForTurn()
-            last = System.currentTimeMillis()
-        }
+        synchronized(this) { waitForTurn() }
         return body()
     }
 
     private fun waitForTurn() {
-        val wait = intervalMs - (System.currentTimeMillis() - last)
-        if (wait <= 0) return
+        val first = if (times.size < burst) null else times.removeFirst()
+        val wait = if (first == null) 0 else whileMs - (System.currentTimeMillis() - first)
         try {
-            Thread.sleep(wait)
+            if (wait > 0) Thread.sleep(wait)
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
         }
+        times.addLast(System.currentTimeMillis())
     }
 
     private companion object {

@@ -3,6 +3,15 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.45
+
+- **Discover fills in as records are found.** The first sleeves are there in about a second where
+  you used to wait for all of them, often twenty seconds. The rest come in after them, and what is
+  on the screen stays where it is.
+- **The whole screen is ready sooner.** It asks MusicBrainz, which is slow, far less often, and
+  looks no further once the screen is full.
+- Going from one bookmark to another no longer fetches the list of new releases again.
+
 ## 1.0.44
 
 - **The three suggestions come sooner**, in a few seconds where it was often fifteen. The services

@@ -1,7 +1,7 @@
 # Discover
 
-More of what the card suggests, old and new. `NewMusic` asks several places at once and lets
-them take turns: `NewRecords` (new by acts played and acts like them, and the press), `Alike`
+More of what the card suggests, old and new. `NewMusic` asks several places at once (`Places`)
+and lets them take turns: `NewRecords` (new by acts played and acts like them, and the press), `Alike`
 (like the records played last), `Catalogue` (of the genres chosen) and `GenreLookup` (new in
 those genres). The owner asked for this: new releases alone were not what Discover is for.
 
@@ -12,12 +12,33 @@ those genres). The owner asked for this: new releases alone were not what Discov
   with something old.
 - Refresh sends what was on the screen to the back, and moves a whole genre on to its next
   styles. The day does that too.
-- ListenBrainz's window is one request however many acts there are. Only the latest few are
-  widened with `Similar`, because each of those is a rate-limited lookup.
+- ListenBrainz's window is one request however many acts there are, and is kept for an hour: it
+  is the same for every focus. Only the latest few are widened with `Similar`, because each of
+  those is a rate-limited lookup.
 - A record sold again goes by its own name, with no date: the day of the reissue is not it.
 - Albums only. The type is checked before the act's one place is taken, or a single hides the
   album. A row with no type is left out. A soundtrack or a live record is still an album.
 - Seen: `editorial/0/releases` on Deezer answered an empty list, so it only fills gaps.
+
+## Filling the screen
+
+- Seen: some places answer in half a second and others in fifteen, nearly always for want of
+  MusicBrainz. So the screen is shown while it is being filled (`Filling`), and a record that is
+  shown stays where it is.
+- `/api/new?have=6` is answered when there are more than six records, or no more to come. The
+  page asks again while there is `more`. That is not polling: it is the rest of one answer, and
+  it ends with the screen. Without `have` it is answered when it is finished.
+- A quick place has its share of the screen and no more until it is known what the others have
+  (`Shares`). Everybody is waited for 600 ms first, so that the screen begins with some of each.
+- Every place is asked for as much as a question or two will bring, all at the same time. Only a
+  screen that is not full looks further, one place after another. What the card has found
+  already is what `Alike` begins with, so that costs nothing.
+- One question to MusicBrainz is worth six seconds on a bad day, so they are what to save. Seen:
+  fifty records in one question are answered as readily as twenty, with room to spare in the
+  hundred rows.
+- Seen: comparing each name in the window with each act played took a phone five seconds. They
+  are looked up by their first word instead (`Normalize.firstWord`).
+- Deezer allows fifty requests in five seconds and does not mind them coming at once.
 
 ## Focus
 
@@ -46,7 +67,8 @@ those genres). The owner asked for this: new releases alone were not what Discov
   on Loveless and Souvlaki. `StylePlaylists` counts how many a record is in.
 - MusicBrainz's tags have the last word. Where it has none, or does not answer, two playlists
   are enough, unless the name is a collection's or the only track seen is the title track,
-  which is what a single looks like.
+  which is what a single looks like. The act's own tags are another question, and are only asked
+  for when nobody else can say what a record is.
 - Seen: Deezer's genre charts and its genre artists are this week's pop, whatever the genre.
 
 ## Decades

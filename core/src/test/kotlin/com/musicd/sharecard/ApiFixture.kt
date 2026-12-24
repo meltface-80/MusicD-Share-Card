@@ -4,6 +4,7 @@ import com.musicd.sharecard.api.ArtProxy
 import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.api.CardApi
 import com.musicd.sharecard.discover.Alike
+import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.lms.LmsQueue
@@ -48,7 +49,8 @@ internal fun cardApi(
     lmsQueue: LmsQueue? = null,
     events: EventLog? = null,
     spotify: Spotify? = null,
-    metadata: Metadata? = null
+    metadata: Metadata? = null,
+    newMusic: NewMusic? = null
 ): CardApi {
     val http = metadataHttpClient()
     return CardApi(
@@ -56,7 +58,7 @@ internal fun cardApi(
         assets, "1.0.0",
         hostNotes = hostNotes, pin = pin, updater = updater, qobuz = qobuz,
         alike = alike, settingsStore = settings, roonBrowse = roonBrowse,
-        lmsQueue = lmsQueue, events = events, spotify = spotify
+        lmsQueue = lmsQueue, events = events, spotify = spotify, newMusic = newMusic
     )
 }
 

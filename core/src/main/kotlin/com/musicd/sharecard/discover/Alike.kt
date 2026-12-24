@@ -58,6 +58,10 @@ class Alike(
     fun oneEach(album: String, credit: String, facts: () -> RecordFacts?): List<Record> =
         firsts(look(album, credit, SHOWN, facts))
 
+    /** All that the card has found, which is several of each act, without looking for more. */
+    fun nearest(album: String, credit: String, facts: () -> RecordFacts?): List<Record> =
+        look(album, credit, SHOWN, facts)
+
     /** Several of each act, and more acts than the card shows. */
     fun to(album: String, credit: String, facts: () -> RecordFacts?): List<Record> =
         look(album, credit, ENOUGH, facts)

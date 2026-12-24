@@ -21,6 +21,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  animation: appear 160ms both;
 }
 .newtile:active { transform: scale(.98); }
 .newtile-art {

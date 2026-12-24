@@ -63,40 +63,50 @@ class GenreLookup(
     /**
      * What is known of each of [records], an act and an album, under [recordKey]. One that is
      * missing could not be asked about.
+     *
+     * New records are often untagged while the act has been tagged for years, so one without
+     * tags goes by its act's when [byAct] says so. That is another question.
      */
-    fun of(records: List<Pair<String, String>>): Map<String, Known> {
-        val unknown = records.filter { (artist, album) -> shelf.peek(recordKey(artist, album)) == null }
+    fun of(records: List<Pair<String, String>>, byAct: Boolean = true): Map<String, Known> {
+        val known = HashMap<String, Known>()
+        val unknown = records.distinctBy { (artist, album) -> recordKey(artist, album) }.filter { (artist, album) ->
+            val key = recordKey(artist, album)
+            shelf.peek(key)?.also { known[key] = it } == null
+        }
         // It has been asked more than once by the time it is given up on, so the rest would wait for nothing.
         unknown.chunked(AT_ONCE).all { some ->
-            runCatching { look(some) }.onFailure { notes.note("genres: no answer (${it.message})") }.isSuccess
+            runCatching { look(some, byAct, known) }
+                .onFailure { notes.note("genres: no answer (${it.message})") }.isSuccess
         }
-        val known = records.map { recordKey(it.first, it.second) }.distinct()
-            .mapNotNull { key -> shelf.peek(key)?.let { key to it } }.toMap()
         notes.note("genres -> ${known.count { it.value.tags.isNotEmpty() }} of ${records.size} known")
-        return known
+        return records.map { (artist, album) -> recordKey(artist, album) }.distinct()
+            .mapNotNull { key -> known[key]?.let { key to it } }.toMap()
     }
 
-    private fun look(records: List<Pair<String, String>>) {
+    /** Adds what is found to [known], and throws when something was not answered. */
+    private fun look(records: List<Pair<String, String>>, byAct: Boolean, known: MutableMap<String, Known>) {
         val query = records.joinToString(" OR ") { (artist, album) ->
             val title = ReleaseGroups.titled(Normalize.stripEdition(album))
             "($title AND ${ReleaseGroups.by(listOf(Normalize.primaryArtist(artist)))})"
         }
         val rows = groups(query)
-        val matched = records.associateWith { (artist, album) ->
-            ReleaseGroups.original(rows, Normalize.stripEdition(album), Normalize.primaryArtist(artist))
+        val untagged = HashMap<String, JSONObject>()
+        for ((artist, album) in records) {
+            val key = recordKey(artist, album)
+            val row = ReleaseGroups.original(rows, Normalize.stripEdition(album), Normalize.primaryArtist(artist))
+            val tags = row?.let(ReleaseGroups::strongTags).orEmpty()
+            if (row != null && tags.isEmpty()) untagged[key] = row
+            else known[key] = (row?.let { knownFrom(it, tags) } ?: Known.NOTHING).also { shelf.put(key, it) }
         }
-        // New records are often untagged while the act has been tagged for years.
-        val untagged = matched.values.filterNotNull()
-            .filter { ReleaseGroups.strongTags(it).isEmpty() }.mapNotNull(::actId).distinct()
-        val acts = if (untagged.isEmpty()) emptyMap() else tagsOfActs(untagged)
-        for ((record, row) in matched) {
-            val known = row?.let {
-                val tags = ReleaseGroups.strongTags(it).ifEmpty { acts[actId(it)].orEmpty() }
-                Known(tags, it.strOrNull("title"), ReleaseGroups.dateOf(it), isStudioAlbum(it))
-            }
-            shelf.put(recordKey(record.first, record.second), known ?: Known.NOTHING)
+        val ids = untagged.values.mapNotNull(::actId).distinct()
+        val acts = if (byAct && ids.isNotEmpty()) tagsOfActs(ids) else emptyMap()
+        for ((key, row) in untagged) {
+            known[key] = knownFrom(row, acts[actId(row)].orEmpty()).also { if (byAct) shelf.put(key, it) }
         }
     }
+
+    private fun knownFrom(row: JSONObject, tags: List<String>) =
+        Known(tags, row.strOrNull("title"), ReleaseGroups.dateOf(row), isStudioAlbum(row))
 
     /** What people call the music of one act, by its MusicBrainz id. Throws when there was no answer. */
     fun tagsOfAct(id: String): List<String> =
@@ -174,8 +184,8 @@ class GenreLookup(
         const val KEPT = 1024
         const val MAX_NOTES = 20
 
-        /** How many records go in one question: about as long an address as is safe. */
-        const val AT_ONCE = 20
+        /** How many records go in one question: half as long an address as is taken, and room for all in the answer. */
+        const val AT_ONCE = 40
 
         /** The most rows MusicBrainz gives in one answer. */
         const val ROWS = 100

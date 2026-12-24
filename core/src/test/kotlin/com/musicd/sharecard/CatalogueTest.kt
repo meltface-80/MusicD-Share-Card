@@ -27,6 +27,7 @@ class CatalogueTest {
         row("Deafheaven", "Sunbather", "2013-06-11", "black metal")
     )
     private var up = true
+    private var asked = 0
     private val searched = java.util.Collections.synchronizedList(ArrayList<String>())
 
     private fun row(act: String, title: String, date: String, tag: String?, type: String = "Album") =
@@ -44,11 +45,19 @@ class CatalogueTest {
         return """{"data":[$data]}"""
     }
 
+    /** Every helping there is, together. */
     private fun shelf(
         focus: Focus, skip: Set<String> = emptySet(), last: Set<String> = emptySet()
-    ): Catalogue.Shelf = Catalogue(
+    ): Catalogue.Shelf = helpings(focus, skip, last).toList().let { all ->
+        Catalogue.Shelf(all.flatMap { it.picks }, all.all { it.whole })
+    }
+
+    private fun helpings(
+        focus: Focus, skip: Set<String> = emptySet(), last: Set<String> = emptySet()
+    ): Sequence<Catalogue.Shelf> = Catalogue(
         StylePlaylists(::deezer) {},
         GenreLookup({
+            asked++
             if (!up) throw IOException("HTTP 503")
             JSONObject("""{"release-groups":[${rows.joinToString()}]}""")
         })
@@ -117,11 +126,29 @@ class CatalogueTest {
         kept = early.flatMap { (act, album) -> listOf(Triple(act, album, 2), Triple(act, "Late by $act", 2)) }
         rows = early.map { (act, _) -> row(act, "Late by $act", "1994", "shoegaze") }
         val nineties = Focus.parse("alt:Shoegaze", null, "1990", "1990")
-        val found = shelf(nineties).picks
-        assertEquals("sixty at a time, half of them too early", 30, found.size)
-        assertEquals("1994", found.first().released)
-        rows = rows.takeLast(20)
-        assertEquals("the last of three looks is as far as it goes", 10, shelf(nineties).picks.size)
+        val first = helpings(nineties).first().picks
+        assertEquals("forty at a time, half of them too early", 20, first.size)
+        assertEquals("1994", first.first().released)
+        asked = 0
+        assertEquals("a hundred and sixty is as far as it goes", 80, shelf(nineties).picks.size)
+        assertEquals("forty in a question", 4, asked)
+    }
+
+    @Test
+    fun `nothing is looked for before it is asked for, and a few styles at a time`() {
+        val helpings = helpings(Focus.parse("alt", null)).iterator()
+        assertEquals(0, searched.size)
+        assertTrue(helpings.next().picks.isNotEmpty())
+        assertEquals(listOf(4, 1), listOf(searched.size, asked))
+        helpings.next()
+        assertEquals(8, searched.size)
+    }
+
+    @Test
+    fun `a MusicBrainz that does not answer is not asked for more`() {
+        up = false
+        assertEquals(1, helpings(Focus.parse("alt", null)).count())
+        assertEquals(1, asked)
     }
 
     @Test
