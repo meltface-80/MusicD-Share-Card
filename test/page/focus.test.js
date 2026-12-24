@@ -127,12 +127,12 @@ test("nothing for a focus, and no answer about one, are told apart", async () =>
   await openFocus(page);
   await page.click("[data-genre=jazz]");
   await page.click("#focus-show");
-  await page.waitForSelector("text=Nothing new for this focus.");
+  await page.waitForSelector("text=Nothing found for this focus.");
   assert.deepEqual(await bar(page), ["[Focus · 1]"], "the way out is still there");
   answer = { picks: [], notice: "Some of this could not be looked up." };
   await page.click("#refresh");
   await page.waitForSelector("text=Some of this could not be looked up.");
-  assert.ok(!(await page.isVisible("text=Nothing new")));
+  assert.ok(!(await page.isVisible("text=Nothing found")));
   answer = { picks: PICKS, notice: "Some of this could not be looked up." };
   await page.click("#refresh");
   await page.waitForSelector(".newtile");

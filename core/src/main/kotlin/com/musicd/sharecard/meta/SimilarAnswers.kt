@@ -7,11 +7,11 @@ import com.musicd.sharecard.strOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Reads what ListenBrainz, MusicBrainz and Deezer answer for [Similar]. */
+/** Reads what ListenBrainz and Deezer answer for [Similar]. */
 internal object SimilarAnswers {
 
     /**
-     * The acts in a ListenBrainz answer, at most [Similar.WANTED].
+     * The acts in a ListenBrainz answer, at most [Similar.MOST].
      *
      * The rows may be wrapped in further arrays, and anything without both an id and a
      * name is passed over. The shape is documented and not seen on the wire.
@@ -23,7 +23,7 @@ internal object SimilarAnswers {
             val id = row.strOrNull("artist_mbid") ?: return@walk
             val name = row.strOrNull("name") ?: row.strOrNull("artist_name") ?: return@walk
             if (name.isBlank()) return@walk
-            if (out.size < Similar.WANTED) out.putIfAbsent(id, Act(name, id, null, null))
+            if (out.size < Similar.MOST) out.putIfAbsent(id, Act(name, mbid = id))
         }
         return out.values.toList()
     }
@@ -39,44 +39,18 @@ internal object SimilarAnswers {
     }
 
     /**
-     * The earliest studio album in a MusicBrainz browse of release groups.
-     *
-     * The type is checked although the request asked for albums only: that the server
-     * was asked to filter does not show that it did. A live record or a compilation is
-     * an album with a secondary type, and is not the one to start somebody on.
+     * The album in Deezer's list for an artist that most people keep. The list holds every
+     * release, so a row must say it is an album. A concert or a collection says that as well,
+     * and only its name gives it away.
      */
-    fun musicBrainzAlbum(json: JSONObject): Pair<String?, Int?> =
-        earliest(json.optJSONArray("release-groups"), "first-release-date") { group ->
-            group.str("primary-type").equals("Album", ignoreCase = true) &&
-                (group.optJSONArray("secondary-types")?.length() ?: 0) == 0
-        }
-
-    /**
-     * The earliest album in Deezer's list for an artist. The list holds every release,
-     * so a row must say it is an album; an act with none keeps only its name. Its dates
-     * are the edition's, good enough to choose by and not to show.
-     */
-    fun deezerAlbum(json: JSONObject?): String? =
-        earliest(json?.optJSONArray("data"), "release_date") { row ->
-            row.str("record_type").equals("album", ignoreCase = true)
-        }.first
-
-    private fun earliest(
-        rows: JSONArray?,
-        dateKey: String,
-        isAlbum: (JSONObject) -> Boolean
-    ): Pair<String?, Int?> {
-        val albums = (0 until (rows?.length() ?: 0)).mapNotNull { i ->
-            val row = rows?.optJSONObject(i)?.takeIf(isAlbum)
-            val title = row?.strOrNull("title")?.takeIf { it.isNotBlank() }
-            val year = row?.let { yearOf(it.str(dateKey)) }
-            if (title == null || year == null) null else title to year
-        }
-        val first = albums.minByOrNull { it.second } ?: return null to null
-        return Normalize.albumName(first.first) to first.second
+    fun bestKnownAlbum(json: JSONObject?): String? {
+        val rows = json?.optJSONArray("data") ?: return null
+        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            .filter { it.str("record_type").equals("album", ignoreCase = true) && it.str("title").isNotBlank() }
+            .filterNot { Normalize.isCollection(it.str("title")) }
+            .maxByOrNull { it.optInt("fans", 0) }
+            ?.let { Normalize.albumName(it.str("title")) }
     }
-
-    private fun yearOf(date: String): Int? = date.take(4).toIntOrNull()?.takeIf { it in 1880..2100 }
 
     /** One Deezer artist worth trying. */
     data class Candidate(val id: String, val name: String, val fans: Int)
@@ -92,9 +66,9 @@ internal object SimilarAnswers {
             .filter { Normalize.namesOverlap(it.name, artist) }
             .sortedByDescending { it.fans }
 
-    /** Related acts as (Deezer id, name), in Deezer's own order, at most [Similar.WANTED]. */
-    fun deezerRelated(json: JSONObject?): List<Pair<String, String>> =
-        deezerArtists(json).take(Similar.WANTED).map { it.id to it.name }
+    /** Related acts in Deezer's own order, at most [Similar.MOST]. */
+    fun deezerRelated(json: JSONObject?): List<Act> =
+        deezerArtists(json).take(Similar.MOST).map { Act(it.name, deezerId = it.id) }
 
     private fun deezerArtists(json: JSONObject?): List<Candidate> {
         val data = json?.optJSONArray("data") ?: return emptyList()

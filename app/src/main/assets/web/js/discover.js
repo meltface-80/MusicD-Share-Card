@@ -1,5 +1,5 @@
 // @ts-check
-/* The Discover tab: new records as sleeves, the ones by acts this house plays first. */
+/* The Discover tab: records as sleeves, new and old, like what is played here and of the genres chosen. */
 import { errEl, escapeHtml } from "./dom.js";
 import { state } from "./state.js";
 import { errorText, getJson } from "./net.js";
@@ -14,7 +14,7 @@ export async function showNewMusic(force) {
   const mine = claimStage();
   clearCardRows();
   selectTab("new");
-  draw(element(spinnerHtml("Looking for new music…")));
+  draw(element(spinnerHtml("Looking for music…")));
   const focus = currentFocus();
   const query = [asQuery(focus), force ? "refresh=1" : ""].filter(Boolean).join("&");
   /** @type {{ picks: import("./state.js").Pick[], notice?: string }} */
@@ -23,7 +23,7 @@ export async function showNewMusic(force) {
     answer = await getJson("/api/new" + (query && "?" + query));
   } catch (e) {
     if (mine !== state.token) return;
-    draw(says("Could not look for new music.", ""));
+    draw(says("Could not look for music.", ""));
     errEl.textContent = errorText(e);
     return;
   }
@@ -34,11 +34,11 @@ export async function showNewMusic(force) {
     grid.append(...answer.picks.map(newTile));
     draw(grid, answer.notice);
   } else if (answer.notice) {
-    draw(says("Could not look for new music.", answer.notice));
+    draw(says("Could not look for music.", answer.notice));
   } else if (count(focus)) {
-    draw(says("Nothing new for this focus.", "Add another genre or style to it, or look again in a week."));
+    draw(says("Nothing found for this focus.", "Add another genre or style to it, or press refresh."));
   } else {
-    draw(says("Nothing new yet.", "This fills up as you play things — it is based on what this app " +
+    draw(says("Nothing here yet.", "This fills up as you play things — it is based on what this app " +
       "has made a card for. It also needs a route to the internet."));
   }
 }

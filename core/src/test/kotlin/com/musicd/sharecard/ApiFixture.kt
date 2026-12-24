@@ -3,6 +3,7 @@ package com.musicd.sharecard
 import com.musicd.sharecard.api.ArtProxy
 import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.api.CardApi
+import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.lms.LmsQueue
@@ -11,7 +12,6 @@ import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Metadata
 import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
-import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.meta.Updater
 import com.musicd.sharecard.meta.metadataHttpClient
@@ -43,7 +43,7 @@ internal fun cardApi(
     hostNotes: () -> List<String> = { emptyList() },
     updater: Updater? = null,
     qobuz: QobuzAlbum? = null,
-    similar: Similar? = null,
+    alike: Alike? = null,
     roonBrowse: RoonBrowse? = null,
     lmsQueue: LmsQueue? = null,
     events: EventLog? = null
@@ -53,7 +53,7 @@ internal fun cardApi(
         sources, Metadata(http, "test", shelf), Pitchfork(http, "test", store = shelf), ArtProxy(http),
         assets, "1.0.0",
         hostNotes = hostNotes, webhooks = webhooks, updater = updater, qobuz = qobuz,
-        similar = similar, settingsStore = settings, roonBrowse = roonBrowse,
+        alike = alike, settingsStore = settings, roonBrowse = roonBrowse,
         lmsQueue = lmsQueue, events = events
     )
 }
@@ -117,7 +117,7 @@ internal class TwoRooms {
     fun api(
         shelf: CacheStore = CacheStore.NONE,
         assets: Assets = Assets { null },
-        similar: Similar? = null
+        alike: Alike? = null
     ): CardApi {
         val sources = sources()
         val everything = Settings(
@@ -126,7 +126,7 @@ internal class TwoRooms {
         )
         return cardApi(
             sources, SettingsStore.inMemory(everything), assets, shelf,
-            qobuz = QobuzAlbum(metadataHttpClient(), "test"), similar = similar
+            qobuz = QobuzAlbum(metadataHttpClient(), "test"), alike = alike
         )
     }
 

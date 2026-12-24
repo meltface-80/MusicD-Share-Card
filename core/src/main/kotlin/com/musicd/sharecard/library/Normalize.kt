@@ -52,6 +52,15 @@ object Normalize {
     /** Without a leading article. For matching only; what is shown keeps it. */
     fun sortKey(normalized: String): String = LEADING_ARTICLE.replace(normalized, "")
 
+    /** An act as one key, for telling two of them apart: a sleeve leaves "The" out as often as not. */
+    fun act(name: String): String = sortKey(text(name))
+
+    /** Whether an album's name is that of a concert or a collection, and not of one new work. */
+    fun isCollection(title: String): Boolean = COLLECTION.containsMatchIn(text(title))
+
+    private val COLLECTION =
+        Regex("""\b(?:live|best of|greatest|essential|anthology|collection|complete|hits|box ?set)\b""")
+
     /**
      * Whether two names are the same act or the same record, where one may say more
      * after the name: "Jay Z feat. Alicia Keys", "Spiderland (Slint album)".

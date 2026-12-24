@@ -1,5 +1,7 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.discover.Alike
+import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Similar
@@ -75,7 +77,7 @@ class LookupApiTest {
         val body = remembered(
             "Laughing Stock", "Talk Talk",
             JSONObject()
-                .put("v", 6)
+                .put("v", 7)
                 .put("date", "1991-09-16")
                 .put("bio", "The fifth and final studio album by Talk Talk.")
                 .put("src", "Wikipedia")
@@ -93,7 +95,7 @@ class LookupApiTest {
     @Test
     fun `a record remembered before Pitchfork was switched on is asked about again`() {
         val key = Normalize.text("Spiderland") + "||" + Normalize.text("Slint")
-        val facts = shelfWith("extras", key to JSONObject().put("v", 6).put("date", "1991-03-27").toString())
+        val facts = shelfWith("extras", key to JSONObject().put("v", 7).put("date", "1991-03-27").toString())
         fun whole(shelf: CacheStore) =
             TwoRooms().api(shelf).get("/api/extras", record("Spiderland", "Slint")).json.getBoolean("whole")
 
@@ -137,23 +139,25 @@ class LookupApiTest {
 
     // --------------------------------------------------------- similar acts
 
-    private val barkPsychosis =
-        JSONObject().put("n", "Bark Psychosis").put("a", "Hex").put("y", 1994)
+    private fun like(act: String, album: String? = null, date: String? = null) = JSONObject()
+        .put("n", act).put("a", album ?: JSONObject.NULL).put("d", date ?: JSONObject.NULL)
 
-    /** An api that remembers these acts as similar to Talk Talk. */
-    private fun knowing(vararg acts: JSONObject) = TwoRooms().api(
-        similar = Similar(
-            metadataHttpClient(), "test",
-            store = shelfWith(
-                "similar", Normalize.text("Talk Talk") to JSONObject().put("acts", JSONArray(acts.toList())).toString()
-            )
+    private val barkPsychosis = like("Bark Psychosis", "Hex", "1994-02-14")
+
+    /** An api that remembers these records as similar to one by Talk Talk. */
+    private fun knowing(vararg records: JSONObject) = TwoRooms().api(
+        alike = Alike(
+            Similar(metadataHttpClient(), "test"), GenreLookup({ null }),
+            shelfWith("alike", "talk talk|laughing stock" to JSONArray(records.toList()).toString())
         )
     )
 
+    private val talkTalk = arrayOf("artist" to "Talk Talk", "album" to "Laughing Stock (Remastered)")
+
     @Test
     fun `similar acts come back with a link the page does not have to build`() {
-        val body = knowing(barkPsychosis, JSONObject().put("n", "Slint"))
-            .get("/api/similar", fast("artist" to "Talk Talk")).json
+        val body = knowing(barkPsychosis, like("Slint"))
+            .get("/api/similar", fast(*talkTalk)).json
         val acts = body.getJSONArray("acts")
         assertEquals(2, acts.length())
         assertEquals("Bark Psychosis", acts.getJSONObject(0).getString("name"))
@@ -176,7 +180,7 @@ class LookupApiTest {
         val api = knowing(barkPsychosis)
 
         fun urlFor(service: String?): String {
-            val query = fast("artist" to "Talk Talk") +
+            val query = fast(*talkTalk) +
                 (service?.let { mapOf("service" to it) } ?: emptyMap())
             return api.get("/api/similar", query).json
                 .getJSONArray("acts").getJSONObject(0).getString("url")
@@ -194,6 +198,16 @@ class LookupApiTest {
         for (service in listOf("tidal", "spotify", "deezer")) {
             assertTrue(urlFor(service).contains("Bark%20Psychosis%20Hex"))
         }
+    }
+
+    @Test
+    fun `three records are suggested, each by another act, however many are known`() {
+        val acts = knowing(barkPsychosis, like("Slint", "Spiderland"), like("The Blue Nile", "Hats"), like("Low"))
+            .get("/api/similar", fast(*talkTalk)).json.getJSONArray("acts")
+        assertEquals(
+            listOf("Bark Psychosis", "Slint", "The Blue Nile"),
+            (0 until acts.length()).map { acts.getJSONObject(it).getString("name") }
+        )
     }
 
     @Test

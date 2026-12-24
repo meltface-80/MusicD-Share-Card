@@ -3,6 +3,7 @@ package com.musicd.sharecard.meta
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.interleave
 import com.musicd.sharecard.strOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -10,42 +11,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Acts worth hearing next, given the one that is playing, with one record by each.
+ * Acts like an act, the closest first. Two services are asked and neither needs an account:
  *
- * They are acts like this act: nothing that needs no account can say which albums are
- * like this album. Two services are asked, in this order:
+ *  - ListenBrainz, by the MusicBrainz artist id: who the same people listen to.
+ *  - Deezer, by the artist's name: who it files beside them.
  *
- *  1. ListenBrainz, by the MusicBrainz artist id. It names acts by the same ids, so
- *     MusicBrainz can then name a record by each. [ALGORITHM] is a guess, so any answer
- *     that cannot be used falls through to the second.
- *  2. Deezer, by the artist's name.
+ * An act both of them name leads. Either is enough when the other does not answer.
  */
 class Similar(
     private val http: OkHttpClient,
     private val userAgent: String,
     /** Only a test passes other hosts. */
     private val listenBrainz: String = LISTENBRAINZ,
-    private val musicBrainz: String = MUSICBRAINZ,
-    private val deezer: String = DEEZER,
+    private val deezer: String = Deezer.HOST,
     /** Where answers are kept across a restart. */
-    store: CacheStore = CacheStore.NONE,
-    /**
-     * The year each album and its act first came out, or null. Deezer dates the edition it
-     * sells, so its own year is never shown. Throws when nobody could be asked.
-     */
-    private val originalYears: (List<Pair<String, String>>) -> List<Int?> = { it.map { null } }
+    store: CacheStore = CacheStore.NONE
 ) {
 
-    /** One suggestion. An act whose records could not be named has no [album]. */
-    data class Act(
-        val name: String,
-        val mbid: String?,
-        val album: String?,
-        val year: Int?
-    )
-
-    /** One answer, and whether it is all there: one that is not is not remembered. */
-    private class Found(val acts: List<Act>, val whole: Boolean = true)
+    /** One act, and what the service that named it calls them by. */
+    data class Act(val name: String, val mbid: String? = null, val deezerId: String? = null)
 
     /** Keeps the empty answers too: finding one out costs as much as a full one. */
     private val cache = TtlCache<String, List<Act>>(
@@ -55,14 +39,12 @@ class Similar(
 
     private val notes = AttemptLog(MAX_NOTES, TAG)
     private val lbGate = RateGate(LB_INTERVAL_MS)
-    private val mbGate = RateGate(MB_INTERVAL_MS)
-    private val dzGate = RateGate(DZ_INTERVAL_MS)
 
     /**
-     * Up to [WANTED] acts like the first act credited in [credit], or empty.
+     * Up to [MOST] acts like the first act credited in [credit], or empty.
      *
      * Without an [mbid] ListenBrainz is not asked. Looking one up by name could find
-     * another act that shares it, and the whole row would then be about them.
+     * another act that shares it, and every suggestion would then be about them.
      */
     fun forArtist(credit: String, mbid: String?): List<Act> {
         val artist = Normalize.primaryArtist(credit)
@@ -74,22 +56,36 @@ class Similar(
         } else {
             runCatching { viaListenBrainz(mbid) }.getOrElse { emptyList() }
         }
-        val found = if (fromListenBrainz.isNotEmpty()) Found(fromListenBrainz)
-        else dated(runCatching { viaDeezer(artist) }.getOrElse { emptyList() })
-        if (found.whole) cache.put(key(artist), found.acts)
-        return found.acts
+        val fromDeezer = runCatching { viaDeezer(artist) }.getOrNull()
+        val acts = together(fromListenBrainz, fromDeezer.orEmpty()).filter { key(it.name) != key(artist) }
+        // Nobody answering is not the same as nobody being like them.
+        if (acts.isNotEmpty() || fromDeezer != null) cache.put(key(artist), acts)
+        return acts
     }
 
-    /** What [forArtist] would answer without going near the network. */
-    fun cachedForArtist(credit: String): List<Act>? {
-        val artist = Normalize.primaryArtist(credit)
-        return if (artist.isBlank()) emptyList() else cache.peek(key(artist))
+    /**
+     * The album of [act] most people on Deezer keep, or null. It is the one to start on when
+     * nothing better is known. Its date is the edition's, so none is given.
+     */
+    fun bestKnownAlbum(act: Act): String? {
+        val id = act.deezerId ?: return null
+        return SimilarAnswers.bestKnownAlbum(askDeezer("artist/$id/albums?limit=100"))
+    }
+
+    /** One act once, under both their ids. Those both services name come first. */
+    private fun together(one: List<Act>, other: List<Act>): List<Act> {
+        val byName = LinkedHashMap<String, MutableList<Act>>()
+        for (act in interleave(listOf(one, other))) byName.getOrPut(key(act.name)) { ArrayList() } += act
+        return byName.values.sortedByDescending { it.size }.map { same ->
+            val mbid = same.firstNotNullOfOrNull { it.mbid }
+            Act(same.first().name, mbid, same.firstNotNullOfOrNull { it.deezerId })
+        }.take(MOST)
     }
 
     /** The last few lookups, for /api/debug: an empty row has several causes. */
     fun attempts(): List<String> = notes.all()
 
-    private fun key(artist: String): String = Normalize.text(artist)
+    private fun key(artist: String): String = Normalize.act(artist)
 
     // ------------------------------------------------------- the two services
 
@@ -100,36 +96,28 @@ class Similar(
         if (!answer.ok) {
             notes.note(
                 "listenbrainz($mbid) -> HTTP ${answer.status}" +
-                    RefusalReason.of(answer.body, MAX_REASON) + ", falling through to Deezer"
+                    RefusalReason.of(answer.body, MAX_REASON) + ", so Deezer alone"
             )
             return emptyList()
         }
         val acts = SimilarAnswers.listenBrainzActs(answer.body.orEmpty())
         if (acts.isEmpty()) {
-            notes.note("listenbrainz($mbid) -> answered, NOTHING USABLE IN IT, falling through")
+            notes.note("listenbrainz($mbid) -> answered, NOTHING USABLE IN IT")
             return emptyList()
         }
         notes.note("listenbrainz($mbid) -> ${acts.size} acts")
-        return acts.map(::withMusicBrainzAlbum)
-    }
-
-    private fun withMusicBrainzAlbum(act: Act): Act {
-        val id = act.mbid ?: return act
-        val url = "$musicBrainz/ws/2/release-group?artist=" + urlEncode(id) +
-            "&type=album&fmt=json&limit=100"
-        val json = mbGate.run { getJson(url) } ?: return act
-        val (title, year) = SimilarAnswers.musicBrainzAlbum(json)
-        return act.copy(album = title, year = year)
+        return acts
     }
 
     /**
      * Tries the acts carrying this name, most followed first, until one of them has
      * related acts. The first row of a search is often somebody else of the same name,
-     * and an empty answer about them says nothing about the act that was meant.
+     * and an empty answer about them says nothing about the act that was meant. Null when
+     * Deezer could not be asked.
      */
-    private fun viaDeezer(artist: String): List<Act> {
-        val search = "$deezer/search/artist?limit=$SEARCH_ROWS&q=" + urlEncode(artist)
-        val candidates = SimilarAnswers.deezerCandidates(dzGate.run { getJson(search) }, artist)
+    private fun viaDeezer(artist: String): List<Act>? {
+        val search = "search/artist?limit=$SEARCH_ROWS&q=" + urlEncode(artist)
+        val candidates = SimilarAnswers.deezerCandidates(askDeezer(search) ?: return null, artist)
         if (candidates.isEmpty()) {
             notes.note("deezer($artist) -> nobody on Deezer carries that name")
             return emptyList()
@@ -137,33 +125,22 @@ class Similar(
 
         for (candidate in candidates.take(CANDIDATES)) {
             val related = SimilarAnswers.deezerRelated(
-                dzGate.run { getJson("$deezer/artist/${candidate.id}/related?limit=$WANTED") }
+                askDeezer("artist/${candidate.id}/related?limit=$MOST") ?: return null
             )
             if (related.isEmpty()) continue
             notes.note(
                 "deezer($artist) -> ${candidate.name} (id ${candidate.id}," +
                     " ${candidate.fans} fans) -> ${related.size} acts"
             )
-            return related.map { (id, name) -> withDeezerAlbum(id, name) }
+            return related
         }
         notes.note("deezer($artist) -> ${candidates.size} candidate(s), none with related acts")
         return emptyList()
     }
 
-    private fun withDeezerAlbum(id: String, name: String): Act {
-        val json = dzGate.run { getJson("$deezer/artist/$id/albums?limit=50") }
-        return Act(name, null, SimilarAnswers.deezerAlbum(json), year = null)
-    }
-
-    private fun dated(acts: List<Act>): Found {
-        val named = acts.filter { it.album != null }
-        if (named.isEmpty()) return Found(acts)
-        val years = runCatching { originalYears(named.map { it.album.orEmpty() to it.name }) }
-            .onFailure { notes.note("no year for the suggestions (${it.message})") }
-            .getOrNull() ?: return Found(acts, whole = false)
-        val known = named.zip(years).toMap()
-        return Found(acts.map { it.copy(year = known[it]) })
-    }
+    /** Null for no answer, which Deezer also gives as a 200 with an error in it: "Quota limit exceeded". */
+    private fun askDeezer(path: String): JSONObject? =
+        Deezer.gate.start { getJson("$deezer/$path") }?.takeIf { it.has("data") }
 
     // ---------------------------------------------------------- the requests
 
@@ -204,22 +181,17 @@ class Similar(
 
     private fun encode(acts: List<Act>): String {
         val rows = acts.map {
-            JSONObject()
-                .put("n", it.name)
-                .put("m", it.mbid ?: JSONObject.NULL)
-                .put("a", it.album ?: JSONObject.NULL)
-                .put("y", it.year ?: JSONObject.NULL)
+            JSONObject().put("n", it.name).put("m", it.mbid ?: JSONObject.NULL).put("d", it.deezerId ?: JSONObject.NULL)
         }
-        return JSONObject().put("acts", JSONArray(rows)).toString()
+        return JSONObject().put("like", JSONArray(rows)).toString()
     }
 
-    /** A bare list was written when the years were Deezer's, so it is asked for again. */
+    /** Null for what an older version wrote, which held three acts and an album by each. */
     private fun decode(text: String): List<Act>? {
-        val array = runCatching { JSONObject(text).getJSONArray("acts") }.getOrNull() ?: return null
+        val array = runCatching { JSONObject(text).getJSONArray("like") }.getOrNull() ?: return null
         return (0 until array.length()).mapNotNull { i ->
             val o = array.optJSONObject(i) ?: return@mapNotNull null
-            val name = o.strOrNull("n") ?: return@mapNotNull null
-            Act(name, o.strOrNull("m"), o.strOrNull("a"), o.optInt("y", 0).takeIf { it > 0 })
+            Act(o.strOrNull("n") ?: return@mapNotNull null, o.strOrNull("m"), o.strOrNull("d"))
         }
     }
 
@@ -228,19 +200,17 @@ class Similar(
         private const val MAX_NOTES = 12
 
         const val LISTENBRAINZ = "https://labs.api.listenbrainz.org"
-        const val MUSICBRAINZ = "https://musicbrainz.org"
-        const val DEEZER = "https://api.deezer.com"
 
-        /** How many acts the row shows, which keeps the page to one screen. */
-        const val WANTED = 3
+        /** How many acts are kept: enough to choose among, and to fill a screen from. */
+        const val MOST = 24
 
         /**
-         * The name of a ListenBrainz dataset, and known to be wrong: it is answered
-         * with a 400. The names change with the datasets, and the right one is whatever
-         * that answer's body lists, which [attempts] shows.
+         * The name of a ListenBrainz dataset, as MetaBrainz gives it on its blog. The names
+         * change with the datasets. A wrong one is answered with a 400 whose body lists the
+         * right ones, and [attempts] shows it.
          */
         const val ALGORITHM =
-            "session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30"
+            "session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30"
 
         /** How much of a refusal's body to read. An error page can be large. */
         const val MAX_ERROR_BYTES = 2048L
@@ -256,9 +226,6 @@ class Similar(
 
         const val LB_INTERVAL_MS = 250L
 
-        /** MusicBrainz allows one request a second and enforces it. */
-        const val MB_INTERVAL_MS = 1100L
-        const val DZ_INTERVAL_MS = 250L
 
         /** How many search rows to look through for the name. */
         const val SEARCH_ROWS = 10

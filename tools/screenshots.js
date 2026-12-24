@@ -89,12 +89,17 @@ function genres() {
 }
 
 const [album, artist] = RECORDS[0];
-const WHY = ["Because you played The Night Ferries", "Similar to Tin Parade", "Reviewed by Pitchfork", "Reviewed by NME", "New this week"];
+/** [why it is there, the day it came out where that is this month] */
+const WHY = [
+  ["Because you played The Night Ferries", "2026-12-11"], ["Similar to Tin Parade"], ["Dream Pop, 2003"],
+  ["New in Slowcore", "2026-12-04"], ["Reviewed by Pitchfork", "2026-12-18"], ["Similar to Osk"],
+  ["Slowcore, 2024"], ["New in Dream Pop", "2026-12-18"], ["Reviewed by NME", "2026-12-11"]
+];
 const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.36" },
+  setup: { version: "1.0.37" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", score: 8.7, isBestNewMusic: true,
     reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
@@ -114,7 +119,7 @@ const house = {
           review: "https://www.allmusic.com/x", reviewName: "AllMusic" })) } },
       "/api/genres": { json: { genres: genres() } },
       "/api/new": { json: { picks: RECORDS.map((r, n) =>
-        ({ album: r[0], artist: r[1], released: "2026-12-18", why: WHY[n % WHY.length], art: art(n) })) } }
+        ({ album: r[0], artist: r[1], released: WHY[n][1] ?? r[2], why: WHY[n][0], art: art(n) })) } }
     };
     if (u.pathname === "/api/art") return { text: sleeve(Number(u.searchParams.get("u"))), type: "image/svg+xml" };
     if (u.searchParams.get("zone") !== "roon:1") return own[u.pathname];

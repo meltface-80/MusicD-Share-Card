@@ -27,28 +27,28 @@ and coming back does not throw it away.
 
 ## Discover
 
-A second tab at the top, for when nothing is on — or when what is on has been on
-long enough. It is a wall of sleeves and nothing else, and the order runs from
-most personal to least:
+A second tab at the top, for when nothing is on, or when what is on has been on long
+enough. It carries on from the three suggestions under the card: a wall of sleeves, old
+and new, from several places that take turns:
 
-1. **New records by acts you've actually played.** The app remembers the last
-   sixty records it drew a card for — the act and the album, on this device,
-   and nothing leaves it — and checks them against MusicBrainz's releases from
-   the last three weeks, through ListenBrainz. "Because you played Slint" is a
-   different promise from "out this week", and each sleeve says which it is.
-2. **What the press has just reviewed.** **Pitchfork**'s and **NME**'s album
-   review feeds, read as *records* rather than as articles: the headline is used
-   to work out which album it is and is then thrown away. Not a word of anybody's
-   writing is kept, shown or stored — tap the sleeve and the first link goes
-   straight to the review, with their name on it.
-3. **New this week**, from Deezer's editorial list — the same for everybody,
-   there so a fresh install is not an empty screen.
+1. **New records by acts you've played, and acts like them.** The app remembers the last
+   sixty records it drew a card for (the act and the album, on this device, and nothing
+   leaves it) and checks them against the last three weeks of releases on ListenBrainz.
+2. **Records like the ones you played last**, from any year.
+3. **Records of the genres you chose**, from any year, when a focus is on. They are the ones
+   people keep in playlists named after those styles, checked against MusicBrainz's genres.
+4. **New albums of those genres**, by anybody.
+5. **What the press has just reviewed**, from **Pitchfork** and **NME**. The headline is used
+   to work out which album it is and is then thrown away. Not a word of anybody's writing is
+   kept or shown: tap the sleeve and the first link goes to the review.
+
+Each sleeve says why it is there: "Similar to Slint", "Shoegaze, 1991", "New in Hard Bop".
+An artist has one place, and what you have already played is left to you.
 
 **Focus**, at the top, narrows all of that to the genres you want. Tap a genre once
 to have it, again to leave it out, once more to clear it. The arrow beside it opens its
 styles, and any number of those can be on or off: a genre switched off takes its styles
-with it, and a style switched off leaves its genre on. With genres chosen, Discover also
-searches MusicBrainz for new albums of those kinds by anybody.
+with it, and a style switched off leaves its genre on.
 
 **Bookmark** keeps a focus under a name, and it becomes a button beside Focus. Tap it to
 use it, and again to go back to everything. Like the choice of music app, the focus and
@@ -75,7 +75,7 @@ came from one, then Wikipedia, AllMusic and the services.
 <img src="docs/screenshots/discover.jpg" width="360" alt="Discover: Focus and two bookmarks at the top, then nine sleeves, each with the record, the artist and why it is there">
 
 The screen is remembered for an hour, so switching tabs costs nothing.
-**Refresh** asks again, and on this tab it refreshes this tab.
+**Refresh** asks again, and brings records you have not just been shown.
 
 ## Where it finds the music
 
@@ -252,13 +252,12 @@ that: it never starts or changes what is playing. If Roon doesn't have the
 record — likely, since a suggestion is something you haven't played — the tap
 opens the streaming search as it always did.
 
-## If you like this, try these
+## Similar records
 
-Three acts worth hearing next, with one album each, under the links. They come
-from ListenBrainz where it answers and Deezer otherwise — no account, no key.
-
-Nothing keyless does album-to-album similarity, so these are artists *like* this
-artist rather than records like this record, and the heading says so.
+Three records like the one playing, under the links, each by a different artist. The artists
+are the ones ListenBrainz and Deezer put closest to this one, and the album is the one of
+theirs that most people on MusicBrainz file under the same styles as this record. No account
+and no key.
 
 **Hold a service chip** — Qobuz, TIDAL, whichever — and it takes a tick. That's
 where the suggestions link to from then on. It's remembered per device, so your

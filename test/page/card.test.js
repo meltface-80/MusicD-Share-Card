@@ -49,6 +49,7 @@ test("a score not looked up before is added to a card that was remembered", asyn
 test("a card remembered whole is not looked up again", async () => {
   const page = await app.open({ ...record, extras: { whole: true } });
   await page.waitForSelector("#similar a");
+  assert.equal(await page.textContent("#similar .links-label"), "Similar to this record");
   assert.deepEqual(app.asked.filter((a) => a.startsWith("GET /api/extras") && !a.includes("fast=1")), []);
 });
 

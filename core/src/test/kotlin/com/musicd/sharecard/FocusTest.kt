@@ -1,6 +1,7 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.genre.Focus
+import com.musicd.sharecard.genre.Genres
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,5 +84,21 @@ class FocusTest {
     fun `the same choices are the same focus in any order`() {
         assertEquals(focus(with = "jazz,blues").key, focus(with = "blues,jazz").key)
         assertTrue(focus(with = "jazz").key != focus(without = "jazz").key)
+    }
+
+    @Test
+    fun `each choice gives a style in turn, and a genre gives all it was not told to leave out`() {
+        val styles = focus(with = "blues,alt:Shoegaze", without = "blues:Boogie-Woogie").styles()
+        assertEquals(listOf("Shoegaze", "Acoustic Blues", "British Blues"), styles.take(3))
+        assertEquals("eleven of the twelve, and the one", 12, styles.size)
+        assertTrue(focus(without = "blues").styles().isEmpty())
+    }
+
+    @Test
+    fun `turn by turn every style of every genre comes first`() {
+        for (genre in Genres.ALL) {
+            val focus = focus(with = genre.key)
+            assertEquals(genre.styles.toSet(), genre.styles.indices.map { focus.styles(it).first() }.toSet())
+        }
     }
 }

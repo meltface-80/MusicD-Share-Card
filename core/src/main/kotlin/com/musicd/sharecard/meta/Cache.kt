@@ -10,20 +10,33 @@ class RateGate(intervalMs: Long, paced: Boolean = PACED) {
     private val intervalMs = if (paced) intervalMs else 0
     private var last = 0L
 
+    /** One at a time: the next one waits for this answer, and then the interval. */
     @Synchronized
     fun <T> run(body: () -> T): T {
-        val wait = intervalMs - (System.currentTimeMillis() - last)
-        if (wait > 0) {
-            try {
-                Thread.sleep(wait)
-            } catch (e: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
-        }
+        waitForTurn()
         try {
             return body()
         } finally {
             last = System.currentTimeMillis()
+        }
+    }
+
+    /** Only the starts are spaced out, for a host that counts how often it is asked. */
+    fun <T> start(body: () -> T): T {
+        synchronized(this) {
+            waitForTurn()
+            last = System.currentTimeMillis()
+        }
+        return body()
+    }
+
+    private fun waitForTurn() {
+        val wait = intervalMs - (System.currentTimeMillis() - last)
+        if (wait <= 0) return
+        try {
+            Thread.sleep(wait)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
         }
     }
 

@@ -1,6 +1,7 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.meta.SimilarAnswers
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -54,44 +55,30 @@ class SimilarAnswersTest {
 
     // Deezer's list of an artist's albums has the singles and EPs in it too.
 
+    private fun best(vararg rows: Triple<String, String?, Int>) = SimilarAnswers.bestKnownAlbum(
+        JSONObject().put("data", JSONArray(rows.map { (title, type, fans) ->
+            JSONObject().put("title", title).put("record_type", type ?: JSONObject.NULL).put("fans", fans)
+        }))
+    )
+
     @Test
-    fun `a Deezer single is never offered as an album`() {
-        val title = SimilarAnswers.deezerAlbum(
-            JSONObject(
-                """{"data": [
-                     {"title": "Passion", "release_date": "1992-03-01", "record_type": "single"},
-                     {"title": "High", "release_date": "1992-05-01", "record_type": "ep"},
-                     {"title": "The Greatest Hits", "release_date": "1995-01-01",
-                      "record_type": "compilation"},
-                     {"title": "A Real Album", "release_date": "1996-09-09",
-                      "record_type": "album"}
-                   ]}"""
-            )
-        )
-        assertEquals("A Real Album", title)
+    fun `the album most people keep is the one to start on, by its own name`() {
+        assertEquals("Painkiller", best(
+            Triple("Rocka Rolla", "album", 900), Triple("Painkiller (Expanded Edition)", "album", 49028),
+            Triple("British Steel", "album", 31204)
+        ))
     }
 
     @Test
-    fun `an act with no album keeps its name and loses the record`() {
-        val title = SimilarAnswers.deezerAlbum(
-            JSONObject(
-                """{"data": [
-                     {"title": "Passion", "release_date": "1992-03-01", "record_type": "single"},
-                     {"title": "Untyped", "release_date": "1993-03-01"}
-                   ]}"""
-            )
-        )
-        assertNull(title)
-    }
-
-    @Test
-    fun `a release type nobody has seen before is not suggested`() {
-        val title = SimilarAnswers.deezerAlbum(
-            JSONObject(
-                """{"data": [{"title": "Something New", "release_date": "2030-01-01",
-                              "record_type": "mixtape"}]}"""
-            )
-        )
-        assertNull(title)
+    fun `a single, a concert or a collection is never offered as an album`() {
+        assertEquals("Heaven or Las Vegas", best(
+            Triple("Carolyn's Fingers", "single", 90_000), Triple("Tiny Dynamine", "ep", 90_000),
+            Triple("Greatest Hits", "album", 90_000), Triple("The Very Best of Cocteau Twins", "album", 90_000),
+            Triple("The End (Live)", "album", 90_000), Triple("BBC Sessions Box Set", "album", 90_000),
+            Triple("Something New", "mixtape", 90_000), Triple("Untyped", null, 90_000),
+            Triple("Heaven or Las Vegas", "album", 35_916)
+        ))
+        assertNull(best(Triple("Passion", "single", 5)))
+        assertNull(SimilarAnswers.bestKnownAlbum(null))
     }
 }

@@ -1,5 +1,6 @@
 package com.musicd.sharecard.api
 
+import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.api.Json.putOrNull
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
@@ -7,7 +8,6 @@ import com.musicd.sharecard.meta.Metadata
 import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
 import com.musicd.sharecard.meta.Reviews
-import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
@@ -23,7 +23,7 @@ internal class LookupRoutes(
     private val metadata: Metadata,
     private val pitchfork: Pitchfork,
     private val qobuz: QobuzAlbum?,
-    private val similar: Similar?,
+    private val alike: Alike?,
     private val settingsStore: SettingsStore
 ) {
 
@@ -140,38 +140,37 @@ internal class LookupRoutes(
     }
 
     /**
-     * Acts worth hearing next. The album is asked for as well as the artist,
-     * because the id this lookup starts from is a by-product of that record's
-     * metadata.
+     * Three records like this one, each by another act. The artist's own id is a
+     * by-product of this record's metadata, so that is looked up first.
      */
     fun similarActs(request: Request): Response {
         val artist = request.param("artist").orEmpty()
         val album = request.param("album").orEmpty()
         if (artist.isEmpty()) return Json.error(400, "No artist named.")
-        val lookup = similar ?: return Json.obj(JSONObject().put("acts", JSONArray()))
+        val lookup = alike ?: return Json.obj(JSONObject().put("acts", JSONArray()))
 
         val service = request.param("service").orEmpty()
         val reviewed = settingsStore.read().reviewEnabled(Reviews.ALLMUSIC)
         val fast = request.param("fast") == "1"
-        val acts = if (fast) lookup.cachedForArtist(artist)
-        else lookup.forArtist(artist, metadata.extras(album, artist).artistMbid)
+        val records = if (fast) lookup.cached(album, artist)
+        else lookup.to(album, artist, metadata.extras(album, artist).artistMbid)
 
         return Json.obj(
             JSONObject()
                 .put("cached", fast)
-                .put("acts", JSONArray(acts.orEmpty().map { suggestion(it, service, reviewed) }))
+                .put("acts", JSONArray(records.orEmpty().take(Alike.SHOWN).map { suggestion(it, service, reviewed) }))
         )
     }
 
     /** Its review is AllMusic's, the one link that can be built without a lookup. */
-    private fun suggestion(act: Similar.Act, service: String, reviewed: Boolean) = JSONObject()
-        .put("name", act.name)
-        .putOrNull("album", act.album)
-        .put("year", act.year ?: JSONObject.NULL)
-        .putOrNull("url", linkFor(act.name, act.album, service))
+    private fun suggestion(record: Alike.Record, service: String, reviewed: Boolean) = JSONObject()
+        .put("name", record.artist)
+        .putOrNull("album", record.album)
+        .put("year", record.year ?: JSONObject.NULL)
+        .putOrNull("url", linkFor(record.artist, record.album, service))
         .putOrNull(
             "review",
-            act.album?.takeIf { reviewed }?.let { Reviews.albumUrl(act.name, it) }
+            record.album?.takeIf { reviewed }?.let { Reviews.albumUrl(record.artist, it) }
         )
         .put("reviewName", Reviews.chip(Reviews.ALLMUSIC).orEmpty())
 
