@@ -58,6 +58,11 @@ android {
         disable += setOf(
             "AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable", "OldTargetApi"
         )
+        // Sonos players and most renderers speak plain HTTP and have no other way in, at
+        // addresses that cannot be listed ahead. Everything on the internet is https.
+        disable += "InsecureBaseConfiguration"
+        // The icon is a picture. In one colour it is a blob.
+        disable += "MonochromeLauncherIcon"
     }
 
     packaging {
