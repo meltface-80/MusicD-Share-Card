@@ -3,7 +3,6 @@ package com.musicd.sharecard.roon
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.str
 import okhttp3.OkHttpClient
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -11,47 +10,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * ABSENT is not an error, and that distinction is the whole of it: it means the
- * network was asked and holds no Roon Core. Most people running this app do not
- * run Roon, and telling them so on every screen is noise about a product they
- * have not bought. ERROR is kept for a Core that WAS found and then would not
- * talk — which is worth saying, because it is a thing that can be fixed.
- */
-enum class RoonStage { IDLE, DISCOVERING, CONNECTING, AWAITING_APPROVAL, PAIRED, ABSENT, ERROR }
-
-data class RoonStatus(
-    val stage: RoonStage,
-    val coreId: String? = null,
-    val coreName: String? = null,
-    val detail: String? = null
-)
-
-/**
- * This app's whole relationship with a Roon Core: find it, pair with it, keep a
- * MOO session alive, and hold the zone feed.
+ * The connection to a Roon Core: finds it, pairs with it, keeps the session alive and
+ * holds the zones it reports.
  *
- * Ported from MusicD Remote Lite, which speaks the same protocol to the same
- * Cores — and trimmed hard. That app is a REMOTE: it browses, queues, seeks and
- * changes volume. This one makes a picture. So the browse tree, the queue, the
- * transport verbs and the settings panel are all left behind, and what remains
- * is the shortest path to `now_playing`.
- *
- * Lifecycle:
  *   discover -> ws://host:port/api -> registry:1/info -> registry:1/register
  *   -> (the user enables the extension in Roon, once) -> "Registered" + token
  *   -> transport:2/subscribe_zones
  *
- * THE FIRST RUN NEEDS A HUMAN. Roon does not answer `register` until somebody
- * has enabled the extension in Settings → Extensions, and that wait is open
- * ended — so [status] carries AWAITING_APPROVAL and the page says what to do
- * rather than looking broken.
+ * Finding a Core, connecting and registering happen on one thread, "roon-net".
  */
 class RoonClient(
     private val store: TokenStore,
     private val extension: ExtensionInfo,
-    /** Held while discovery runs; Android filters multicast out of userspace. */
+    /** Held while discovery runs. */
     private val multicastLock: MulticastLock = MulticastLock.NONE,
-    /** A seam for the tests — see [MooSocket]. Nothing in the app passes it. */
+    /** Only a test passes another. */
     private val callTimeoutMs: Long = MooSocket.DEFAULT_CALL_TIMEOUT_MS
 ) {
 
@@ -65,7 +38,7 @@ class RoonClient(
         val website: String
     )
 
-    /** Android needs a WifiManager.MulticastLock for SOOD replies to arrive. */
+    /** Android drops the replies to a discovery unless a lock like this is held. */
     interface MulticastLock {
         fun acquire()
         fun release()
@@ -80,9 +53,7 @@ class RoonClient(
 
     private val http = OkHttpClient.Builder()
         .pingInterval(10, TimeUnit.SECONDS)
-        // No read timeout: a MOO socket is idle for as long as nothing in the
-        // house changes, and closing it for quietness would mean reconnecting
-        // all day.
+        // No read timeout: the socket is silent for as long as nothing changes.
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .connectTimeout(6, TimeUnit.SECONDS)
         .build()
@@ -115,21 +86,12 @@ class RoonClient(
 
     fun zone(id: String?): Zone? = zoneStore.byId(id)
 
-    /**
-     * The live socket, for the one caller that needs to talk past the zones.
-     *
-     * Null unless this app is actually paired, which is what stops a queue
-     * request going out to a Core that has not let it in yet. Nothing else
-     * reaches for this: the card's reads all go through [zones].
-     */
+    /** The live socket, for [RoonBrowse]. Null until this app is paired. */
     fun browseSocket(): MooSocket? = socket.get()?.takeIf { it.isOpen && isPaired }
 
     /**
-     * Album art, straight off the Core's image service.
-     *
-     * It listens on the same host and port as the extension API over plain
-     * HTTP, so the picture never has to travel over the MOO socket. 800px is
-     * what the card draws its sharp cover at.
+     * Album art from the Core's image service, which is plain HTTP on the same host and
+     * port. 800px is the size the card draws its cover at.
      */
     fun imageUrl(imageKey: String, size: Int = 800): String? {
         val h = host ?: return null
@@ -152,17 +114,12 @@ class RoonClient(
     }
 
     /**
-     * Forget the saved address and look again. What Refresh asks for.
+     * Forgets the saved address and looks again, for Refresh.
      *
-     * AND IT DOES NOTHING WHILE A SOCKET IS OPEN, which is the other half of
-     * the six-extensions bug — see [register]. Waiting to be enabled is a
-     * healthy state: the socket is up and the registration is outstanding, so
-     * there is nothing to rediscover. Tearing it down and asking again is what
-     * put another line in Roon's Extensions list on every press, and the notice
-     * on the page asks for exactly that press.
-     *
-     * Once paired there is nothing to refresh either: zones arrive on a live
-     * subscription. So a press only means anything when nothing is connected.
+     * It does nothing while a socket is open. Registering again on a new socket puts
+     * another copy of this extension in Roon's list, and the page asks for a refresh
+     * just when the first one is waiting to be enabled. Once paired there is nothing to
+     * refresh, because the zones arrive by themselves.
      */
     fun rediscover() = onNet {
         if (socket.get()?.isOpen == true) {
@@ -177,7 +134,7 @@ class RoonClient(
         connectOrDiscover()
     }
 
-    /** Connect to an address entered by hand, for a network that filters SOOD. */
+    /** Connects to an address entered by hand, for a network that drops discovery. */
     fun connectTo(hostName: String, portNumber: Int) = onNet {
         socket.getAndSet(null)?.close("manual reconnect")
         host = hostName
@@ -187,7 +144,7 @@ class RoonClient(
         openSocket(hostName, portNumber)
     }
 
-    /** Submit to the network thread, ignoring work queued after stop(). */
+    /** Runs [body] on the network thread, unless this has been stopped. */
     private fun onNet(body: () -> Unit) {
         if (!running.get()) return
         runCatching { net.execute(body) }
@@ -196,8 +153,7 @@ class RoonClient(
     private fun publish(next: RoonStatus) {
         status = next
         Log.i(TAG, next.stage.name + ": " + (next.detail ?: ""))
-        // Roon's own Extensions screen shows this line. It is the one place
-        // this app can report itself on a screen that is not its own.
+        // Roon shows this line beside the extension's name on its own screen.
         val pushes = services.setStatus(
             next.detail ?: next.stage.name, next.stage == RoonStage.ERROR
         )
@@ -240,14 +196,9 @@ class RoonClient(
             multicastLock.release()
         }
         if (!found && running.get()) {
-            // LOOKED ONCE, FOUND NOTHING, STOPPED. This used to reschedule
-            // itself every thirty seconds for as long as the app was up, which
-            // on a device that is never switched off is a multicast sweep of
-            // the house twice a minute, for ever, to answer a question nobody
-            // asked — the very thing the no-polling rule exists to forbid, and
-            // it had been sitting inside the one source nobody thought to
-            // check. Refresh calls rediscover() and starts a fresh look, which
-            // is the same bargain every other source here makes.
+            // It stops here and does not look again by itself: on a device that is
+            // never switched off, that would sweep the network for ever. Refresh asks
+            // for another look.
             publish(
                 RoonStatus(
                     RoonStage.ABSENT,
@@ -305,104 +256,40 @@ class RoonClient(
     }
 
     /**
-     * Introduce the extension, then WAIT — for as long as it takes.
+     * Introduces the extension, and does not wait for the answer.
      *
-     * THIS IS WHERE SIX COPIES OF THIS EXTENSION CAME FROM, and the mechanism
-     * is not the obvious one. Registration used to go through
-     * `ws.call(…, expect = "Registered")`, which gives up after ninety seconds.
-     * But Roon does not answer `register` until a human has enabled the
-     * extension in Settings → Extensions, and that wait is open ended — so on a
-     * first pair the call ALWAYS failed. Not sometimes: always.
-     *
-     * What that left on screen was "Roon: Roon did not answer
-     * com.roonlabs.registry:1/register in time", a closed socket and no
-     * reconnect. The only way out of it is the Refresh button — which this
-     * app's own Roon notice tells people to press — and [rediscover] introduced
-     * the extension again. Every press, another line in Roon's list, all of
-     * them named "MusicD Share Card", so the one to enable was a guess.
-     *
-     * The comment that used to sit here already said Roon "answers Registered
-     * only once the user has enabled the extension, which on a first pair can
-     * be minutes". It was right; the code under it used a deadline anyway.
-     *
-     * So the registration is sent and not awaited. The reply handler stays
-     * armed for the life of the socket, the socket stays open, and the answer
-     * arrives whenever somebody presses Enable — a minute later or tomorrow.
-     * One entry, one connection, nothing to press.
+     * On a first run Roon answers only when somebody has enabled the extension in its
+     * settings, which may be a day later, so nothing may put a deadline on it. The
+     * handler stays with the socket until then.
      */
     private fun register() {
         val ws = socket.get() ?: return
         backoffMs = BACKOFF_START_MS
         try {
-            // `info` IS answered immediately, so this one can be awaited.
+            // Unlike `register`, this one is answered at once.
             val info = ws.call(RoonServices.REGISTRY, "info", expect = null)
             info.bodyText?.let { JSONObject(it) }?.let { body ->
                 coreId = body.str("core_id").takeIf { it.isNotEmpty() } ?: coreId
                 coreName = body.str("display_name").takeIf { it.isNotEmpty() } ?: coreName
             }
 
-            val known = coreId?.let { store.tokenFor(it) } != null
+            val token = coreId?.let { store.tokenFor(it) }
             publish(
                 RoonStatus(
                     RoonStage.AWAITING_APPROVAL, coreId, coreName,
-                    if (known) "Reconnecting to ${coreName ?: "Roon"}"
+                    if (token != null) "Reconnecting to ${coreName ?: "Roon"}"
                     else "Enable \u201C${extension.displayName}\u201D in Roon " +
                         "\u2192 Settings \u2192 Extensions"
                 )
             )
 
-            val reginfo = JSONObject()
-                .put("extension_id", extension.id)
-                .put("display_name", extension.displayName)
-                .put("display_version", extension.version)
-                .put("publisher", extension.publisher)
-                .put("email", extension.email)
-                .put("website", extension.website)
-                /*
-                 * TRANSPORT, and BROWSE as an OPTIONAL service.
-                 *
-                 * It was TRANSPORT alone, on the grounds that this app reads
-                 * and never walks the library — asking for a permission it
-                 * will not use is asking for more than the job needs. Queueing
-                 * a suggestion needs the library, so BROWSE arrives with it.
-                 *
-                 * OPTIONAL AND NOT REQUIRED, deliberately. A required service
-                 * is a condition of pairing at all: a Core that would not give
-                 * it would leave this app unable to read what is playing,
-                 * which is the whole product, to support one tap on a
-                 * suggestion. Optional means the card keeps working and only
-                 * the queueing goes quiet.
-                 *
-                 * UNVERIFIED, AND IT IS THE RISK IN THIS CHANGE: whether
-                 * adding a service to the registration makes Roon ask for the
-                 * extension to be enabled again in Settings → Extensions. This
-                 * repo's notes have carried that question unanswered since the
-                 * port. If it does, the app says so — Source.notice() speaks
-                 * for AWAITING_APPROVAL — and one tap in Roon fixes it.
-                 */
-                .put("required_services", JSONArray().put(RoonServices.TRANSPORT))
-                .put(
-                    "optional_services",
-                    JSONArray().put(RoonServices.IMAGE).put(RoonServices.BROWSE)
-                )
-                .put(
-                    "provided_services",
-                    // Advertising a service means answering it: Roon subscribes
-                    // as soon as it sees one listed. No settings panel is
-                    // offered, because there is nothing here to configure.
-                    JSONArray().put(RoonServices.PING).put(RoonServices.STATUS)
-                )
-            coreId?.let { id -> store.tokenFor(id)?.let { reginfo.put("token", it) } }
-
-            // Sent, NOT awaited. See the comment above.
-            ws.send(RoonServices.REGISTRY, "register", reginfo) { msg ->
+            ws.send(RoonServices.REGISTRY, "register", RoonRegistration.body(extension, token)) { msg ->
                 when {
                     msg == null -> Unit
                     msg.name == "Registered" -> onRegistered(msg)
                     else -> {
-                        // A refusal, which is different from silence: Roon has
-                        // an opinion and it is not "wait". Say it and stop —
-                        // retrying would put another entry in the list.
+                        // A refusal is not silence. Trying again would only put
+                        // another entry in Roon's list, so say it and stop.
                         val detail = msg.bodyText?.take(200).orEmpty()
                         Log.w(TAG, "Roon refused the registration: ${msg.name} $detail")
                         publish(
@@ -415,8 +302,7 @@ class RoonClient(
                 }
             }
         } catch (e: Exception) {
-            // Only `info` and the send itself can land here now, and both mean
-            // the socket is in trouble rather than the user being slow.
+            // The socket is in trouble; a slow user cannot lead here.
             Log.w(TAG, "could not introduce the extension: ${e.message}")
             publish(RoonStatus(RoonStage.ERROR, coreId, coreName, e.message ?: "Registration failed"))
             if (socket.get()?.isOpen == true) {
@@ -425,14 +311,13 @@ class RoonClient(
         }
     }
 
-    /** Roon said yes — which may be a minute after asking, or a day. */
+    /** Roon said yes. The token is kept so that it is only asked once. */
     private fun onRegistered(msg: Moo.Message) {
         val body = msg.bodyText?.let { runCatching { JSONObject(it) }.getOrNull() }
         val id = body?.str("core_id")?.takeIf { it.isNotEmpty() } ?: coreId
         coreId = id
         coreName = body?.str("display_name")?.takeIf { it.isNotEmpty() } ?: coreName
         body?.str("token")?.takeIf { it.isNotEmpty() }?.let { token ->
-            // Kept so the approval is asked for once and never again.
             if (id != null) store.saveToken(id, token)
         }
         subscribeZones()

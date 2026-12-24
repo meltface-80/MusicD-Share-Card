@@ -30,44 +30,29 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * Pairing with a Roon Core that nobody has approved yet.
  *
- * THIS IS THE SIX-EXTENSIONS BUG. Roon's Settings → Extensions list filled up
- * with copies of this app, all of them named "MusicD Share Card", so the entry
- * to enable was a guess.
+ * Roon does not answer `register` until somebody presses Enable, which may take a day.
+ * Registering again meanwhile puts another copy of the app in Roon's list, so the wait
+ * must have no deadline and Refresh must not start over.
  *
- * The cause was a deadline on a wait that has no deadline. `register` went
- * through `MooSocket.call`, which gives up after ninety seconds; but Roon does
- * not answer `register` at ALL until a human presses Enable, which can be
- * minutes or a day. So the first pair always failed — not sometimes, always —
- * leaving a closed socket and "Roon did not answer … in time" on screen. The
- * only way out is the Refresh button, which the app's own Roon notice asks for,
- * and refreshing introduced the extension all over again. Every press, another
- * line in the list.
- *
- * So there are two things to hold: registration must not give up, and Refresh
- * must not restart a conversation that is already going.
- *
- * The fake Core below does what a real un-approved one does — answers `info`,
- * then says nothing. The call deadline is shortened to 400ms so a test does not
- * have to sit out the real ninety seconds.
+ * The Core here is a fake that answers `info` and then waits. The deadline of an
+ * ordinary call is shortened to [DEADLINE], so that a test can outlast it.
  */
 class RoonRegistrationTest {
 
-    /** A Core that answers `info` and then waits for a human, like the real one. */
+    /** A Core that answers `info` and leaves `register` until [approve]. */
     private class FakeCore : WebSocketListener() {
 
         val connections = AtomicInteger(0)
 
-        /** Held so the fake can hang up: MockWebServer will not shut down
-         *  while a WebSocket is still open, and reports it as a test failure
-         *  rather than as the tidy-up problem it is. */
+        /** Kept so that [hangUp] can close them: the server does not shut down before. */
         private val open = CopyOnWriteArrayList<WebSocket>()
 
-        /** One entry per `register` REQUEST — i.e. per line in Roon's list. */
+        /** One entry for each `register`, which is one line in Roon's list. */
         val registers = CopyOnWriteArrayList<String>()
 
         val sawRegister = CountDownLatch(1)
 
-        /** The conversation the approval belongs to: the FIRST one asked. */
+        /** The conversation the approval belongs to: the first one. */
         private val firstRegistration = AtomicReference<Pair<WebSocket, String>?>(null)
 
         override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -79,7 +64,6 @@ class RoonRegistrationTest {
             open.remove(webSocket)
         }
 
-        /** Hang up on everything, so the server can be shut down. */
         fun hangUp() {
             for (ws in open) runCatching { ws.close(1000, "test over") }
             open.clear()
@@ -97,8 +81,7 @@ class RoonRegistrationTest {
                     registers.add(msg.requestId)
                     firstRegistration.compareAndSet(null, webSocket to msg.requestId)
                     sawRegister.countDown()
-                    // ...and then nothing at all. Somebody has to walk over to
-                    // a Roon remote and press Enable.
+                    // No answer until somebody presses Enable.
                 }
 
                 msg.service == RoonServices.TRANSPORT && msg.name == "subscribe_zones" ->
@@ -108,7 +91,7 @@ class RoonRegistrationTest {
             }
         }
 
-        /** What pressing Enable in Roon → Settings → Extensions does. */
+        /** What pressing Enable in Roon does. */
         fun approve(): Boolean {
             val (ws, id) = firstRegistration.get() ?: return false
             val body = coreJson().put("token", TOKEN)
@@ -148,9 +131,7 @@ class RoonRegistrationTest {
     private fun serverFor(core: FakeCore): MockWebServer {
         val server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
-            // A Dispatcher rather than a queued response: the whole point is to
-            // catch a client that keeps coming back, so every connection must
-            // be accepted, not just the first.
+            // Every connection is accepted, so that a client which comes back is seen.
             override fun dispatch(request: RecordedRequest): MockResponse =
                 MockResponse().withWebSocketUpgrade(core)
         }
@@ -178,9 +159,7 @@ class RoonRegistrationTest {
             client.start()
             assertTrue("the extension never registered at all", core.sawRegister.await(10, TimeUnit.SECONDS))
 
-            // Several times the deadline. If registration is still a call with
-            // a timeout, this is where the second, third and fourth copies
-            // appear in Roon's Extensions list.
+            // Long enough for a registration with a deadline to be sent again.
             Thread.sleep(DEADLINE * 8)
 
             assertEquals(
@@ -206,8 +185,7 @@ class RoonRegistrationTest {
             client.start()
             assertTrue("the extension never registered at all", core.sawRegister.await(10, TimeUnit.SECONDS))
 
-            // The human takes their time. Well past the deadline — which is the
-            // normal case, not an edge one.
+            // Approved well after the deadline, which is what usually happens.
             Thread.sleep(DEADLINE * 4)
             assertTrue("the approval went nowhere — that conversation is over", core.approve())
 
@@ -215,7 +193,7 @@ class RoonRegistrationTest {
                 "still ${client.status.stage}: ${client.status.detail}",
                 waitUntil(5_000) { client.status.stage == RoonStage.PAIRED }
             )
-            // The token is what stops the second run asking again.
+            // The token is what lets the app pair by itself the next time.
             assertEquals(TOKEN, store.tokens[CORE_ID])
         } finally {
             client.stop()
@@ -226,9 +204,7 @@ class RoonRegistrationTest {
 
     @Test
     fun `pressing refresh while waiting to be enabled does not register again`() {
-        // The page's Roon notice says "then press refresh". Somebody waiting
-        // for the extension to appear presses it more than once, and every
-        // press used to put another line in Roon's Extensions list.
+        // Somebody waiting for the extension to appear presses it more than once.
         val core = FakeCore()
         val server = serverFor(core)
         val client = RoonClient(
@@ -253,7 +229,7 @@ class RoonRegistrationTest {
             )
             assertEquals("the socket was reopened", 1, core.connections.get())
 
-            // And the registration is still live: approval works after all that.
+            // The first registration is still the one that gets approved.
             assertTrue("the approval went nowhere", core.approve())
             assertTrue(
                 "still ${client.status.stage}: ${client.status.detail}",
@@ -268,7 +244,7 @@ class RoonRegistrationTest {
 
     @Test
     fun `the shipped call deadline is only a backstop`() {
-        // Guards the seam itself: the tests shorten it, the app must not.
+        // The tests shorten it and the app must not.
         assertEquals(90_000L, MooSocket.DEFAULT_CALL_TIMEOUT_MS)
     }
 
@@ -276,7 +252,6 @@ class RoonRegistrationTest {
         const val CORE_ID = "core-1"
         const val TOKEN = "tok-123"
 
-        /** Short enough that a ninety-second loop becomes a three-second one. */
         const val DEADLINE = 400L
     }
 }

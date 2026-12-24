@@ -1,46 +1,26 @@
 package com.musicd.sharecard.discover
 
-import com.musicd.sharecard.Log
+import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.meta.TtlCache
 import okhttp3.OkHttpClient
-import okhttp3.Request
 
 /**
- * WHAT THE PRESS HAS BEEN REVIEWING, AS RECORDS RATHER THAN AS ARTICLES.
+ * What the press has been reviewing, as records rather than as articles.
  *
- * Asked for as "what's good right now", drawn as cover art, tapping through to
- * the review. So what this reads out of a feed is an ARTIST AND AN ALBUM — the
- * headline is used to identify the record and is then thrown away. The article
- * itself is never fetched, never stored and never shown; the only thing that
- * survives is a link to the people who wrote it, with their name on it.
+ * All this takes out of a feed is an artist, an album and a link to the review. The
+ * headline is used to identify the record and is then dropped, and the text of an
+ * item is never read at all: the writing belongs to its publisher, and the safest
+ * way not to republish it is not to hold it.
  *
- * THAT IS THE LINE, AND IT IS WORTH BEING EXACT ABOUT. An RSS feed is published
- * to be syndicated, so reading one is not scraping and rendering what it names
- * is not a reproduction. The prose is another matter entirely: it is theirs, in
- * any wrapper, and nothing here keeps a word of it. A feed's `description` is
- * deliberately not read at all — not to shorten, not to excerpt, not to show on
- * hover — because the safest way not to publish somebody's writing is not to
- * hold it.
- *
- * TWO FEEDS, AND THE OTHERS WERE TRIED AND LEFT OUT. A title only yields a
- * record when the publisher writes it to a shape: Pitchfork's album feed is
- * "Artist: Album" and NME's is "Artist - 'Album' review ...". The Quietus and
- * Bandcamp Daily mix features, lists and interviews into the same feed, so
- * their headlines are prose — "The Strange World of..." names no record, and
- * guessing one out of it puts a wrong sleeve under a right review. A confident
- * wrong answer is worse than none, which is the rule this repo keeps returning
- * to, so a shape that cannot be read is skipped and [attempts] says so.
- *
- * NOT ONE OF THESE HAS BEEN REACHED FROM WHERE THIS WAS WRITTEN — the proxy
- * here answers 403 to the CONNECT for both hosts, checked rather than assumed.
- * The parsing is separated from the socket and pinned to fixtures; treat the
- * first real run as the verification.
+ * Only feeds whose headlines follow a fixed [Companion.Shape] are used. Elsewhere
+ * a headline is prose, and guessing a record out of it would put the wrong sleeve
+ * under somebody's review. The shapes are documented, not seen on the wire.
  */
 class Editorial(
-    private val http: OkHttpClient,
-    private val userAgent: String,
-    /** A seam for the tests, which want no socket. */
-    private val fetchText: (String) -> String? = { null }
+    http: OkHttpClient,
+    userAgent: String,
+    /** For the tests, which open no socket. */
+    fetchText: (String) -> String? = { null }
 ) {
 
     /** One record somebody has just reviewed, and where to read it. */
@@ -52,69 +32,35 @@ class Editorial(
         val url: String
     )
 
-    /*
-     * ONE FEED READ AN HOUR, NOT ONE PER VISIT.
-     *
-     * A review feed turns over slowly and two people opening Discover a minute
-     * apart are asking the same question, so fetching both feeds on every call
-     * spends somebody else's bandwidth to be told the same thing. Held in
-     * memory only, like Pitchfork's own hourly index and for the same reason:
-     * it is a recent-reviews window that must stay fresh, so a shelf that
-     * outlived a restart would be the wrong kind of memory.
-     */
+    private val notes = AttemptLog(MAX_NOTES, TAG)
+    private val fetch = NotedFetch(http, userAgent, fetchText, notes::note)
+
+    /** In memory only: this is a window of recent reviews and must stay fresh. */
     private val cache = TtlCache<String, List<Reviewed>>(TTL_MS, 2)
 
     fun recent(): List<Reviewed> = cache.get("all") { read() }
 
-    /** Throw the shelf away, so the next look is a fresh one. See Refresh. */
+    /** Makes the next look a fresh one, for Refresh. */
     fun forget() = cache.clear()
+
+    /** The last few feed reads, for /api/debug. */
+    fun attempts(): List<String> = notes.all()
 
     private fun read(): List<Reviewed> {
         val out = ArrayList<Reviewed>()
         for (feed in FEEDS) {
-            val xml = get(feed.url)
+            val xml = fetch.text(feed.url)
             if (xml == null) {
-                note("${feed.name}: no answer")
+                notes.note("${feed.name}: no answer")
                 continue
             }
             val rows = runCatching { parse(xml, feed) }
-                .onFailure { note("${feed.name}: unreadable (${it.javaClass.simpleName})") }
+                .onFailure { notes.note("${feed.name}: unreadable (${it.javaClass.simpleName})") }
                 .getOrDefault(emptyList())
-            note("${feed.name} -> ${rows.size} record(s)")
+            notes.note("${feed.name} -> ${rows.size} record(s)")
             out += rows
         }
         return out
-    }
-
-    private fun get(url: String): String? {
-        fetchText(url)?.let { return it }
-        val request = Request.Builder().url(url).header("User-Agent", userAgent).build()
-        return try {
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    note("$url -> HTTP ${response.code}")
-                    null
-                } else {
-                    response.body?.string()
-                }
-            }
-        } catch (e: Throwable) {
-            note("$url -> no answer (${e.javaClass.simpleName})")
-            null
-        }
-    }
-
-    /** The last few feed reads, for /api/debug. */
-    fun attempts(): List<String> = synchronized(notes) { notes.toList() }
-
-    private val notes = ArrayList<String>()
-
-    private fun note(line: String) {
-        Log.i(TAG, line)
-        synchronized(notes) {
-            notes += line
-            while (notes.size > MAX_NOTES) notes.removeAt(0)
-        }
     }
 
     companion object {
@@ -124,29 +70,21 @@ class Editorial(
         /** How long a read of the feeds stays true. They publish hourly at most. */
         const val TTL_MS = 60L * 60_000L
 
-        /**
-         * How a publisher writes a review's headline.
-         *
-         * Declared per feed rather than guessed, because guessing is how a
-         * wrong sleeve ends up under a right review.
-         */
+        /** How a publisher writes a review's headline: declared, never guessed. */
         enum class Shape {
-            /** "Artist: Album" — Pitchfork's album feed. */
+            /** "Artist: Album", Pitchfork's. */
             COLON,
 
-            /** "Artist - 'Album' review: something" — NME's. */
+            /** "Artist - 'Album' review: something", NME's. */
             QUOTED
         }
 
+        /**
+         * One album-review feed. A link without [mustContain] is not a review:
+         * publishers put news items and lists in these feeds too.
+         */
         data class Feed(val name: String, val url: String, val shape: Shape, val mustContain: String)
 
-        /**
-         * THE FEEDS, AND EACH ONE IS AN ALBUM-REVIEW FEED SPECIFICALLY.
-         *
-         * `mustContain` is the second guard: a publisher putting a news item in
-         * a review feed is ordinary, and the link's own path is what tells them
-         * apart — the same check Pitchfork's own lookup already makes.
-         */
         val FEEDS = listOf(
             Feed(
                 "Pitchfork", "https://pitchfork.com/feed/feed-album-reviews/rss",
@@ -158,7 +96,7 @@ class Editorial(
             )
         )
 
-        /** Split from the fetch, so every shape above is testable with no network. */
+        /** The records in one feed. An item that names none is skipped. */
         internal fun parse(xml: String, feed: Feed): List<Reviewed> {
             val out = ArrayList<Reviewed>()
             for (block in ITEM.findAll(xml)) {
@@ -172,56 +110,35 @@ class Editorial(
             return out
         }
 
-        /**
-         * THE ARTIST AND THE ALBUM OUT OF A HEADLINE, OR NOTHING.
-         *
-         * Null is a real answer and the common one: a feature, a list, an
-         * interview, a headline the publisher wrote freehand. A record the
-         * shape cannot name is skipped rather than guessed at, because the
-         * cost of guessing is a sleeve and a set of links belonging to
-         * somebody else's record sitting under somebody's review.
-         */
+        /** The artist and the album in a headline, or null when it names no record. */
         internal fun split(title: String, shape: Shape): Pair<String, String>? {
             val clean = title.trim()
             if (clean.isEmpty()) return null
             return when (shape) {
-                Shape.COLON -> {
-                    // "Artist: Album", split at the FIRST colon.
-                    //
-                    // An ALBUM carrying one is ordinary — a subtitle, a
-                    // reissue, a deluxe edition named after itself — and an
-                    // ARTIST carrying one is rare enough that nobody here can
-                    // name an example. Splitting at the last put the album's
-                    // own subtitle on the end of the artist, which is a name
-                    // that matches nothing and a set of links about nobody.
-                    val at = clean.indexOf(':')
-                    if (at <= 0 || at >= clean.length - 1) return null
-                    val artist = clean.substring(0, at).trim()
-                    val album = clean.substring(at + 1).trim()
-                    if (artist.isEmpty() || album.isEmpty()) null else artist to album
-                }
-
-                Shape.QUOTED -> {
-                    // "Artist - 'Album' review: ...". The album is whatever is
-                    // quoted; the artist is what precedes the dash before it.
-                    val quoted = QUOTED.find(clean) ?: return null
-                    val album = quoted.groupValues.drop(1).firstOrNull { it.isNotBlank() }
-                        ?.trim() ?: return null
-                    val before = clean.substring(0, quoted.range.first)
-                    val artist = before.trimEnd().trimEnd('-', '–', '—').trim()
-                    if (artist.isEmpty() || album.isEmpty()) null else artist to album
-                }
+                Shape.COLON -> splitAtColon(clean)
+                Shape.QUOTED -> splitAtQuote(clean)
             }
         }
 
-        /**
-         * A sleeve out of the item, if the feed carries one.
-         *
-         * `media:content`, `media:thumbnail` and `enclosure` are the three
-         * places a feed puts an image, and publishers use all of them. No
-         * image is not a reason to drop the record — the grid draws a
-         * placeholder and the review is still worth reaching.
-         */
+        /** At the first colon: an album often has one of its own, an artist hardly ever. */
+        private fun splitAtColon(title: String): Pair<String, String>? {
+            val at = title.indexOf(':')
+            if (at <= 0 || at >= title.length - 1) return null
+            val artist = title.substring(0, at).trim()
+            val album = title.substring(at + 1).trim()
+            return if (artist.isEmpty() || album.isEmpty()) null else artist to album
+        }
+
+        /** The album is what is quoted; the artist is what precedes the dash before it. */
+        private fun splitAtQuote(title: String): Pair<String, String>? {
+            val quoted = QUOTED.find(title) ?: return null
+            val album = quoted.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.trim() ?: return null
+            val before = title.substring(0, quoted.range.first)
+            val artist = before.trimEnd().trimEnd('-', '–', '—').trim()
+            return if (artist.isEmpty() || album.isEmpty()) null else artist to album
+        }
+
+        /** The item's picture, from any of the places feeds put one. https only. */
         internal fun imageIn(item: String): String? {
             for (pattern in IMAGE_ATTRS) {
                 val url = pattern.find(item)?.groupValues?.get(1)?.trim()
@@ -245,12 +162,8 @@ class Editorial(
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
 
-        /*
-         * EVERY LITERAL BRACE AND BRACKET IS ESCAPED. A Regex in a companion
-         * object is a static initialiser, and Android's ICU engine refuses a
-         * dangling one where this JVM treats it as a literal — which took the
-         * whole app down once. See RegexPortabilityTest.
-         */
+        // Every literal brace and bracket is escaped: Android's regex engine refuses
+        // one this JVM accepts, and here that would stop the class from loading.
         private val ITEM = Regex("<item[\\s>][\\s\\S]*?</item>", RegexOption.IGNORE_CASE)
         private val LINK = Regex("<link[^>]*>([\\s\\S]*?)</link>", RegexOption.IGNORE_CASE)
         private val TITLE = Regex("<title[^>]*>([\\s\\S]*?)</title>", RegexOption.IGNORE_CASE)

@@ -10,12 +10,10 @@ import java.net.SocketTimeoutException
 import java.util.UUID
 
 /**
- * Roon Core discovery.
+ * Finds a Roon Core, with Roon's own discovery protocol over UDP.
  *
- * SOOD is Roon's own UDP discovery protocol: a query is multicast to
- * 239.255.90.90:9003 (and broadcast, since multicast is unreliable on consumer
- * Wi-Fi), and every Core on the segment answers with its `unique_id` and the
- * TCP port its extension API listens on.
+ * A query goes to 239.255.90.90:9003, and as a broadcast because home Wi-Fi often drops
+ * multicast. Every Core answers with its `unique_id` and the port of its API.
  *
  * Packet layout, from `sood.js` in node-roon-api:
  *
@@ -60,7 +58,7 @@ object Sood {
         return out.toByteArray()
     }
 
-    /** Returns the properties of a SOOD reply, or null if this isn't one. */
+    /** The properties in a reply, or null if this is not one. */
     fun parseReply(buf: ByteArray, length: Int): Map<String, String?>? {
         if (length < 6) return null
         if (String(buf, 0, 4, Charsets.UTF_8) != "SOOD") return null
@@ -90,11 +88,9 @@ object Sood {
     }
 
     /**
-     * Blocks for up to [timeoutMs], reporting every Core that answers.
-     * Re-sends the query every 1.5s because the first burst is easily lost.
-     *
-     * The caller must hold a WifiManager.MulticastLock, otherwise the replies
-     * are filtered out before they reach us.
+     * Blocks for [timeoutMs] and reports every Core that answers. The query is repeated,
+     * because the first one is easily lost. On Android the caller must hold a multicast
+     * lock, or no reply arrives.
      */
     fun discover(timeoutMs: Long, onFound: (Found) -> Unit) {
         val socket = MulticastSocket()

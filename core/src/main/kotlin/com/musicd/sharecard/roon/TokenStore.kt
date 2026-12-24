@@ -1,15 +1,11 @@
 package com.musicd.sharecard.roon
 
 /**
- * The one thing this app has to remember between runs.
+ * What has to be remembered about Roon between runs: the token it gives when the user
+ * enables the extension, without which every restart would ask for that again, and the
+ * Core's address.
  *
- * Roon issues a token when the user enables the extension in Settings →
- * Extensions. Without keeping it, that approval would be asked for on every
- * restart — on a device that is meant to sit in a rack and never be touched.
- *
- * THIS IS THE ONLY WRITE IN THE APP, and it is deliberately not reachable from
- * the network: no route touches it, it is written by the Roon client on its own
- * thread, and the server's rule that every route is a read stands unchanged.
+ * Only the Roon client writes here. No route reads or writes any of it.
  */
 interface TokenStore {
 
@@ -18,15 +14,15 @@ interface TokenStore {
 
     fun saveToken(coreId: String, token: String)
 
-    /** Last Core address, so a restart reconnects without waiting on discovery. */
+    /** The last Core's address, so that a restart need not look for it. */
     fun lastCore(): Pair<String, Int>?
 
     fun saveLastCore(host: String, port: Int)
 
     fun forgetLastCore()
 
-    /** Remembers nothing. The tests use it; so does a build with no storage. */
     companion object {
+        /** Remembers nothing, for the tests. */
         val NONE: TokenStore = object : TokenStore {
             override fun tokenFor(coreId: String): String? = null
             override fun saveToken(coreId: String, token: String) {}

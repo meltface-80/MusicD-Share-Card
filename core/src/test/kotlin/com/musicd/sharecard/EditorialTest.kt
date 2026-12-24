@@ -7,17 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What the press has been reviewing, read as RECORDS rather than as articles.
- *
- * THE LINE THIS FILE GUARDS is the one the whole screen rests on: a headline is
- * used to identify a record and is then thrown away, the `description` is never
- * read at all, and what survives is a link with the publisher's name on it. The
- * prose is theirs in any wrapper, and the safest way not to publish somebody's
- * writing is not to hold it.
- *
- * NEITHER FEED HAS BEEN REACHED FROM HERE — the proxy answers 403 to the
- * CONNECT for both hosts, checked rather than assumed — so these are the
- * documented shapes as fixtures. Treat the first real run as the verification.
+ * What the review feeds give: an artist, an album and a link for each record, and
+ * nothing of the review itself. The feeds are in their documented shapes.
  */
 class EditorialTest {
 
@@ -36,10 +27,7 @@ class EditorialTest {
 
     @Test
     fun `the FIRST colon splits it, because an ALBUM often carries one`() {
-        // An album with a subtitle is ordinary; an artist with a colon in their
-        // name is rare enough that nobody here can name one. Split at the last
-        // and the album's own subtitle lands on the end of the artist — a name
-        // that matches nothing and a row of links about nobody.
+        // A subtitle has a colon often enough, and an artist's name hardly ever.
         assertEquals(
             "Godspeed You! Black Emperor" to "F# A# Infinity: A Reissue",
             Editorial.split(
@@ -58,7 +46,6 @@ class EditorialTest {
                 Editorial.Companion.Shape.QUOTED
             )
         )
-        // Straight quotes and a plain hyphen, because publishers use both.
         assertEquals(
             "Wolf Alice" to "The Clearing",
             Editorial.split("Wolf Alice - 'The Clearing' review", Editorial.Companion.Shape.QUOTED)
@@ -67,8 +54,7 @@ class EditorialTest {
 
     @Test
     fun `a headline that names no record is skipped rather than guessed at`() {
-        // The cost of guessing is a sleeve and a set of links belonging to
-        // somebody else's record sitting under somebody's review.
+        // A wrong guess would put another record's sleeve under the review.
         assertNull(Editorial.split("The Strange World of...", Editorial.Companion.Shape.COLON))
         assertNull(Editorial.split("Best albums of the year so far", Editorial.Companion.Shape.QUOTED))
         assertNull(Editorial.split(": nothing before it", Editorial.Companion.Shape.COLON))
@@ -119,9 +105,6 @@ class EditorialTest {
 
     @Test
     fun `not one word of the article is kept`() {
-        // The description is never read. Not to excerpt, not to shorten, not
-        // for a hover: the safest way not to publish somebody's writing is not
-        // to hold it, and this asserts it rather than trusting it.
         val rows = Editorial.parse(feed, pitchfork)
         val everything = rows.joinToString(" ") { "${it.artist} ${it.album} ${it.source} ${it.url}" }
         assertTrue(
@@ -155,7 +138,6 @@ class EditorialTest {
 
     @Test
     fun `a record with no sleeve is still a record`() {
-        // The grid draws a placeholder, and the review is still worth reaching.
         assertNull(Editorial.parse(feed, pitchfork)[1].art)
         assertEquals(2, Editorial.parse(feed, pitchfork).size)
     }
@@ -174,9 +156,7 @@ class EditorialTest {
 
     @Test
     fun `every feed is an album-review feed with a shape declared for it`() {
-        // Declared per feed rather than guessed. The Quietus and Bandcamp Daily
-        // were left out on purpose: they mix features, lists and interviews
-        // into one feed, so their headlines are prose and name no record.
+        // A feed that mixes in features and lists has headlines no shape can read.
         assertTrue(Editorial.FEEDS.isNotEmpty())
         assertTrue(Editorial.FEEDS.all { it.url.startsWith("https://") })
         assertTrue(Editorial.FEEDS.all { it.mustContain.isNotBlank() })
@@ -186,10 +166,6 @@ class EditorialTest {
 
     @Test
     fun `the feeds are read once an hour, not once a visit`() {
-        // Two people opening Discover a minute apart are asking the same
-        // question, and a review feed turns over slowly. Fetching both on
-        // every call spends somebody else's bandwidth to be told the same
-        // thing, which is the no-polling rule wearing another hat.
         val seen = ArrayList<String>()
         val press = Editorial(
             http = okhttp3.OkHttpClient(),
