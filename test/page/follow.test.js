@@ -135,12 +135,14 @@ test("an answer from before a press is let go, and what it had to say is asked f
 
 test("a speaker the phone steers keeps its name, which the phone does not know", async () => {
   const speaker = { ...onPhone, track: "Cloud Cover", zone: { uid: "upnp:w", name: "WiiM", source: "UPnP" }, source: "UPnP" };
-  const { page, its } = await openWith({ first: { shown: false } }, { full: speaker });
+  const { page, said, its } = await openWith({ first: { shown: false } }, { full: speaker });
   await page.waitForSelector("text=Playing in WiiM");
+  said.first = async () => { await pause(300); return { shown: false }; };
   its.here = { ...own, service: undefined, track: "Zen and the Art of Dating" };
   its.tell();
   await plays(page, "Zen and the Art of Dating");
-  assert.equal(await page.textContent(".np-why"), "Playing in WiiM");
+  // Nothing is said of the room until Spotify has answered.
+  await page.waitForSelector("text=Playing in WiiM");
 });
 
 test("while a button is being answered, what the phone tells is not asked about", async () => {
