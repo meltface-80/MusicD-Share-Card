@@ -1,8 +1,11 @@
 # Adding to Spotify
 
 The owner asked for it: a record tapped while an album plays in Spotify should come after the
-album and not after the song. All of this is documented, not seen, unless it says so. It was
-written against `FakeSpotify`, which answers as Spotify's documentation says it would.
+album and not after the song. It was written against `FakeSpotify`, which answers as Spotify's
+documentation says it would, so what follows is documented unless it says seen.
+
+Seen on the owner's phone with 1.0.40: the sign-in, and a record added at the last song.
+Straight away has not been reported on yet.
 
 ## What Spotify allows
 
