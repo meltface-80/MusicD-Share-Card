@@ -69,6 +69,9 @@ internal class FakeSpotify {
     val released = mutableMapOf<String, String>()
     var playlists = listOf<JSONObject>()
 
+    /** The albums of the songs that were played last, with the newest first. */
+    val played = mutableListOf<String>()
+
     /** Before the part of the library from some place on is given. */
     var beforePart: (Int) -> Unit = {}
 
@@ -121,6 +124,9 @@ internal class FakeSpotify {
                 MockResponse().setResponseCode(204)
             }
             line.startsWith("POST /v1/me/player/queue") -> MockResponse().setResponseCode(204)
+            line.startsWith("GET /v1/me/player/recently-played") -> MockResponse().setBody(
+                JSONObject().put("items", JSONArray(played.map { JSONObject().put("track", coming(it, 1)) })).toString()
+            )
             "/v1/me/library" in line -> library(line)
             line.startsWith("GET /v1/me/albums") -> part(request, saved.map {
                 JSONObject().put("added_at", savedAt[it] ?: "2020-01-01T00:00:00Z").put("album", record(it))

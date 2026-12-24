@@ -17,11 +17,12 @@ anywhere.
 
 Under the card it links to the **Wikipedia** article and to the music apps you use.
 
-The row at the foot of the screen has everything: **Playing**, **Library**, **Discover** and
-**Settings**. With [Spotify connected](#adding-to-spotify), Playing is a player with the queue behind it,
-and the button at its top right makes the card. Without it, Playing is the card.
+With [Spotify connected](#adding-to-spotify) the row at the foot of the screen has **Home**, **Library**,
+**Discover** and **Settings**, and a bar over it says what is playing. Tap the bar for a player with the
+queue behind it. The button at its top right makes the card. Without Spotify the card is the first screen.
 
 <p>
+  <img src="docs/screenshots/home.jpg" width="330" alt="Home: the day, a random album with Play now, and tiles for recently played, recently added, bookmarks, playlists, Discover and random albums">
   <img src="docs/screenshots/playing.jpg" width="330" alt="Now playing: a large sleeve, the song, the artist and the album, how far the song is, shuffle, back, pause, next and repeat, and under them the player, a heart and the volume">
   <img src="docs/screenshots/app.jpg" width="330" alt="The share card: the room it is playing in, Copy image, links to read about it and to hear it, and three suggestions">
 </p>
@@ -286,9 +287,24 @@ album to add to, so the tap says so and opens the record in Spotify.
 
 <img src="docs/screenshots/spotify.jpg" width="360" alt="The Spotify screen, connected: Straight away is ticked, and under it At the last song">
 
+## Home
+
+With Spotify connected the app opens here.
+
+- **Random album** is one out of your library. Tap its sleeve to read about it, or **Play now**. There
+  is another one each time you press **Home**.
+- **Recently played** has the albums you played last, on any of your players. Spotify tells of the last
+  fifty songs.
+- **Recently added**, **Playlists** and **Random albums** open your library that way.
+- **Bookmarks** has the ones you made in your library.
+- **Discover** opens the wall of [records you might like](#discover).
+
+If you connected Spotify before version 1.0.52, **Recently played** asks you to sign in once more,
+because Spotify wants your permission for it. Everything else works without that.
+
 ## Now playing
 
-With Spotify connected this is the first screen, for whatever Spotify is playing on whichever player.
+Tap the bar with what is playing. It is there for whatever Spotify plays on whichever player.
 
 - **Back, pause or play, and next**, with **shuffle** and **repeat** on either side.
 - **The line of dashes** says how far the song is. Drag along it to go somewhere else in the song.
@@ -301,11 +317,10 @@ With Spotify connected this is the first screen, for whatever Spotify is playing
   record that waits for the last song is under them.
 - **The button at the top right** makes the share card.
 
-The other screens have a bar with what is playing, above the foot row. Tap its words for the whole
-screen.
+The arrow at the top left goes back to where you were.
 
 The next song is shown by itself as long as Spotify is open on this phone, because Android tells Share
-Card when it changes. If Spotify is closed here and the music is on another player, press **Playing** to
+Card when it changes. If Spotify is closed here and the music is on another player, press **Home** to
 look again.
 
 **▶ beside a suggestion** plays that album now, from its first song. Discover has **Play now** for the

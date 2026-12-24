@@ -89,7 +89,7 @@ test("an order is chosen, turned round by a second tap, and kept", async () => {
   assert.deepEqual(readings(), ["sort=by&way=up", "sort=by&way=up", "sort=by&way=down", "sort=released&way=down", ""]);
   await sort(page, "name");
   await page.reload();
-  await page.waitForSelector(".np");
+  await page.waitForSelector(".home");
   await page.click("#tab-library");
   await page.waitForSelector(".newtile");
   assert.equal((await pills(page))[1], "Album ↑ (on)");

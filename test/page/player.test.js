@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { inKitchen, onPhone, pause, start } from "./support.js";
-import { controls, DEVICES, nextUp, openOn, plays, R7, words } from "./spotify-on.js";
+import { DEVICES, R7, controls, lookAgain, nextUp, openOn, plays, words } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
@@ -50,7 +50,7 @@ test("a press is seen at once, and goes back with the reason when it is refused"
   await page.click(".np .pause");
   assert.equal(await page.locator(".np .play").count(), 1, "before the answer");
   app.asked.length = 0;
-  await page.click("#tab-card");
+  await lookAgain(page);
   await pause(500);
   assert.deepEqual(app.asked.filter((line) => line.includes("GET /api/spotify/player")), [], "the answer to the press says it");
   assert.equal(await page.locator(".np .play").count(), 1);
@@ -141,7 +141,7 @@ test("the place in the song and the volume are set with a finger", async () => {
   assert.equal(sent[1][1].to, "15");
 
   said.first = controls(true, { sets: ["shuffle"], volume: null });
-  await page.click("#tab-card");
+  await lookAgain(page);
   await page.waitForFunction(() => !document.querySelector(".np .volume"));
   assert.equal(await seek.isDisabled(), true, "what this player does not take is not offered");
   assert.equal(await page.locator(".np .repeat").count(), 0);

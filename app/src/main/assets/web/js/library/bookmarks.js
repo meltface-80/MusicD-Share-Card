@@ -11,20 +11,20 @@ import { asItIs, currentView, marks, sameView, setView, viewInWords } from "./vi
 
 const NONE = "Choose a focus and an order for your albums, and then keep them here under a name.";
 
-/** @param {() => void} show go back to the albums as they now are */
-export async function showBookmarks(show) {
+/** @param {() => void} show the albums as they now are @param {() => void} [back] where it was opened from, when not there */
+export async function showBookmarks(show, back = show) {
   const mine = claimStage();
   selectScreen("library");
   try {
     const { genres } = await toChooseFrom();
-    if (mine === state.token) draw(genres, show);
+    if (mine === state.token) draw(genres, show, back);
   } catch (e) {
     if (mine === state.token) errEl.textContent = errorText(e);
   }
 }
 
-/** @param {Genre[]} genres @param {() => void} show */
-function draw(genres, show) {
+/** @param {Genre[]} genres @param {() => void} show @param {() => void} back */
+function draw(genres, show, back) {
   const view = currentView("albums");
   const kept = marks.all();
   const now = viewInWords(view, genres);
@@ -36,7 +36,7 @@ function draw(genres, show) {
     ...(kept.length || canKeep ? [] : [`<p class="set-note">${NONE}</p>`]),
     '<div class="set-buttons"><button id="set-back">Back</button></div>'
   );
-  bind("set-back", show);
+  bind("set-back", back);
   for (const one of /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll("[data-mark]"))) {
     one.onclick = () => {
       const mark = kept.find((m) => m.name === one.dataset.mark);
@@ -47,7 +47,7 @@ function draw(genres, show) {
   for (const one of /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll("[data-forget]"))) {
     one.onclick = () => {
       marks.remove(one.dataset.forget || "");
-      draw(genres, show);
+      draw(genres, show, back);
     };
   }
   const form = /** @type {HTMLFormElement | null} */ (stage.querySelector("#mark-save"));
@@ -58,7 +58,7 @@ function draw(genres, show) {
     e.preventDefault();
     if (!name.value.trim()) return;
     marks.add({ name: name.value.trim(), view });
-    draw(genres, show);
+    draw(genres, show, back);
   };
 }
 

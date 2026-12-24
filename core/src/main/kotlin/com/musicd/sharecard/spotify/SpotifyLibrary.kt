@@ -56,6 +56,15 @@ internal class SpotifyLibrary(
         return Part(rows.map(if (shelf == Shelf.ALBUMS) ::album else ::playlist), answer?.optInt("total") ?: 0)
     }
 
+    /** Whether the person has allowed this too. Nobody has who signed in before there was a Home. */
+    val tellsPlayed: Boolean get() = signIn.allows(PLAYED)
+
+    /** The albums of the last fifty songs, on whichever player, with the newest first. Spotify tells no more. */
+    fun played(): List<Kept> = objects(api.get("/me/player/recently-played?limit=50")?.optJSONArray("items"))
+        .map { album(it.optJSONObject("track") ?: JSONObject()) }
+        .filter { it.uri.isNotEmpty() && it.name.isNotEmpty() }
+        .distinctBy { it.uri }
+
     /** One that was taken down keeps its place in a library, without a name. */
     private fun album(saved: JSONObject): Kept {
         val json = saved.optJSONObject("album") ?: JSONObject()
@@ -98,6 +107,7 @@ internal class SpotifyLibrary(
     companion object {
         private const val LIBRARY = "/me/library"
         private const val SAVING = "user-library-modify"
+        private const val PLAYED = "user-read-recently-played"
 
         private val NEEDED = Shelf.entries.map { it.scope } + SAVING
 
@@ -105,7 +115,7 @@ internal class SpotifyLibrary(
          * What the person is asked to allow for all of this. The last one is needed by nothing, but
          * Spotify leaves the playlists that others may change out of the list without it.
          */
-        val SCOPES: List<String> = NEEDED + "playlist-read-collaborative"
+        val SCOPES: List<String> = NEEDED + PLAYED + "playlist-read-collaborative"
 
         const val ASK = "Spotify has to ask you once more before Share Card may use your library. " +
             "Settings → Spotify → Sign in again."

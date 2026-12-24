@@ -42,6 +42,48 @@ internal class LibraryRoutes(private val spotify: Spotify?, private val access: 
         Json.obj(told(look).put("counts", JSONObject(counts)))
     }
 
+    /**
+     * What the first screen shows of it: an album out of all of them, which `pick` chooses, and some
+     * sleeves for each of the ways in. With `mark=1` a bookmark's focus and order are in the question
+     * too. While there is `more` to come it is asked with `have`, like a shelf.
+     */
+    fun home(request: Request): Response = ownLibrary(request) { library ->
+        val have = number(request, "have")
+        val (albums, trouble) = glance(library, Shelf.ALBUMS, have)
+        val (playlists, _) = glance(library, Shelf.PLAYLISTS, null)
+        val chance = library.some(LibraryView(sort = Sort.RANDOM, seed = number(request, "pick") ?: 0), SOME + 1)
+        val sleeves = JSONObject()
+            .put("added", sleeves(library.some(LibraryView(), SOME)))
+            .put("playlists", sleeves(playlists?.items.orEmpty()))
+            .put("random", sleeves(chance.drop(1)))
+        if (request.param("mark") == "1") {
+            sleeves.put("marked", sleeves(library.some(viewOf(request, Shelf.ALBUMS), SOME)))
+        }
+        Json.obj(JSONObject()
+            .put("albums", albums?.total ?: 0).put("playlists", playlists?.total ?: 0)
+            .put("note", trouble ?: albums?.note.orEmpty())
+            .put("more", albums?.isMore == true || playlists?.isMore == true).put("have", albums?.have ?: 0)
+            .put("random", chance.firstOrNull()?.let(::album) ?: JSONObject.NULL)
+            .put("sleeves", sleeves))
+    }
+
+    /** A shelf as it is known now, or why it cannot be read: the rest of the screen is there without it. */
+    private fun glance(library: Library, shelf: Shelf, have: Int?): Pair<Library.Look?, String?> = try {
+        val waitMs = if (have == null) 0 else PATIENCE_MS
+        library.look(shelf, LibraryView(), have, again = false, waitMs) to null
+    } catch (e: SpotifyRefused) {
+        null to e.why
+    }
+
+    private fun sleeves(some: List<Filed>) =
+        Json.strings(some.map { it.kept.artUrl }.filter { it.isNotEmpty() }.take(SLEEVES).map(::artLink))
+
+    /** The albums that were played last, on whichever player. */
+    fun played(request: Request): Response = ownLibrary(request) { library ->
+        val played = library.played() ?: return@ownLibrary Json.obj(JSONObject().put("signIn", true))
+        Json.obj(JSONObject().put("items", Json.array(played.map { (it, saved) -> album(it).put("saved", saved) })))
+    }
+
     private fun told(look: Library.Look) = JSONObject()
         .put("total", look.total).put("note", look.note).put("more", look.isMore).put("have", look.have)
 
@@ -93,6 +135,10 @@ internal class LibraryRoutes(private val spotify: Spotify?, private val access: 
     companion object {
         private const val PATIENCE_MS = 20_000L
         private const val MANY = 60
+
+        /** How many sleeves are on a tile, and how many are looked at for them: some have none. */
+        private const val SLEEVES = 4
+        private const val SOME = 12
 
         private val ADDRESS = Regex("spotify:(album|playlist):[0-9A-Za-z]+")
 

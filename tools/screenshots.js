@@ -104,11 +104,19 @@ const WHY = [
   ["New in Slowcore", "2026-12-04"], ["New in Shoegaze", "2026-12-18"], ["Similar to Osk"],
   ["Slowcore, 2024"], ["New in Dream Pop", "2026-12-18"], ["Reviewed by NME", "2026-12-11"]
 ];
+/** The words an album in the library has. @param {number} n */
+const saved = (n) => ({ uri: "spotify:album:" + n, album: RECORDS[n][0], artist: RECORDS[n][1], released: RECORDS[n][2],
+  isPlaylist: false, saved: true, art: art(n) });
+/** @param {number[]} some */
+const sleeves = (...some) => some.map(art);
+const HOME = { albums: 1248, playlists: 24, note: "", more: false, have: 1, random: saved(5), sleeves: {
+  added: sleeves(1, 4, 7, 8), playlists: sleeves(8, 3, 1, 6), random: sleeves(6, 0, 5, 2), marked: sleeves(2, 5, 0, 7) } };
+
 const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.51" },
+  setup: { version: "1.0.52" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -123,8 +131,9 @@ const house = {
       "/api/zones": { json: { selected: null, zones: ROOMS } },
       "/api/spotify": { json: { connected: true, onDevice: true, library: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
-      "/api/spotify/library": { json: { matches: RECORDS.length, note: "", more: false, have: 1, items: RECORDS.map((r, n) =>
-        ({ uri: "spotify:album:" + n, album: r[0], artist: r[1], released: r[2], isPlaylist: false, saved: true, art: art(n) })) } },
+      "/api/spotify/library": { json: { matches: RECORDS.length, note: "", more: false, have: 1, items: RECORDS.map((_r, n) => saved(n)) } },
+      "/api/spotify/home": { json: HOME },
+      "/api/spotify/played": { json: { items: [0, 3, 6, 2, 4, 1].map(saved) } },
       "/api/spotify/library/genres": { json: { counts: COUNTS, note: "", more: false, have: 1 } },
       "/api/spotify/queue": { json: { waiting: [], next: SONGS.map(([title, n, s]) =>
         ({ title, album: RECORDS[n][0], artist: RECORDS[n][1], lengthMs: s * 1000, art: art(n) })) } },
@@ -149,7 +158,14 @@ const house = {
 
 const app = await start();
 const page = await app.open(house, { size: SIZE, context: { deviceScaleFactor: 2 },
-  before: () => localStorage.setItem("sharecard.library", "1") });
+  before: () => {
+    const view = (/** @type {string} */ genre) =>
+      ({ focus: { with: [genre], without: [], from: 0, to: 0 }, sort: "added", down: true });
+    localStorage.setItem("sharecard.library", "1");
+    localStorage.setItem("sharecard.library.bookmarks",
+      JSON.stringify([{ name: "Evenings", view: view("jazz") }, { name: "Old rock", view: view("rock") }]));
+    localStorage.setItem("sharecard.discover.sleeves", JSON.stringify([4, 2, 8, 5].map((n) => "/api/art?u=" + n)));
+  } });
 
 /** A picture down to the last thing on the screen, and no further. @param {string} name @param {string} [last] */
 async function shot(name, last = ".foot") {
@@ -167,11 +183,16 @@ async function setting(row, ready, name = row) {
   await page.click("#set-back");
 }
 
+await page.click("#mini >> text=Tap to choose one");
 await page.waitForSelector(".room-grid");
 await shot("rooms");
 await page.click(".room >> nth=0");
 await page.waitForSelector(".np .pause");
 await shot("playing");
+await page.click('.np [aria-label="Back"]');
+await page.waitForSelector(".home-chance");
+await shot("home");
+await page.click(".mini-open");
 await page.click("text=Queue");
 await page.waitForSelector(".queue-row >> nth=4");
 await shot("queue");

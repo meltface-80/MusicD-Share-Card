@@ -23,7 +23,7 @@ export const state = {
   /** @type {{ blob: Blob, album: string, artist: string } | null} the card on screen */
   card: null,
 
-  /** @type {{ pick: Pick, extras: import("./extras.js").Extras } | null} the Discover record on screen */
+  /** @type {{ pick: Pick, from: import("./record.js").From, extras: import("./extras.js").Extras } | null} the record on screen */
   record: null,
 
   /** What a source has to say, which outranks any tip of the page's own. */

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { SERVICES, cutOff, onPhone, start } from "./support.js";
+import { toNow } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
@@ -17,6 +18,11 @@ const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { .
   extras: { preferred: [{ service: "spotify", name: "Spotify", url: "https://spotify.example/s", queue: "android:this" }] },
   answer: (/** @type {string} */ _, /** @type {URL} */ u) => ({
     "/api/spotify": { json: { connected: true, onDevice: true, library: true } },
+    "/api/spotify/home": { json: { albums: 17631, playlists: 124, note: "Reading your library: 1,250 of 17,631 albums.",
+      more: false, have: 1, sleeves: { added: ["/api/art?u=1"], playlists: [], random: [] },
+      random: { uri: "spotify:album:r", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
+        released: "1991", isPlaylist: false, saved: true } } },
+    "/api/spotify/played": { json: { signIn: true } },
     "/api/spotify/library": { json: { matches: 2, note: "", more: false, have: 1, items: [
       { uri: "spotify:album:a", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
         released: "1991", isPlaylist: false, saved: true },
@@ -78,6 +84,12 @@ for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
       localStorage.setItem("sharecard.preferredService", "spotify");
       localStorage.setItem("sharecard.library", "1");
     } });
+    await page.waitForSelector(".home-chance");
+    assert.deepEqual(await cutOff(page), [], "home");
+    const lines = await page.$$eval(".home-words > b", (/** @type {HTMLElement[]} */ all) => all.map((one) =>
+      Math.round(one.getBoundingClientRect().height / parseFloat(getComputedStyle(one).lineHeight))));
+    assert.deepEqual([lines[2], lines[3], lines[4]], [1, 1, 1], "a name of one word is broken in two");
+    await toNow(page);
     await page.waitForSelector(".np .pause");
     const spare = await page.$eval("#stage", (/** @type {Element} */ e) => e.clientHeight - e.scrollHeight);
     assert.equal(spare, 0, "Now playing has to be scrolled");

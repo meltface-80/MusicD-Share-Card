@@ -3,6 +3,18 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.52
+
+- **Home** is the first screen, once Spotify is connected. It has an album chosen at random out of
+  your library, to play with one tap, and tiles for what you played last, what you saved last, your
+  bookmarks, your playlists, Discover and random albums.
+- **Recently played** lists the albums Spotify says you played last, on any player. For this one
+  Spotify has to ask you once more: tap the tile and sign in. All the rest works without that.
+- **Now playing** opens from the bar at the foot of every other screen, and its arrow goes back to
+  where you were. Press **Home** to have the app look again at what is on.
+- An album you save or take out says so when you open it a second time.
+- Without Spotify, the card is the first screen, as it was.
+
 ## 1.0.51
 
 - **A new layout.** Playing, Library, Discover and Settings are in a row at the foot of the screen,

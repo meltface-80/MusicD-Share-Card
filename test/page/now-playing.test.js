@@ -16,7 +16,7 @@ const titles = (page) => page.locator(".queue-row b").allTextContents();
 /** @param {any} page */
 const lit = (page) => page.$eval(".meter > i", (/** @type {HTMLElement} */ i) => parseFloat(i.style.width));
 
-test("the app opens on Now playing where Spotify is connected, and on the card anywhere else", async () => {
+test("the bar leads to Now playing where Spotify is connected, and to the card anywhere else", async () => {
   const { page } = await openOn(app, { first: controls(true, { track: "The Whisperers" }) });
   await plays(page, "The Whisperers");
   await page.waitForSelector("text=Rock");
@@ -83,7 +83,6 @@ test("the queue lists what comes next, and is asked for again after a skip", asy
 test("an answer that comes later leaves the queue open", async () => {
   const { page } = await openOn(app, { queue: { next: [coming("Some Days")], waiting: [] } }, { lan: 600 });
   await page.waitForSelector(".np .pause");
-  await page.click("#tab-card");
   await page.click("text=Queue");
   await page.waitForFunction(() => document.querySelectorAll(".queue-row").length === 2);
   await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById("refresh")).disabled));
@@ -119,10 +118,8 @@ test("the share button draws the card without asking what is playing, and back i
 });
 
 test("the bar is on the other screens, and the way back is to where it was tapped", async () => {
-  const { page, sent } = await openOn(app);
+  const { page, sent, said } = await openOn(app);
   await page.waitForSelector(".np .pause");
-  assert.equal(await page.evaluate(() => getComputedStyle(/** @type {Element} */ (document.querySelector("[aria-label=Back]"))).visibility),
-    "hidden", "it was not opened from anywhere");
   await page.click("#tab-new");
   await page.waitForSelector(".newtile");
   assert.equal(await page.textContent(".mini-text"), "FiiO R7Cloud CoverThe The · Ensoulment");
@@ -131,15 +128,16 @@ test("the bar is on the other screens, and the way back is to where it was tappe
   assert.deepEqual(sent.map(([, { do: what }]) => what), ["pause"]);
   assert.equal(await page.locator(".newtile").count(), 9, "Discover stays");
 
-  const ways = /** @type {[string, string][]} */ ([
+  said.first = controls(false);
+  const ways = /** @type {[string, string][]} */ ([["#tab-home", ".home"],
     ["#tab-new", ".newwall"], [".newtile >> nth=2", ".newone"], ["#settings", "#settings-zones"]]);
   for (const [open, there] of ways) {
     await page.click(open);
     await page.waitForSelector(there);
     await page.click(".mini-open");
     await page.waitForSelector(".np .play");
-    assert.equal(await page.getAttribute("#tab-card", "aria-selected"), "true");
-    await page.click('[aria-label="Back"]');
+    assert.equal(await page.locator(".foot .on:visible").count(), 0, "it is no screen of the foot row's");
+    await page.click('.np [aria-label="Back"]');
     await page.waitForSelector(there);
   }
   assert.equal(await page.getAttribute("#settings", "aria-selected"), "true");
@@ -150,6 +148,8 @@ test("without a record the bar says so, and a tap looks again", async () => {
   const { page } = await openOn(app, {}, { full: { playing: false, settled: true, reason: "Nothing is playing in the house." } });
   await page.waitForSelector("text=Nothing is playing in the house.");
   assert.equal(await page.isVisible("#refresh"), true);
+  await page.click("#back");
+  await page.waitForSelector(".home");
   await page.click("#tab-new");
   await page.waitForSelector("#mini >> text=Tap to look again");
   app.set({ full: { choose: true, settled: true, rooms: [] } });
@@ -160,7 +160,7 @@ test("without a record the bar says so, and a tap looks again", async () => {
 });
 
 test("somebody who leaves before the answer still learns what is on", async () => {
-  const { page } = await openOn(app, {}, { full: nextUp, lan: 700 });
+  const { page } = await openOn(app, { staysHome: true }, { full: nextUp, lan: 700 });
   await page.click("#tab-new");
   await page.waitForSelector("#mini >> text=Looking for what’s playing");
   await page.waitForSelector("#mini >> text=The The · Dusk");

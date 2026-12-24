@@ -24,6 +24,7 @@ export const settingsBtn = el("settings");
 export const headerEl = el("bar");
 export const backBtn = el("back");
 export const miniEl = el("mini");
+export const tabHome = el("tab-home");
 export const tabCard = el("tab-card");
 export const tabNew = el("tab-new");
 export const tabLibrary = el("tab-library");

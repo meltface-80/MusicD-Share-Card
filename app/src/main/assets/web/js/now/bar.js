@@ -45,6 +45,7 @@ function ofRecord() {
 /** @param {any} playing */
 function ofNothing(playing) {
   const [title, sub] = !playing ? ["Looking for what’s playing…", ""]
+    : playing.grant ? ["What this phone plays is not seen yet", "Tap for what to do"]
     : playing.choose ? ["Several rooms are playing", "Tap to choose one"]
       : ["Nothing is playing", "Tap to look again"];
   return { title, sub, room: "", art: "" };

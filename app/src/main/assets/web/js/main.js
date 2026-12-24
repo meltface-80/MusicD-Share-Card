@@ -1,13 +1,15 @@
 // @ts-check
-import { backBtn, refresh, settingsBtn, stage, tabCard, tabLibrary, tabNew, zoneSel } from "./dom.js";
+import { backBtn, refresh, settingsBtn, stage, tabCard, tabHome, tabLibrary, tabNew, zoneSel } from "./dom.js";
 import { state } from "./state.js";
 import { checkGrant } from "./grant.js";
-import { again, load, showNow } from "./playing.js";
+import { again, goBack, load, showNow } from "./playing.js";
 import { noteFaults } from "./log.js";
 import { showNewMusic } from "./discover.js";
+import { showHome } from "./home/screen.js";
 import { showLibrary } from "./library/screen.js";
-import { offerLibrary } from "./library/tab.js";
+import { hasPlayer, offerLibrary } from "./library/tab.js";
 import { startBar } from "./now/bar.js";
+import { follow, look } from "./now/follow.js";
 import { showRecord } from "./record.js";
 import { showSettings } from "./settings/menu.js";
 import { checkForUpdate } from "./update-bar.js";
@@ -17,8 +19,9 @@ noteFaults();
 // Every listener names what it passes on: handed over bare, a function that
 // takes an argument would be given the event.
 refresh.addEventListener("click", () => again(true));
-backBtn.addEventListener("click", () => showNow(null));
+backBtn.addEventListener("click", () => goBack());
 settingsBtn.addEventListener("click", () => showSettings());
+tabHome.addEventListener("click", () => goHome());
 tabCard.addEventListener("click", () => load(false));
 tabNew.addEventListener("click", () => showNewMusic(false));
 tabLibrary.addEventListener("click", () => showLibrary(false));
@@ -28,10 +31,18 @@ zoneSel.addEventListener("change", () => {
 });
 startBar(() => showNow(wayBack()));
 
+/** Home afresh, with the bar under it asking what is on. */
+function goHome() {
+  showHome(true);
+  follow();
+  return look();
+}
+
 /** From Now playing to the screen the bar was tapped on. */
 function wayBack() {
   const { record } = state;
-  if (record) return () => showRecord(record.pick);
+  if (record) return () => showRecord(record.pick, record.from);
+  if (tabHome.classList.contains("on")) return () => showHome(false);
   if (tabNew.classList.contains("on")) return () => showNewMusic(false);
   if (tabLibrary.classList.contains("on")) return () => showLibrary(false);
   return () => showSettings();
@@ -50,5 +61,8 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
   if (stage.querySelector(".grant")) checkGrant(false);
 };
 
-offerLibrary();
-load(false).then(checkForUpdate);
+offerLibrary().then(() => {
+  // Spotify was let go of since, and there is no Home without it.
+  if (!hasPlayer() && tabHome.classList.contains("on")) load(false);
+});
+(hasPlayer() ? goHome() : load(false)).then(checkForUpdate);

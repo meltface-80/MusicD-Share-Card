@@ -154,9 +154,9 @@ export async function start() {
     /**
      * @param {House} next
      * @param {{ size?: { width: number, height: number }, shell?: boolean, context?: any,
-     *   before?: () => void }} [options] `shell: false` is an ordinary browser
+     *   before?: () => void, clock?: Date }} [options] `shell: false` is an ordinary browser
      */
-    async open(next, { size = PHONE, shell = true, context = {}, before } = {}) {
+    async open(next, { size = PHONE, shell = true, context = {}, before, clock } = {}) {
       house = next;
       asked.length = 0;
       const page = await (await browser.newContext({ viewport: size, ...context })).newPage();
@@ -165,6 +165,7 @@ export async function start() {
       page.on("pageerror", (/** @type {Error} */ e) => page.faults.push(String(e)));
       if (shell) await page.addInitScript(androidApp);
       if (before) await page.addInitScript(before);
+      if (clock) await page.clock.setFixedTime(clock);
       await page.goto(`http://127.0.0.1:${address.port}/`);
       return page;
     },

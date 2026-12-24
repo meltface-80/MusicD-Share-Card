@@ -84,8 +84,8 @@ test("albums and playlists are a wall each, and the one looked at is remembered"
   await page.click("text=Playlists");
   await page.waitForSelector("text=48 songs");
   assert.deepEqual(await names(page), ["Drive <home>"]);
-  await page.click("#tab-card");
-  await page.waitForSelector(".np");
+  await page.click("#tab-home");
+  await page.waitForSelector(".home");
   await openTab(page);
   assert.deepEqual(await names(page), ["Drive <home>"]);
 });
@@ -225,7 +225,7 @@ test("a library that cannot be read says why, and is asked for again the next ti
   await page.waitForSelector("text=Spotify did not answer.");
   await page.waitForSelector("text=Your library could not be read.");
   isBroken = false;
-  await page.click("#tab-card");
+  await page.click("#tab-home");
   await openTab(page);
   assert.equal((await names(page)).length, 3);
 });
