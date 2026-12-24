@@ -2,6 +2,7 @@ package com.musicd.sharecard.meta
 
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.str
+import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
 
 /** Reads MusicBrainz's release groups: records, as distinct from the pressings of them. */
@@ -59,6 +60,21 @@ internal object ReleaseGroups {
 
     fun isLive(row: JSONObject): Boolean = "Live" in alsoIs(row)
 
+    /** What people have called a record or an act, and how many of them. */
+    fun votes(row: JSONObject): Map<String, Int> = rowsOf(row, "tags")
+        .filter { it.optInt("count", 0) > 0 && it.strOrNull("name") != null }
+        .associate { it.str("name") to it.optInt("count", 0) }
+
+    /**
+     * The tags enough people agree on. An act played for decades has been called
+     * everything by somebody, so one that few chose beside many is left out.
+     */
+    fun strongTags(row: JSONObject): List<String> {
+        val votes = votes(row).entries.sortedByDescending { it.value }
+        val most = votes.firstOrNull()?.value ?: return emptyList()
+        return votes.filter { it.value * FAINT >= most }.map { it.key }.take(MAX_TAGS)
+    }
+
     /** When it first came out, as far as the date holds up: a part that is not one ends it there. */
     fun dateOf(row: JSONObject): String? {
         val raw = row.str("first-release-date")
@@ -86,4 +102,9 @@ internal object ReleaseGroups {
     private val TYPES = listOf("ep", "album")
     private val NOT_ONE_WORK = setOf("Compilation", "DJ-mix", "Spokenword", "Interview", "Audiobook", "Audio drama")
     private val YEARS = 1880..2100
+
+    private const val MAX_TAGS = 8
+
+    /** A tag this many times rarer than the commonest is noise. */
+    private const val FAINT = 4
 }

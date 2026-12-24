@@ -51,6 +51,21 @@ class SimilarAnswersTest {
         assertEquals(listOf("2"), candidates.map { it.id })
     }
 
+    @Test
+    fun `OBSERVED an act is not taken for a more followed one whose name begins the same`() {
+        val candidates = SimilarAnswers.deezerCandidates(
+            JSONObject(
+                """{"data": [
+                     {"id": 3876, "name": "Air Supply", "nb_fan": 445221},
+                     {"id": 64312862, "name": "Air", "nb_fan": 54},
+                     {"id": 369, "name": "Air", "nb_fan": 345886}
+                   ]}"""
+            ),
+            "Air"
+        )
+        assertEquals(listOf("369", "64312862", "3876"), candidates.map { it.id })
+    }
+
     // ------------------------------------------------------- an album on Deezer
 
     // Deezer's list of an artist's albums has the singles and EPs in it too.

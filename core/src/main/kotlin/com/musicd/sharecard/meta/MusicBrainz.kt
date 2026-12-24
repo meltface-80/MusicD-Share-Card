@@ -9,20 +9,23 @@ import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
 
+/**
+ * What MusicBrainz knows of a record. [released] is as precise as is known: "1991-09-23",
+ * "1991-09" or "1991". [tags] is what people call its music, the most agreed on first, and
+ * [genre] the broadest word for that: "Metal".
+ */
+data class RecordFacts(
+    val released: String? = null,
+    /** The id of the act, which other places know it by. */
+    val artistMbid: String? = null,
+    val genre: String? = null,
+    val tags: List<String> = emptyList()
+) {
+    val year: Int? get() = released?.take(4)?.toIntOrNull()
+}
+
 /** When a record came out, what kind of music it is and which act made it. */
 internal class MusicBrainz(private val host: JsonHost, private val note: (String) -> Unit) {
-
-    /**
-     * What a search answers. [released] is as precise as is known: "1991-09-23",
-     * "1991-09" or "1991". [group] is the id of the record itself.
-     */
-    data class Release(
-        val released: String? = null,
-        val artistMbid: String? = null,
-        val group: String? = null
-    ) {
-        val year: Int? get() = released?.take(4)?.toIntOrNull()
-    }
 
     /**
      * The record itself, which MusicBrainz calls a release group and dates by the day it
@@ -30,8 +33,8 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
      * reissue. It is asked for by its plain name, since services sell "(Deluxe Edition)"
      * and nothing is filed under that.
      */
-    fun release(title: String, artist: String): Release {
-        if (title.isBlank()) return Release()
+    fun release(title: String, artist: String): RecordFacts {
+        if (title.isBlank()) return RecordFacts()
         val plain = Normalize.stripEdition(title)
         val row = searchGroups(plain, artist) ?: groupOfPressing(title, artist)
         note(
@@ -40,15 +43,14 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
                 else -> "\"$plain\" first released ${dateOf(row) ?: "on no known day"}, ${row.str("id")}"
             }
         )
-        return Release(row?.let(::dateOf), row?.let { artistMbidOf(it, artist) }, row?.strOrNull("id"))
+        if (row == null) return RecordFacts()
+        return RecordFacts(dateOf(row), artistMbidOf(row, artist), genreOf(row), ReleaseGroups.strongTags(row))
     }
 
-    /** What kind of music the record is, in the broadest word for it: "Metal". */
-    fun genre(group: String): String? {
-        val json = host.get("/ws/2/release-group/${urlEncode(group)}?inc=genres&fmt=json") ?: return null
-        val votes = readGenres(json)
-        return Genres.parent(votes)?.title.also { genre ->
-            val from = votes.joinToString { "${it.first} ${it.second}" }.ifEmpty { "nothing" }
+    private fun genreOf(row: JSONObject): String? {
+        val votes = ReleaseGroups.votes(row)
+        return Genres.parent(votes.toList())?.title.also { genre ->
+            val from = votes.entries.joinToString { "${it.key} ${it.value}" }.ifEmpty { "nothing" }
             note("genre: ${genre ?: "none"}, from $from")
         }
     }
@@ -68,14 +70,10 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
             .filter(::isGood)
             .filter { Normalize.namesOverlap(it.str("title"), title) && isBy(it, artist) }
             .firstNotNullOfOrNull { it.optJSONObject("release-group")?.strOrNull("id") } ?: return null
-        return host.get("/ws/2/release-group/${urlEncode(id)}?inc=artists&fmt=json")
+        return host.get("/ws/2/release-group/${urlEncode(id)}?inc=artists+tags&fmt=json")
     }
 
     private fun isGood(row: JSONObject) = row.optInt("score", 0) >= GOOD_SCORE
-
-    /** Each genre the record has been given, and by how many people. */
-    private fun readGenres(json: JSONObject): List<Pair<String, Int>> =
-        rowsOf(json, "genres").mapNotNull { row -> row.strOrNull("name")?.let { it to row.optInt("count", 0) } }
 
     /**
      * The id of the act the player named, and of nobody else: a wrong one would

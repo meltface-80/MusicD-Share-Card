@@ -3,6 +3,17 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.44
+
+- **The three suggestions come sooner**, in a few seconds where it was often fifteen. The services
+  behind them are asked at the same time, and no longer twice for the same thing.
+- **The words, the score and the date are added as they arrive.** They used to wait for the
+  slowest of them, which is MusicBrainz, where the date and the genre come from.
+- A record is less often left without its date or genre. MusicBrainz turns most questions away
+  when it is busy, and is now asked again for longer. What the others have said is kept meanwhile.
+- An act with a short name is not taken for a better known one that begins the same: Air got
+  suggestions that were meant for Air Supply.
+
 ## 1.0.43
 
 - **The card appears much sooner.** Music that this phone plays on a speaker, such as Spotify on

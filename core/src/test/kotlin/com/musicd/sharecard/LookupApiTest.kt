@@ -64,10 +64,12 @@ class LookupApiTest {
 
     // ------------------------------------------------- extras off the shelf
 
-    /** The extras for this record when the shelf already holds [entry] for it. */
-    private fun remembered(album: String, artist: String, entry: JSONObject): JSONObject {
+    /** The extras for this record when [facts] and [words] about it are remembered already. */
+    private fun remembered(
+        album: String, artist: String, facts: JSONObject, words: JSONObject = JSONObject()
+    ): JSONObject {
         val key = Normalize.text(album) + "||" + Normalize.text(artist)
-        val shelf = shelfWith("extras", key to entry.toString())
+        val shelf = shelfWith("extras", key to facts.toString()) and shelfWith("words", key to words.toString())
         return TwoRooms().api(shelf).get("/api/extras", record(album, artist)).json
     }
 
@@ -76,13 +78,12 @@ class LookupApiTest {
         val article = "https://en.wikipedia.org/wiki/Laughing_Stock"
         val body = remembered(
             "Laughing Stock", "Talk Talk",
-            JSONObject()
-                .put("v", 7)
-                .put("date", "1991-09-16")
-                .put("bio", "The fifth and final studio album by Talk Talk.")
-                .put("src", "Wikipedia")
-                .put("url", article)
-                .put("genre", "Alt. & Indie")
+            JSONObject().put("v", 7).put("date", "1991-09-16").put("genre", "Alt. & Indie"),
+            JSONObject().put(
+                "album",
+                JSONObject().put("bio", "The fifth and final studio album by Talk Talk.")
+                    .put("src", "Wikipedia").put("url", article)
+            )
         )
         assertEquals("Alt. & Indie", body.getString("genre"))
         assertEquals("Wikipedia", body.getString("bioSource"))
@@ -95,16 +96,13 @@ class LookupApiTest {
     @Test
     fun `a record remembered before Pitchfork was switched on is asked about again`() {
         val key = Normalize.text("Spiderland") + "||" + Normalize.text("Slint")
-        val facts = shelfWith("extras", key to JSONObject().put("v", 7).put("date", "1991-03-27").toString())
+        val facts = shelfWith("extras", key to JSONObject().put("v", 7).put("date", "1991-03-27").toString()) and
+            shelfWith("words", key to "{}")
         fun whole(shelf: CacheStore) =
             TwoRooms().api(shelf).get("/api/extras", record("Spiderland", "Slint")).json.getBoolean("whole")
 
         assertFalse("nobody has asked Pitchfork", whole(facts))
-        val noReview = shelfWith("reviews", key to "[]")
-        val both = object : CacheStore by facts {
-            override fun load(namespace: String) = facts.load(namespace) + noReview.load(namespace)
-        }
-        assertTrue("it was asked and has no review", whole(both))
+        assertTrue("it was asked and has no review", whole(facts and shelfWith("reviews", key to "[]")))
     }
 
     /**
@@ -115,26 +113,20 @@ class LookupApiTest {
     fun `an entry written by the version that dated pressings is not trusted`() {
         val body = remembered(
             "#1 Record", "Big Star",
-            JSONObject()
-                .put("year", 2003)
-                .put("bio", "Not the blurb this record deserves.")
-                .put("src", "Wikipedia")
+            JSONObject().put("date", "2003-05-20")
         )
         assertTrue("got ${body.opt("release")}", body.isNull("release"))
-        assertTrue("got ${body.opt("bio")}", body.isNull("bio"))
+        assertFalse("it is asked about again", body.getBoolean("whole"))
     }
 
     @Test
     fun `an entry that kept only the year is looked up again`() {
         val body = remembered(
             "Screamadelica", "Primal Scream",
-            JSONObject().put("v", 2).put("year", 1991)
-                .put("bio", "The third studio album by Primal Scream.")
-                .put("src", "Wikipedia")
+            JSONObject().put("v", 2).put("date", "1991").put("genre", "Rock")
         )
-        // Asserted on the words, because an entry served without its date has
-        // no release in it either.
-        assertTrue("the old entry was served: ${body.opt("bio")}", body.isNull("bio"))
+        // The genre too, because an entry served without its date has no release in it either.
+        assertTrue("the old entry was served", body.isNull("release") && body.isNull("genre"))
     }
 
     // --------------------------------------------------------- similar acts

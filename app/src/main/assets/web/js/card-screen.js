@@ -78,23 +78,23 @@ async function draw(build) {
   loadImage(art);
 
   const params = new URLSearchParams({ album: album || "", artist: artist || "" });
-  // What is already remembered costs nothing; the rest is up to three requests
-  // to other people's servers, so it is not waited for to the end.
+  // What is already remembered costs nothing. The rest is on other people's servers, and
+  // is drawn as it comes: what they have said within a second, and then all of it.
   const [known] = await Promise.all([lookUp("/api/extras?fast=1&" + params), fontReady()]);
   if (isOver(build)) return;
-  if (known.whole) {
-    await paint(build, known);
-    trace(build, from, performance.now());
-    return;
-  }
-  const rest = lookUp("/api/extras?" + params);
-  const early = await Promise.race([rest, wait(HEAD_START_MS)]);
+  const soon = known.whole ? known : lookUp("/api/extras?soon=1&" + params);
+  let shown = merge(known, await Promise.race([soon, wait(HEAD_START_MS)]) || known);
   if (isOver(build)) return;
-  const painted = early ? merge(known, early) : known;
-  await paint(build, painted);
+  await paint(build, shown);
   const drawn = performance.now();
-  const full = merge(painted, await rest);
-  if (!isOver(build) && saysMore(painted, full)) await paint(build, full);
+
+  const add = async (/** @type {import("./extras.js").Extras} */ more) => {
+    const next = merge(shown, more);
+    if (!isOver(build) && saysMore(shown, next)) await paint(build, next);
+    shown = next;
+  };
+  await add(await soon);
+  if (!shown.whole && !isOver(build)) await add(await lookUp("/api/extras?" + params));
   trace(build, from, drawn);
 }
 

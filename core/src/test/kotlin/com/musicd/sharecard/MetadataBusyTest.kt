@@ -60,7 +60,8 @@ class MetadataBusyTest {
     fun `no answer is not kept as an answer`() {
         busy = Int.MAX_VALUE
         assertNull(released())
-        assertNull("a card must not read it back either", metadata.cachedExtras("Screamadelica", "Primal Scream"))
+        val kept = metadata.cachedExtras("Screamadelica", "Primal Scream")
+        assertEquals("the page must know that there is more to ask for", false, kept?.whole)
 
         busy = 0
         assertEquals("1991-09-23", released())

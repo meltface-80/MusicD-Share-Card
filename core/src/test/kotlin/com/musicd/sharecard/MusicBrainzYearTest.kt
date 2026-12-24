@@ -54,7 +54,7 @@ class MusicBrainzYearTest {
                 val path = request.path.orEmpty()
                 asked += path
                 val body = when {
-                    path.startsWith("/ws/2/release-group/rg1") -> theGroup
+                    path == "/ws/2/release-group/rg1?inc=artists+tags&fmt=json" -> theGroup
                     path.startsWith("/ws/2/release-group/") -> releaseGroups
                     path.startsWith("/ws/2/release/") -> releases
                     else -> "{}"
@@ -92,6 +92,7 @@ class MusicBrainzYearTest {
     /** One release group, asked for by its id. */
     private val theGroup = """
         {"id":"rg1","title":"#1 Record","primary-type":"Album","first-release-date":"1972-04-24",
+         "tags":[{"count":3,"name":"rock"}],
          "artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]}
     """.trimIndent()
 
@@ -139,7 +140,7 @@ class MusicBrainzYearTest {
 
         assertEquals("the day of the record, not of the pressing", "1972-04-24", answer.released)
         assertEquals("bs", answer.artistMbid)
-        assertEquals("rg1", answer.group)
+        assertEquals("Rock", answer.genre)
         assertTrue("asked: $asked", asked.any { it.startsWith("/ws/2/release/") })
     }
 

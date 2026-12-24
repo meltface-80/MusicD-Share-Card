@@ -3,12 +3,16 @@ package com.musicd.sharecard.discover
 import com.musicd.sharecard.genre.Genres
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.Once
+import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.library.interleave
 import com.musicd.sharecard.library.recordKey
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.NoAnswer
+import com.musicd.sharecard.meta.RecordFacts
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.TtlCache
+import com.musicd.sharecard.bool
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONArray
@@ -40,31 +44,51 @@ class Alike(
 
     private val notes = AttemptLog(MAX_NOTES, "Alike")
 
+    /** Records found, and whether [ENOUGH] acts were looked for or only the few that the card shows. */
+    private class Kept(val records: List<Record>, val enough: Boolean)
+
     /** Which records are alike does not change in a week. */
-    private val cache =
-        TtlCache<String, List<Record>>(TTL_MS, KEPT, TtlCache.Persist(store, "alike", ::encode, ::decode))
+    private val cache = TtlCache<String, Kept>(TTL_MS, KEPT, TtlCache.Persist(store, "alike", ::encode, ::decode))
+    private val asking = Once<Pair<String, Int>, List<Record>>()
 
-    /** One of each act, the closest first. [mbid] is the act's MusicBrainz id, where it is known. */
-    fun oneEach(album: String, credit: String, mbid: String?): List<Record> = firsts(to(album, credit, mbid))
+    /**
+     * One of each act, the closest first, for the card: it stops at the few that are [SHOWN].
+     * [facts] looks up what is known of the record playing, and is null when nobody answers.
+     */
+    fun oneEach(album: String, credit: String, facts: () -> RecordFacts?): List<Record> =
+        firsts(look(album, credit, SHOWN, facts))
 
-    /** Several of each act. */
-    fun to(album: String, credit: String, mbid: String?): List<Record> {
+    /** Several of each act, and more acts than the card shows. */
+    fun to(album: String, credit: String, facts: () -> RecordFacts?): List<Record> =
+        look(album, credit, ENOUGH, facts)
+
+    private fun look(album: String, credit: String, wanted: Int, facts: () -> RecordFacts?): List<Record> {
         val key = keyOf(album, credit)
-        cache.peek(key)?.let { return it }
-        val acts = similar.forArtist(credit, mbid)
-        val named = runCatching { named(album, credit, acts) }
-            .onFailure { notes.note("alike($credit - $album): no answer (${it.message})") }
+        fun kept() = cache.peek(key)?.takeIf { it.enough || wanted <= SHOWN }?.records
+        return kept() ?: asking.get(key to wanted) {
+            kept() ?: find(key, "alike($credit - $album)", credit, wanted, facts)
+        }
+    }
+
+    private fun find(
+        key: String, what: String, credit: String, wanted: Int, facts: () -> RecordFacts?
+    ): List<Record> {
+        val playing by lazy(facts)
+        val acts = similar.forArtist(credit) { playing?.artistMbid }
+        val named = runCatching { named(acts, wanted, playing) }
+            .onFailure { notes.note("$what: no answer (${it.message})") }
         val found = named.getOrDefault(emptyList())
         val some = firsts(found)
         val out = if (some.size < SHOWN) some + bestKnown(acts, some) + (found - some.toSet()) else found
-        notes.note("alike($credit - $album) -> ${some.size} of ${acts.size} acts by style, ${out.size} records")
+        notes.note("$what -> ${some.size} of ${acts.size} acts by style, ${out.size} records")
         // What was filled in for want of an answer is not worth a week.
-        if (named.isSuccess && out.isNotEmpty()) cache.put(key, out)
+        if (named.isSuccess && out.isNotEmpty()) cache.put(key, Kept(out, wanted >= ENOUGH))
         return out
     }
 
     /** What [oneEach] would answer without asking anybody, or null. */
-    fun cached(album: String, credit: String): List<Record>? = cache.peek(keyOf(album, credit))?.let(::firsts)
+    fun cached(album: String, credit: String): List<Record>? =
+        cache.peek(keyOf(album, credit))?.records?.let(::firsts)
 
     private fun firsts(records: List<Record>) = records.distinctBy { Normalize.act(it.artist) }
 
@@ -74,15 +98,17 @@ class Alike(
     private fun keyOf(album: String, credit: String) =
         recordKey(Normalize.primaryArtist(credit), Normalize.albumName(album))
 
-    /** Asks about a few acts at a time, the closest first, until there are [ENOUGH] records. */
-    private fun named(album: String, credit: String, acts: List<Similar.Act>): List<Record> {
+    /** Asks about a few acts at a time, the closest first, until records by [wanted] of them are found. */
+    private fun named(acts: List<Similar.Act>, wanted: Int, playing: RecordFacts?): List<Record> {
         if (acts.isEmpty()) return emptyList()
         // Going on without its styles would find the acts' best albums and call them alike.
-        val playing = genres.of(listOf(credit to album)).values.firstOrNull() ?: throw NoAnswer("no styles to go by")
-        val styles = playing.tags.filter { Genres.place(it) != null }
+        if (playing == null) throw NoAnswer("no styles to go by")
+        // New records are often untagged while the act has been tagged for years.
+        val tags = playing.tags.ifEmpty { playing.artistMbid?.let(genres::tagsOfAct).orEmpty() }
+        val styles = tags.filter { Genres.place(it) != null }
         val out = ArrayList<List<Record>>()
         for (some in acts.map { it.name }.chunked(AT_ONCE)) {
-            if (out.size < ENOUGH) out += ofEach(genres.albumsBy(some, styles), some, styles)
+            if (out.size < wanted) out += ofEach(genres.albumsBy(some, styles), some, styles)
         }
         return interleave(out)
     }
@@ -105,25 +131,32 @@ class Alike(
     /** Enough of the closest acts that are not in [found], each with the album most people keep. */
     private fun bestKnown(acts: List<Similar.Act>, found: List<Record>): List<Record> {
         val taken = found.map { Normalize.act(it.artist) }.toSet()
-        return acts.filter { Normalize.act(it.name) !in taken }.take(SHOWN - found.size)
-            .map { Record(it.name, similar.bestKnownAlbum(it)) }
+        val more = acts.filter { Normalize.act(it.name) !in taken }.take(SHOWN - found.size)
+        val albums = atOnce(more.map { act -> { similar.bestKnownAlbum(act) } }).map { it.getOrNull() }
+        return more.zip(albums) { act, album -> Record(act.name, album) }
     }
 
-    private fun encode(records: List<Record>): String = JSONArray(
-        records.map {
-            JSONObject().put("n", it.artist).put("a", it.album ?: JSONObject.NULL)
-                .put("d", it.released ?: JSONObject.NULL).put("t", JSONArray(it.tags))
-        }
+    private fun encode(kept: Kept): String = JSONObject().put("enough", kept.enough).put(
+        "records",
+        JSONArray(
+            kept.records.map {
+                JSONObject().put("n", it.artist).put("a", it.album ?: JSONObject.NULL)
+                    .put("d", it.released ?: JSONObject.NULL).put("t", JSONArray(it.tags))
+            }
+        )
     ).toString()
 
-    private fun decode(text: String): List<Record>? {
-        val rows = runCatching { JSONArray(text) }.getOrNull() ?: return null
-        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.map { row ->
+    /** An older version wrote the list alone, and always looked for enough. */
+    private fun decode(text: String): Kept? {
+        val json = runCatching { JSONObject(text) }.getOrNull()
+        val rows = json?.optJSONArray("records") ?: runCatching { JSONArray(text) }.getOrNull() ?: return null
+        val records = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.map { row ->
             val tags = row.optJSONArray("t") ?: JSONArray()
             Record(
                 row.str("n"), row.strOrNull("a"), row.strOrNull("d"), (0 until tags.length()).map { tags.getString(it) }
             )
         }
+        return Kept(records, enough = json == null || json.bool("enough"))
     }
 
     companion object {
@@ -133,7 +166,7 @@ class Alike(
         /** How many albums of one act are kept. */
         private const val OF_ONE_ACT = 5
 
-        /** How many acts are looked for, so that Discover has some to choose among. */
+        /** How many acts are looked for when Discover wants some to choose among. */
         private const val ENOUGH = 6
 
         /** How many acts go in one question. Their albums have to fit in one answer. */
