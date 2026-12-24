@@ -38,6 +38,26 @@ class UpdateApiTest {
         assertFalse(api.get("/api/update/status", from = ON_LAN).json.getBoolean("onDevice"))
     }
 
+    /**
+     * The page draws whichever of the three it asked last, so each has to be whole. A
+     * check that left out `onDevice` hid the button on the one phone that could update.
+     */
+    @Test
+    fun `every answer about an update has all that the page draws it from`() {
+        val declared = SourceText.page().substringAfter("@typedef {object} UpdateState").substringBefore("*/")
+        val drawn = Regex("""@property \{.*\} (\w+)""").findAll(declared).map { it.groupValues[1] }.toList()
+        assertTrue("$drawn", drawn.size >= 6)
+        val api = apiWithUpdater()
+        for (answer in listOf(
+            api.get("/api/update/status", from = ON_DEVICE),
+            api.post("/api/update/check", from = ON_DEVICE),
+            api.post("/api/update/apply", from = ON_DEVICE)
+        )) {
+            assertEquals(emptyList<String>(), drawn.filterNot { answer.json.has(it) })
+            assertTrue(answer.json.getBoolean("onDevice"))
+        }
+    }
+
     @Test
     fun `installing an update needs the PIN from anywhere but the device`() {
         val api = apiWithUpdater()
