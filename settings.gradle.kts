@@ -10,9 +10,8 @@ pluginManagement {
      *
      * They used to sit in the root build file as `apply false`, which resolves
      * the plugin marker whether or not any project applies it — so the Android
-     * Gradle Plugin was downloaded to build things that contain no Android at
-     * all: `:core:test` on a laptop, and the container image, which is a JVM
-     * server and has no use for an Android SDK.
+     * Gradle Plugin was downloaded to run `:core:test`, which contains no
+     * Android at all.
      *
      * Declared here they are DEFAULTS: a module asks for a plugin by id with no
      * version, and the version is only resolved if something actually applies
@@ -39,10 +38,9 @@ dependencyResolutionManagement {
 rootProject.name = "MusicDShareCard"
 
 include(":core")
-include(":server")
 
 /*
- * -Psharecard.serverOnly=true LEAVES THE ANDROID MODULE OUT.
+ * -Psharecard.coreOnly=true LEAVES THE ANDROID MODULE OUT.
  *
  * THIS REPLACES A SED. Building anything here used to mean resolving the
  * Android Gradle Plugin, which is not reachable from every environment this is
@@ -50,12 +48,7 @@ include(":server")
  * plugins out of two build files by hand and remember to put them back, with
  * "never commit the stripped versions" written in capitals beside it. A rule
  * that needs capitals is a rule that gets broken.
- *
- * The container image uses the same flag for a better reason than convenience:
- * it builds `:server`, which is a plain JVM program, and pulling an Android
- * toolchain into that image's builder stage would be fetching a compiler for a
- * platform the result cannot run on.
  */
-if (providers.gradleProperty("sharecard.serverOnly").orNull != "true") {
+if (providers.gradleProperty("sharecard.coreOnly").orNull != "true") {
     include(":app")
 }

@@ -62,7 +62,7 @@ class DeviceSourceTest {
     // ------------------------------------------------------------ the zone
 
     @Test
-    fun `the container offers no zone at all`() {
+    fun `a device that will not answer offers no zone at all`() {
         assertEquals(emptyList<Any>(), source(Report.UNSUPPORTED).zones())
     }
 
@@ -352,7 +352,7 @@ class DeviceSourceTest {
     }
 
     @Test
-    fun `a granted phone and a container both say nothing`() {
+    fun `a granted phone and one that will not answer both say nothing`() {
         assertNull(source(granted(spotify), enabled = true).notice())
         assertNull(source(Report.UNSUPPORTED, enabled = true).notice())
     }

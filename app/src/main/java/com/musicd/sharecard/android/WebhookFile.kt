@@ -13,7 +13,7 @@ import java.io.File
  * file manager or by adb pull on an unrooted device.
  *
  * The format, the PIN and the masking are all in [FileWebhookStore], in :core,
- * where they are tested and where the Docker build reads the same file.
+ * where they are tested.
  */
 class WebhookFile(context: Context) :
     FileWebhookStore(File(context.filesDir, "webhooks.json"))

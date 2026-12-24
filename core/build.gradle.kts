@@ -65,3 +65,10 @@ tasks.test {
         file("$rootDir/app/src/main/AndroidManifest.xml")
     ).withPropertyName("scannedSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+/** The page in a browser, from the test sources. See PageServer.kt. */
+tasks.register<JavaExec>("page") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.musicd.sharecard.PageServerKt")
+    systemProperty("sharecard.assets", "$rootDir/app/src/main/assets/web")
+}

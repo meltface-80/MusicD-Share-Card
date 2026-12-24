@@ -64,11 +64,6 @@ class CardApi(
      * which for a test means every service on and, deliberately, no zones.
      */
     private val settingsStore: SettingsStore = SettingsStore.inMemory(),
-    /**
-     * Whether a device that is not this one needs the PIN to change anything.
-     * The container turns this off unless a PIN is configured — see [Access].
-     */
-    private val requirePin: Boolean = true,
     /** Null where Roon is not in play, which is every test but one. */
     private val roonBrowse: RoonBrowse? = null,
     /** Lyrion's half of the same feature. Null where no server is configured. */
@@ -94,7 +89,7 @@ class CardApi(
     private val editorial: Editorial? = null
 ) : HttpServer.Handler {
 
-    private val access = Access({ webhooks.pin() }, requirePin)
+    private val access = Access { webhooks.pin() }
 
     init {
         /*
@@ -1039,22 +1034,9 @@ class CardApi(
                 .put("onDevice", onDevice)
                 .put("mayConfigure", access.mayConfigure(request))
                 .put("pin", if (onDevice) webhooks.pin() else JSONObject.NULL)
-                // So the page can leave the PIN field out entirely rather than
-                // drawing an input nobody needs to fill in.
-                .put("needsPin", requirePin)
-                // WHAT THIS BUILD IS, ANSWERED ONCE AND EARLY.
-                //
-                // The version so the settings screen can show which build a
-                // bug report came from without opening the diagnostics, and
-                // the variant because the two shells do not want the same
-                // action row: a container is browsed from somewhere else,
-                // where the picture is saved by holding it or right-clicking
-                // it, so a Download button there is a third way to do what the
-                // browser already does. /api/update/status carries the same
-                // variant, but that is fetched for the update bar and may not
-                // have landed when the card is drawn.
+                // So the settings screen can show which build a bug report
+                // came from without opening the diagnostics.
                 .put("version", version)
-                .put("variant", (updater?.variant ?: Updater.Variant.ANDROID).wire)
         )
     }
 
@@ -1316,7 +1298,7 @@ class CardApi(
         /*
          * THE FAST PATH IS A TAG WE ALREADY KNOW, so an unchanged asset costs
          * neither a read nor a hash. The bundle cannot change while the process
-         * lives - it is inside the APK or the jar - so one hash per file per
+         * lives - it is inside the APK - so one hash per file per
          * run is all this ever does.
          */
         etags[clean]?.let { known ->
@@ -1378,9 +1360,9 @@ class CardApi(
         /**
          * A strong tag over the bytes themselves.
          *
-         * NOT the version and not a modification time: the version would tag
-         * two different builds alike while `SHARECARD_VERSION` is set by hand,
-         * and an asset inside an APK or a jar has no useful mtime. The bytes
+         * NOT the version and not a modification time: two builds made while
+         * working on one version would be tagged alike, and an asset inside an
+         * APK has no useful mtime. The bytes
          * are the thing that must not change unnoticed, so they are what is
          * hashed.
          */

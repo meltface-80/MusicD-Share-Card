@@ -243,70 +243,25 @@ class SettingsApiTest {
         assertTrue("a switched-off Qobuz must resolve nothing", answer.isNull("url"))
     }
 
-    // ------------------------------------------------- the gate, turned off
-
-    private fun openApi(settings: Settings = Settings()): CardApi {
-        source = FakeSource("Sonos", mapOf("Kitchen" to playing("Kitchen", "Spiderland")))
-        store = SettingsStore.inMemory(settings)
-        val http = metadataHttpClient()
-        return CardApi(
-            Sources(listOf(source)),
-            Metadata(http, "test"),
-            Pitchfork(http, "test"),
-            ArtProxy(http),
-            Assets { null },
-            "1.0.0",
-            settingsStore = store,
-            // What the container does unless SHARECARD_PIN is set.
-            requirePin = false
-        )
-    }
+    // --------------------------------------------------- who may change what
 
     @Test
-    fun `with the gate off any device on the network may configure`() {
-        /*
-         * THE CONTAINER'S DEFAULT, AND IT IS THE OPPOSITE OF ANDROID'S. On a
-         * phone loopback is somebody standing at the device and the PIN is on
-         * that screen; a container usually has no browser on it at all, so the
-         * gate applied to everybody and the PIN had to be dug out of the log
-         * to switch a room on. Asked for directly.
-         */
-        val api = openApi()
-        val answer = post(api, "/api/settings", """{"zones":{"$kitchenId":true}}""", "10.0.0.99")
-        assertEquals(200, answer.status)
+    fun `a browser on another device has to prove itself and this one does not`() {
+        val far = get(api(), "/api/setup")
+        assertFalse(far.getBoolean("mayConfigure"))
+        assertTrue("the PIN is shown on the device's own screen only", far.isNull("pin"))
+
+        val refused = post(
+            api(), "/api/settings", """{"zones":{"$kitchenId":true}}""", "10.0.0.99"
+        )
+        assertEquals(401, refused.status)
+        assertEquals(emptySet<String>(), store.read().enabledZones)
+
+        val here = post(
+            api(), "/api/settings", """{"zones":{"$kitchenId":true}}""", "127.0.0.1"
+        )
+        assertEquals(200, here.status)
         assertEquals(setOf(kitchenId), store.read().enabledZones)
-    }
-
-    @Test
-    fun `and the page is told there is nothing to type`() {
-        // Otherwise every settings screen draws a PIN box that does nothing.
-        val open = get(openApi(), "/api/setup")
-        assertFalse(open.getBoolean("needsPin"))
-        assertTrue(open.getBoolean("mayConfigure"))
-
-        // The Android build is unchanged: a browser that is not the device
-        // still has to prove itself.
-        val gated = get(api(), "/api/setup")
-        assertTrue(gated.getBoolean("needsPin"))
-        assertFalse(gated.getBoolean("mayConfigure"))
-    }
-
-    @Test
-    fun `the gate being off does not hand out a webhook url`() {
-        /*
-         * The rule that survives regardless: no route returns a webhook URL,
-         * only its mask. Turning the gate off widens who may CHANGE things; it
-         * must not widen what can be READ back.
-         */
-        val api = openApi()
-        post(
-            api, "/api/webhooks",
-            """{"name":"Music","url":"https://discord.com/api/webhooks/1/""" +
-                "a".repeat(68) + """"}""",
-            "10.0.0.99"
-        )
-        val listed = get(api, "/api/webhooks").toString()
-        assertFalse("a webhook URL escaped: $listed", listed.contains("a".repeat(68)))
     }
 
     // ---------------------------------------------------------- the reviews
@@ -398,7 +353,7 @@ class SettingsApiTest {
 
     // ------------------------------------------------------- queueing
 
-    private fun roonApi(requirePin: Boolean = false): Pair<CardApi, MutableList<String>> {
+    private fun roonApi(): Pair<CardApi, MutableList<String>> {
         val calls = mutableListOf<String>()
         source = FakeSource("Sonos", mapOf("Kitchen" to playing("Kitchen", "Spiderland")))
         store = SettingsStore.inMemory()
@@ -412,7 +367,6 @@ class SettingsApiTest {
             Assets { null },
             "1.0.0",
             settingsStore = store,
-            requirePin = requirePin,
             roonBrowse = browse
         )
         return api to calls
@@ -469,10 +423,10 @@ class SettingsApiTest {
     }
 
     @Test
-    fun `queueing is gated when a PIN is required`() {
+    fun `queueing from another device needs the PIN`() {
         // It reaches into somebody's listening room, so it sits behind the
         // same gate as adding a webhook.
-        val (api, _) = roonApi(requirePin = true)
+        val (api, _) = roonApi()
         val answer = post(
             api, "/api/queue",
             """{"album":"Spiderland","artist":"Slint","zone":"roon:1"}""",
@@ -563,27 +517,11 @@ class SettingsApiTest {
      * version are you on" stops being the first line of every bug report. It
      * was only ever in /api/debug, which is a wall of facts somebody has to be
      * told to open.
-     *
-     * AND THE VARIANT, which is not cosmetic: the action row draws a Download
-     * button on Android and not on the container, where the browser saves the
-     * picture better than a button can. /api/update/status has carried the
-     * variant all along, but that is fetched for the update bar and may not
-     * have landed by the time the first card is painted.
      */
     @Test
-    fun `setup says which build this is and which shell it is`() {
+    fun `setup says which build this is`() {
         val answer = get(api(), "/api/setup")
         assertEquals("1.0.0", answer.getString("version"))
-        assertEquals("android", answer.getString("variant"))
-    }
-
-    @Test
-    fun `no updater is answered as android, which keeps the button`() {
-        // A shell that cannot install anything says nothing about whether the
-        // browser can save an image — and the safe answer is the one that
-        // KEEPS a control rather than the one that removes it on a guess.
-        val answer = get(api(), "/api/setup")
-        assertEquals("android", answer.getString("variant"))
         assertFalse(
             "the version must never be the literal string null on Android",
             answer.getString("version") == "null"

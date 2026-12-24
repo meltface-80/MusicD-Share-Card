@@ -11,9 +11,7 @@ import java.io.File
  * CHANGE HERE. This class used to hold the file format, the corrupt-file
  * recovery and the pairing bookkeeping, in `app/`, where nothing but the
  * compiler ever sees it. The only Android-shaped part was ever this one line —
- * where `filesDir` is — and the Docker build needs the same file read the same
- * way. Two copies of a format is how one shell silently stops reading what the
- * other wrote.
+ * where `filesDir` is.
  */
 class RoonTokenFile(context: Context) :
     FileTokenStore(File(context.filesDir, "roon.json"))

@@ -117,9 +117,6 @@ class CardService : Service() {
             val started = ShareCardApp(
                 assets = assets,
                 seedHosts = HostsFile.read(this),
-                // 8748, not the 8747 the container uses: the two are meant to
-                // be runnable side by side and told apart by their URL.
-                port = ShareCardApp.ANDROID_PORT,
                 version = BuildConfig.VERSION_NAME,
                 // So a crash is visible from the phone in the next room, not
                 // only on the device that crashed.
@@ -160,10 +157,7 @@ class CardService : Service() {
                 // step, so :core does everything up to it and calls back here.
                 updateInstaller = ShareCardApp.UpdateInstaller(
                     downloadDir = ApkInstaller.downloadDir(this),
-                    // The version comes with it now; Android does not need it
-                    // — the package manager reads it out of the APK — but the
-                    // container installer does, so the callback carries it.
-                    install = { apk, _ -> ApkInstaller.install(this, apk) }
+                    install = { apk -> ApkInstaller.install(this, apk) }
                 ),
                 // What MusicBrainz, Wikipedia, Pitchfork and Qobuz said, kept
                 // across restarts. Playing a record a second time should not

@@ -20,9 +20,7 @@ import java.io.File
  * IT LIVES IN :core NOW, AND THE POINT OF THAT IS THE TESTS. It was Android's
  * `RoonTokenFile`, whose only Android-shaped part was asking a Context where
  * `filesDir` is — one line, wrapped around parsing that decides whether a pair
- * survives a restart and that had nothing but the compiler behind it. The
- * Docker build needs the same three values in the same shape, and two copies of
- * a file format is how one of them silently stops reading what the other wrote.
+ * survives a restart and that had nothing but the compiler behind it.
  *
  * NOTHING ON THE NETWORK REACHES THIS. No route touches it, and the server's
  * rule that every route is a read stands unchanged.

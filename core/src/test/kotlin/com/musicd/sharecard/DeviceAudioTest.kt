@@ -83,21 +83,21 @@ class DeviceAudioTest {
     }
 
     @Test
-    fun `the container says it is the container, rather than saying nothing`() {
+    fun `a device that will not answer says so, rather than saying nothing`() {
         val text = lines(Report.UNSUPPORTED)
-        // A section that silently vanishes on one of the two shells reads as a
-        // broken build rather than a different machine.
-        assertTrue(text, text.contains("not an Android build"))
-        assertTrue(text, text.contains("container"))
+        // A section that silently vanishes reads as one with nothing to say.
+        assertTrue(text, text.contains("would not say"))
+        // And it is not the permission, which has a different fix.
+        assertFalse(text, text.contains("GRANTED"))
     }
 
     /**
      * THE DEFAULT MUST REPORT, NOT GO QUIET — AND A NULL WENT QUIET.
      *
-     * `ShareCardApp` took this as `DeviceAudio? = null`, so the container
-     * printed no "device" section at all while the honest branch below sat here
-     * unit-tested and unreachable. Found by driving the real server, not by any
-     * test: no test of this class can see how a HOST wires it. The parameter is
+     * `ShareCardApp` took this as `DeviceAudio? = null`, so a host that passed
+     * nothing printed no "device" section at all while the honest branch below
+     * sat here unit-tested and unreachable. Found by driving the real server,
+     * not by any test: no test of this class can see how a HOST wires it. The parameter is
      * non-nullable now, so "no probe at all" cannot be expressed — and this
      * pins the other half, that the value a host gets for free still speaks.
      */
@@ -105,7 +105,7 @@ class DeviceAudioTest {
     fun `a probe with no shell behind it says it cannot see, rather than nothing`() {
         val bare = DeviceAudio().diagnostics()
         assertFalse("silence is what the null default did", bare.isEmpty())
-        assertTrue(bare.joinToString("\n"), bare.joinToString("\n").contains("not an Android build"))
+        assertTrue(bare.joinToString("\n"), bare.joinToString("\n").contains("would not say"))
     }
 
     @Test
@@ -113,7 +113,7 @@ class DeviceAudioTest {
         // A probe must not be able to take /api/debug down — the report is what
         // somebody opens BECAUSE something is wrong.
         val audio = DeviceAudio { throw UnsatisfiedLinkError("no such class") }
-        assertTrue(audio.diagnostics().joinToString("\n").contains("not an Android build"))
+        assertTrue(audio.diagnostics().joinToString("\n").contains("would not say"))
     }
 
     // ------------------------------------------------------- what it reports

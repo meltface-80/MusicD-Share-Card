@@ -12,8 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The metadata caches, one JSON file per namespace in a directory.
  *
  * WHY THIS EXISTS. The device is never switched off, but the PROCESS is — a
- * reboot, an update, Android reclaiming memory, `docker compose pull` — and
- * every one of those threw away every album the app had ever looked up. Playing
+ * reboot, an update, Android reclaiming memory — and every one of those threw away every album the app had ever looked up. Playing
  * a record for the second time paid for MusicBrainz, Wikipedia, Pitchfork and
  * Qobuz all over again, and each of those is a rate-gated request with a
  * spinner in front of somebody.
