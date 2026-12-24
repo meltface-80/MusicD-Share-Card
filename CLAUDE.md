@@ -29,6 +29,7 @@ node tools/check-sharecard.js
 python3 tools/check-icons.py
 sh tools/check-launcher.sh
 sh tools/check-publish.sh
+sh tools/check-release.sh
 sh tools/check-docker-paths.sh   # after :server:installDist
 ```
 
@@ -2051,6 +2052,36 @@ was simply not there, however carefully the DIDL was parsed.
   workflow commits at all, because a second publisher added later is how this
   comes back wearing another name. WHAT IT COSTS is that an open pull request's
   `dist/` and README link still name the previous version until it merges.
+- **EVERY PUBLISHED VERSION GETS A TAG AND A RELEASE, AND THEY ARE MADE FROM
+  WHAT WAS PUBLISHED.** Asked for as "this needs to create release tags for newer
+  versions". There was a release step already, waiting for a tag somebody would
+  push by hand, and in thirty versions nobody had. `tools/tag-release.sh` runs
+  after the publish step and reads everything back off main: the version, the
+  files in `dist/` and the commit that put them there. So the APK on a release is
+  the one the app downloads. **THE TAG IS ON THE "PUBLISH" COMMIT, AND THAT IS
+  GITHUB'S RULE**: since November 2023 a release may not be created on a commit
+  that changes a workflow file unless a branch or tag already points at it, and
+  the first version of this script tagged the merge it was built from, which for
+  the pull request adding the script is exactly such a commit. Found by looking
+  it up after every check here had passed; the stand-in enforces it now.
+  **IT ASKS WHETHER THE RELEASE EXISTS, NOT WHETHER THIS RUN PUBLISHED**, so a release that failed is made by the next
+  build rather than lost. The older versions are not back-filled. What changed is
+  listed from commit subjects, because pull request titles here are mostly branch
+  names. `check-release.sh` drives every case with a stand-in for `gh`; what
+  GitHub itself says to it is only known from a real publish.
+- **1.0.30 MERGED AND NOTHING BUILT IT, AND THERE WAS NO OTHER WAY IN.** No Build
+  run and no Pages run either, so it was GitHub not starting them rather than
+  anything in this workflow, while a run started by hand worked every time. THE
+  REPOSITORY HAD BEEN MADE PRIVATE, and the first push after it was public again
+  started a build within seconds. That is two observations and not a proven
+  cause, but look at the visibility first if it happens again. A private
+  repository also takes its Pages site down, and the app cannot read the
+  manifest from one at all. The publish step accepted a push and nothing else,
+  so main carried a version that reached nobody. It takes `workflow_dispatch` on
+  the default branch now.
+  **THE BRACKETS ARE THE GATE**: `&&` binds tighter than `||`, so without them a
+  push to ANY branch publishes, which is the conflict two entries up.
+  `check-publish.sh` refuses it unbracketed.
 - **A DUPLICATE PUBLISH IS NOT A FAILURE.** Two pushes a minute apart build the
   same `versionName`, write the same APK path, and the loser's rebase hits an
   add/add conflict on a file identical but for its notes — reddening a build

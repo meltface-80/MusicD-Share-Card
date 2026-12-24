@@ -2,7 +2,8 @@ name: Build
 
 # The APK is built here rather than by hand: GitHub's runners already carry the
 # Android SDK, so this is the shortest path from a commit to something
-# installable. Every push produces an artifact; a tag also produces a release.
+# installable. Every push produces an artifact, and a new version on the default
+# branch is published to dist/ and given its own tag and release.
 on:
   push:
     branches: ["**"]
@@ -109,6 +110,12 @@ jobs:
       # pushed the image it would have sped up.
       - name: Check a refused cache cannot fail a build
         run: sh tools/check-ci-cache.sh
+
+      # Every published version gets a tag and a release. What makes them is
+      # public the moment it runs, so it is driven through each case here,
+      # against throwaway repositories and a stand-in for gh.
+      - name: Check a published version is tagged once
+        run: sh tools/check-release.sh
 
       # A COPY, SO IT MAY NOT STOP THE BUILD. The account's artifact storage
       # filled up, this step was refused after every test had passed, and the
@@ -328,9 +335,16 @@ jobs:
       # WHAT IT COSTS, STATED RATHER THAN HIDDEN: while a pull request is open,
       # dist/ and the README link on that branch still name the PREVIOUS
       # version. They are corrected the moment it merges, by main's own run.
+      #
+      # A RUN STARTED BY HAND PUBLISHES TOO, on the default branch and nowhere
+      # else. 1.0.30 merged and GitHub started no build for it, not this one and
+      # not its own Pages build, and with a push as the only way in there was no
+      # way to publish at all. Pressing "Run workflow" on main is as deliberate
+      # as a merge, and the image job below has always published from one. What
+      # stays out is pull_request, which builds code nobody has accepted.
       - name: Publish the APK into dist/
         if: >-
-          github.event_name == 'push'
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
           && github.ref_type == 'branch'
           && github.ref_name == github.event.repository.default_branch
         env:
@@ -482,6 +496,21 @@ jobs:
           done
           echo "could not publish after three attempts" >&2
           exit 1
+
+      # EVERY VERSION GETS A TAG AND A RELEASE, made from what the step above
+      # put on the default branch. The script reads it all back from there, so
+      # it is right whether this run published, stood down, or had nothing to do.
+      #
+      # A tag made with GITHUB_TOKEN starts no workflow, which is what stops
+      # this from setting off the tag build below.
+      - name: Tag and release what was published
+        if: >-
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          && github.ref_type == 'branch'
+          && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/tag-release.sh
 
       - name: Attach the APK to a tagged release
         if: >-

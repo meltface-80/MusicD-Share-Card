@@ -33,8 +33,12 @@ bad() { printf 'FAIL %s\n' "$*"; fail=1; }
 
 [ -f "$WORKFLOW" ] || { say "cannot find $WORKFLOW"; exit 1; }
 
-# The gate. Both halves: a push (not a pull_request build, which has no business
-# committing) and the repository's own default branch (not a hardcoded name).
+# The gate. Both halves: a push or a run somebody started by hand (not a
+# pull_request build, which has no business committing) and the repository's own
+# default branch (not a hardcoded name).
+#
+# By hand was added when a merge started no build at all and a push was the only
+# way in, so the version sat on main and reached nobody.
 gate=$(awk '
   /- name: Publish the APK into dist\/$/ { step = 1; next }
   step && /^        (run|env):/          { exit }
@@ -55,10 +59,12 @@ else
      request — which is exactly what this check was added after." ;;
   esac
   case "$gate" in
-    *"github.event_name == 'push'"*)
-      say "ok   and only on a push" ;;
+    *"(github.event_name == 'push' || github.event_name == 'workflow_dispatch')"*"&& github.ref_type"*)
+      say "ok   and only on a push, or a run started by hand" ;;
     *)
-      bad "the publish step must be gated on a push event" ;;
+      bad "the publish step must be gated on a push or a workflow_dispatch event,
+     in brackets: && binds tighter than ||, so without them a push to any
+     branch would publish" ;;
   esac
 fi
 
