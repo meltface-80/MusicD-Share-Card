@@ -47,5 +47,8 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
 
 ## Checking it
 
+`node tools/screenshots.js` takes the pictures in the README and on the project page. Run it
+when the look changes.
+
 Look at it. Clipped names, squeezed grids and wrong labels were all found in a picture and by
 no test. Copy an SVG path, never retype it: rounding an arc drew the cog as a flower.
