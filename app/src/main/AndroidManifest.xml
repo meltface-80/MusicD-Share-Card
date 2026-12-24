@@ -67,7 +67,8 @@
 
         <!--
           The card leaves the app as a content:// URI: an image cannot be put
-          into a share sheet as raw bytes.
+          on the clipboard as raw bytes. grantUriPermissions is what lets the
+          app it is pasted into read it.
         -->
         <provider
             android:name="androidx.core.content.FileProvider"

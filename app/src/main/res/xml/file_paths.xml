@@ -3,7 +3,7 @@
   Two directories are reachable through the provider, both scratch folders
   inside the app's own cache, both holding exactly one file at a time:
 
-    shares/   the card being shared right now, emptied before each write.
+    shares/   the card on the clipboard, emptied before each write.
     updates/  the downloaded APK being handed to the system installer.
 
   Nothing else in the app is reachable. The update folder has to be exposed

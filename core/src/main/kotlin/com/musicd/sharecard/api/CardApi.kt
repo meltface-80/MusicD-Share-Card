@@ -754,7 +754,7 @@ class CardApi(
     // ---------------------------------------------------------- the extras
 
     /**
-     * Release year, blurb and score for one record.
+     * Release date, blurb and score for one record.
      *
      * `fast=1` answers from the caches and never opens a socket. That split is
      * the difference between a card appearing at once and a spinner sitting
@@ -841,7 +841,9 @@ class CardApi(
 
         return Json.obj(
             JSONObject()
-                .put("release", extras?.year?.toString() ?: JSONObject.NULL)
+                // The whole date where it is known. How it is written is the
+                // card's business, and sharecard.js has always had a rule.
+                .putOrNull("release", extras?.released)
                 .putOrNull("bio", albumBio?.description)
                 .putOrNull("bioSource", albumBio?.source)
                 // The article the blurb was taken from. It was already

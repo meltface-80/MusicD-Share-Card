@@ -15,7 +15,7 @@ import org.json.JSONObject
  * album and a cover — and nothing else. No release year and no words. Both
  * come from outside, and both sources here need no API key and no account:
  *
- *   - release year, from MusicBrainz
+ *   - release date, from MusicBrainz
  *   - album blurb, from Wikipedia
  *
  * Ported from MusicD Remote Lite, where this same pair feeds the same card.
@@ -60,8 +60,15 @@ class Metadata(
          * a stored answer would be WRONG rather than merely thin — see
          * [decodeExtras]. A field that is simply absent does not need this;
          * `artistMbid` decodes to null and costs one search to fill.
+         *
+         * 3 IS THE EXCEPTION. An entry holding only a year is thin and not
+         * wrong, but the day was the thing reported missing, and it would have
+         * stayed missing for a week on every record already played.
          */
-        const val EXTRAS_SHAPE = 2
+        const val EXTRAS_SHAPE = 3
+
+        /** Every group a title shares, the single and the live record included. */
+        const val GROUPS = 25
         const val WIKI_INTERVAL_MS = 200L
     }
 
@@ -98,11 +105,14 @@ class Metadata(
      * difference between that costing nothing and costing a search of its own.
      */
     data class AlbumExtras(
-        val year: Int?,
+        /** As precisely as it is known: "1991-09-23", "1991-09" or "1991". */
+        val released: String?,
         val album: Bio?,
         val artist: Bio?,
         val artistMbid: String? = null
-    )
+    ) {
+        val year: Int? get() = released?.take(4)?.toIntOrNull()
+    }
 
     /**
      * [credit] is what the speaker said; the lookups ask about its FIRST ACT.
@@ -119,7 +129,7 @@ class Metadata(
             val release = runCatching { musicBrainzRelease(title, artist) }
                 .getOrNull() ?: Release(null, null)
             AlbumExtras(
-                year = release.year,
+                released = release.released,
                 album = runCatching { wikipediaAlbum(title, artist) }.getOrNull(),
                 artist = runCatching { wikipediaArtist(artist, title) }.getOrNull(),
                 artistMbid = release.artistMbid
@@ -155,7 +165,9 @@ class Metadata(
     private fun mbQuote(s: String): String = s.replace("\"", "\\\"")
 
     /** What one MusicBrainz release search is worth, which is two things. */
-    data class Release(val year: Int?, val artistMbid: String?)
+    data class Release(val released: String?, val artistMbid: String?) {
+        val year: Int? get() = released?.take(4)?.toIntOrNull()
+    }
 
     fun musicBrainzYear(title: String, artist: String): Int? =
         musicBrainzRelease(title, artist).year
@@ -182,13 +194,21 @@ class Metadata(
      * well as on a lookup. If it is not, this costs one extra request and the
      * card is exactly as well off as it was before; [attempts] says which of
      * the two answered, so one reading of /api/debug settles it.
+     *
+     * THE GROUP IS ASKED FOR BY ITS PLAIN NAME. Streaming services sell the
+     * remaster and say so in the title, and the record is not filed under that,
+     * so "(Deluxe Edition)" on the end found no group at all. The pressings
+     * keep the full title, because a pressing really is called that.
      */
     fun musicBrainzRelease(title: String, artist: String): Release {
         if (title.isBlank()) return Release(null, null)
-        val group = releaseGroupSearch(title, artist)
-        if (group.year != null && group.artistMbid != null) return group
+        val group = releaseGroupSearch(Normalize.stripEdition(title), artist)
+        if (group.released != null && group.artistMbid != null) return group
         val pressings = pressingSearch(title, artist)
-        return Release(group.year ?: pressings.year, group.artistMbid ?: pressings.artistMbid)
+        return Release(
+            group.released ?: pressings.released,
+            group.artistMbid ?: pressings.artistMbid
+        )
     }
 
     private fun releaseGroupSearch(title: String, artist: String): Release {
@@ -197,14 +217,15 @@ class Metadata(
             if (artist.isNotBlank()) append(" AND artist:\"").append(mbQuote(artist)).append('"')
         }
         val url = "$musicBrainzBase/ws/2/release-group/?query=" +
-            urlEncode(query) + "&fmt=json&limit=5"
+            urlEncode(query) + "&fmt=json&limit=$GROUPS"
         val json = mbGate.run { getJson(url) } ?: run {
             note("musicbrainz: no answer for release group \"$title\"")
             return Release(null, null)
         }
         val found = readReleaseGroups(json, title, artist)
         note(
-            if (found.year != null) "musicbrainz: \"$title\" first released ${found.year} (release group)"
+            if (found.released != null)
+                "musicbrainz: \"$title\" first released ${found.released} (release group)"
             else "musicbrainz: no release group dated \"$title\" by ${artist.ifBlank { "anyone" }}"
         )
         return found
@@ -223,8 +244,8 @@ class Metadata(
         }
         val found = readReleases(json, artist)
         note(
-            if (found.year != null)
-                "musicbrainz: fell back to pressings for \"$title\" -> ${found.year}"
+            if (found.released != null)
+                "musicbrainz: fell back to pressings for \"$title\" -> ${found.released}, a year only"
             else "musicbrainz: nothing found for \"$title\""
         )
         return found
@@ -243,24 +264,28 @@ class Metadata(
      * Record / Radio City" twofer, which is a different record with a different
      * date. The title has to overlap before its date is believed.
      *
-     * WHAT IT CANNOT DO is tell two records apart when one's name begins the
-     * other's and MusicBrainz scored the wrong one first; the highest-scoring
-     * overlapping group wins, which is the same limit [Normalize.namesOverlap]
-     * states for itself.
+     * THE RECORD OF EXACTLY THIS NAME FIRST, AND AN ALBUM BEFORE A SINGLE. A
+     * title track shares its album's name and comes out weeks earlier, and a
+     * live or expanded record begins with it. While only the year was drawn the
+     * two usually agreed and nothing showed; a day gives the wrong one away.
+     * It is a PREFERENCE and not a filter, because a single is sometimes all
+     * there is. Beyond that MusicBrainz's own order stands.
      */
     internal fun readReleaseGroups(json: JSONObject, title: String, artist: String): Release {
         val groups = json.optJSONArray("release-groups") ?: return Release(null, null)
-        var year: Int? = null
-        var mbid: String? = null
-        for (i in 0 until groups.length()) {
-            val g = groups.optJSONObject(i) ?: continue
+        val wanted = Normalize.text(title)
+        val matches = (0 until groups.length()).mapNotNull { groups.optJSONObject(it) }
             // Below ~70 the match is a different record that shares a word.
-            if (g.optInt("score", 0) < 70) continue
-            if (!Normalize.namesOverlap(g.str("title"), title)) continue
-            if (year == null) year = yearOf(g.str("first-release-date"))
-            if (mbid == null) mbid = artistMbidOf(g, artist)
-        }
-        return Release(year, mbid)
+            .filter { it.optInt("score", 0) >= 70 }
+            .filter { Normalize.namesOverlap(it.str("title"), title) }
+            .sortedWith(
+                compareByDescending<JSONObject> { Normalize.text(it.str("title")) == wanted }
+                    .thenByDescending { it.str("primary-type").equals("Album", ignoreCase = true) }
+            )
+        return Release(
+            matches.firstNotNullOfOrNull { dateOf(it.str("first-release-date")) },
+            matches.firstNotNullOfOrNull { artistMbidOf(it, artist) }
+        )
     }
 
     /**
@@ -272,6 +297,9 @@ class Metadata(
 
         // The earliest dated release is the release YEAR; a later reissue is a
         // different pressing of the same record, not a different album.
+        //
+        // AND ONLY THE YEAR, though every one of these carries a day. It is
+        // the day THAT pressing came out, picked from an arbitrary five.
         var best = Int.MAX_VALUE
         var mbid: String? = null
         for (i in 0 until releases.length()) {
@@ -287,7 +315,7 @@ class Metadata(
             // two records share.
             if (mbid == null) mbid = artistMbidOf(r, artist)
         }
-        return Release(best.takeIf { it != Int.MAX_VALUE }, mbid)
+        return Release(best.takeIf { it != Int.MAX_VALUE }?.toString(), mbid)
     }
 
     /**
@@ -310,6 +338,20 @@ class Metadata(
         if (date.isNullOrBlank()) return null
         val y = date.take(4).toIntOrNull() ?: return null
         return if (y in 1880..2100) y else null
+    }
+
+    /**
+     * MusicBrainz's date, as far as it holds up: "1991-09-23", "1991-09" or
+     * "1991". It knows some records only to the month or the year, and a part
+     * that is not a date ends it there rather than costing the parts before it.
+     */
+    private fun dateOf(raw: String?): String? {
+        val year = yearOf(raw) ?: return null
+        val parts = raw.orEmpty().trim().split("-")
+        val month = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return "$year"
+        val upToMonth = "$year-" + month.toString().padStart(2, '0')
+        val day = parts.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..31 } ?: return upToMonth
+        return "$upToMonth-" + day.toString().padStart(2, '0')
     }
 
     // ------------------------------------------------------------ Wikipedia
@@ -462,14 +504,14 @@ class Metadata(
     /**
      * An album's extras as one line of JSON.
      *
-     * Only what the card draws is kept — the year, the album blurb and where it
+     * Only what the card draws is kept — the date, the album blurb and where it
      * came from. The artist Bio and the lead images are not written: nothing
      * draws them here, and a cache file is not a place to accumulate things
      * nobody reads.
      */
     private fun encodeExtras(extras: AlbumExtras): String = JSONObject()
         .put("v", EXTRAS_SHAPE)
-        .put("year", extras.year ?: JSONObject.NULL)
+        .put("date", extras.released ?: JSONObject.NULL)
         .put("bio", extras.album?.description ?: JSONObject.NULL)
         .put("src", extras.album?.source ?: JSONObject.NULL)
         .put("url", extras.album?.url ?: JSONObject.NULL)
@@ -489,7 +531,7 @@ class Metadata(
         if (json.optInt("v", 1) < EXTRAS_SHAPE) return null
         val description = json.strOrNull("bio")
         return AlbumExtras(
-            year = json.optInt("year", 0).takeIf { it > 0 },
+            released = json.strOrNull("date"),
             album = description?.let {
                 Bio(it, json.str("src"), json.strOrNull("url"))
             },

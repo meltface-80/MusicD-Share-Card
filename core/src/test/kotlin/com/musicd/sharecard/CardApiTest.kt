@@ -461,8 +461,8 @@ class CardApiTest {
         val article = "https://en.wikipedia.org/wiki/Laughing_Stock"
         val remembered = mapOf(
             key to System.currentTimeMillis().toString() + "|" + JSONObject()
-                .put("v", 2)
-                .put("year", 1991)
+                .put("v", 3)
+                .put("date", "1991-09-16")
                 .put("bio", "The fifth and final studio album by Talk Talk.")
                 .put("src", "Wikipedia")
                 .put("url", article)
@@ -488,6 +488,8 @@ class CardApiTest {
         )
         assertEquals("Wikipedia", body.getString("bioSource"))
         assertEquals(article, body.getString("bioUrl"))
+        // The whole date, back off the shelf and out to the card.
+        assertEquals("1991-09-16", body.getString("release"))
         // And the blurb it belongs to, so a URL can never arrive on its own
         // and label a chip for words that are not on the card.
         assertTrue(body.getString("bio").isNotEmpty())
@@ -540,6 +542,32 @@ class CardApiTest {
         // with nothing — which is the point: nothing beats 2003.
         assertTrue("got ${body.opt("release")}", body.isNull("release"))
         assertTrue("got ${body.opt("bio")}", body.isNull("bio"))
+    }
+
+    /**
+     * AND ONE THAT KEPT ONLY THE YEAR IS LOOKED UP AGAIN. It is thin rather than
+     * wrong, which is not normally worth a second lookup, but the thin half is
+     * exactly what was reported missing: every record already played would go on
+     * showing a year for a week, which reads as the fix not working.
+     */
+    @Test
+    fun `an entry that kept only the year is looked up again`() {
+        val key = Normalize.text("Screamadelica") + "||" + Normalize.text("Primal Scream")
+        val shelf = object : CacheStore {
+            override fun load(namespace: String) = if (namespace != "extras") emptyMap() else mapOf(
+                key to System.currentTimeMillis().toString() + "|" +
+                    JSONObject().put("v", 2).put("year", 1991)
+                        .put("bio", "The third studio album by Primal Scream.")
+                        .put("src", "Wikipedia").toString()
+            )
+            override fun put(namespace: String, key: String, value: String) {}
+            override fun remove(namespace: String, key: String) {}
+        }
+        val params = mapOf("album" to "Screamadelica", "artist" to "Primal Scream", "fast" to "1")
+        val body = JSONObject(String(api(shelf).handle(get("/api/extras", params)).body, Charsets.UTF_8))
+        // The words are how a refused entry is told from one read without its
+        // date: either way there is no release in the answer.
+        assertTrue("the old entry was served: ${body.opt("bio")}", body.isNull("bio"))
     }
 
     // --------------------------------------------------------------- similar

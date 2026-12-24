@@ -16,8 +16,8 @@ android {
         // Bumping versionName is what publishes a new APK into dist/ and
         // repoints the README at it — see the workflow. versionCode must rise
         // with it or Android refuses to install over the previous build.
-        versionCode = 88
-        versionName = "1.0.31"
+        versionCode = 89
+        versionName = "1.0.32"
     }
 
     buildFeatures {
@@ -85,10 +85,10 @@ kotlin {
 dependencies {
     // Everything that is not Android lives in :core, where it is unit-tested on
     // a plain JVM. This module is the shell: a WebView, a foreground service,
-    // and the share sheet.
+    // and the clipboard.
     implementation(project(":core"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // FileProvider only. Handing an image to a share sheet means handing over a
+    // FileProvider only. Putting an image on the clipboard means handing over a
     // content:// URI, and that needs a provider.
     implementation("androidx.core:core:1.13.1")
 

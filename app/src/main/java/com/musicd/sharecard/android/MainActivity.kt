@@ -320,10 +320,6 @@ class MainActivity : Activity() {
     }
 
     private inner class LocalClient : WebViewClient() {
-        override fun onPageFinished(view: WebView, url: String) {
-            ShareBridge.install(view)
-        }
-
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url ?: return false
             val local = CardService.instance?.app?.rootUrl

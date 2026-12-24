@@ -9,9 +9,9 @@ wherever you want it.
 
 ## What it does
 
-Open it and you get a card for the record that's on: cover, title, artist, year,
-a short description from **Wikipedia** and a **Pitchfork** score where there is
-one. Then share it, copy it, save it, or post it to Discord with a webhook.
+Open it and you get a card for the record that's on: cover, title, artist, release
+date, a short description from **Wikipedia** and a **Pitchfork** score where there is
+one. Then copy it and paste it anywhere, or post it to Discord with a webhook.
 
 Under the card it links out to what's been written about the record —
 **Wikipedia**, **Pitchfork** and **AllMusic** — and, if you ask for them, to the
@@ -177,7 +177,7 @@ page.
 | | |
 | --- | --- |
 | iPhone / iPad | Press and hold the card to copy or save it |
-| Android | **Share…** |
+| Android | **Copy** |
 | Desktop | **Copy** or **Download** |
 
 ## Roon
@@ -252,7 +252,7 @@ phone and the iPad can differ. There's no settings screen for it.
 ## Discord
 
 Paste a webhook URL once and a button appears on the card for it. Tap it and the
-card is posted — no share sheet, no saving a file first. Add as many as you like;
+card is posted — no copying, no saving a file first. Add as many as you like;
 each gets its own button.
 
 You can give it your own name and picture — pick a photo and it's uploaded to

@@ -3,6 +3,15 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.32
+
+- Copy replaces Share in the app. It puts the card on the clipboard as a picture,
+  ready to paste into a message or a post.
+- The card gives the full release date, such as 23 Sep 1991, instead of only the
+  year. A record known only to the month or the year still says just that.
+- The date is the album's own: not that of a single with the same name, and not
+  that of the remaster or deluxe edition you happen to be playing.
+
 ## 1.0.31
 
 - MusicD Share Card is an Android app and nothing else. The Docker and Linux

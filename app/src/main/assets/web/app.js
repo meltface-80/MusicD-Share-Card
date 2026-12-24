@@ -21,11 +21,9 @@
  *                          Copy BUTTON on iOS because ClipboardItem with an
  *                          image is not available to it; a button that failed
  *                          would be worse than the gesture that works.
- *   Android (this app)     Share. An image reaches the Android clipboard as a
- *                          content:// URI and the app doing the pasting holds
- *                          no grant against our FileProvider, so a copy
- *                          reports success and pastes nothing. Share leads
- *                          everywhere a copy would have.
+ *   Android (this app)     Copy, through the app itself. The WebView has a
+ *                          clipboard of its own that says it copied a picture
+ *                          and pastes nothing, so it is never asked.
  *   Desktop browsers       Copy writes a real PNG to the clipboard, and
  *                          Download saves it.
  *
@@ -171,7 +169,6 @@
 
   function icon(name) {
     const paths = {
-      share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/>',
       copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
       download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
       search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
@@ -1463,66 +1460,42 @@
     return part(current.artist, "artist") + "-" + part(current.album, "album") + ".png";
   }
 
+  /* A blob means nothing outside this page, so the app is handed its bytes. */
+  async function copyThroughApp(blob, name) {
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(reader.error || new Error("the card could not be read"));
+      reader.readAsDataURL(blob);
+    });
+    if (!shell.copyImage(url.slice(url.indexOf(",") + 1), name)) {
+      throw new Error("Android would not take the picture.");
+    }
+  }
+
   function buildActions() {
     actions.innerHTML = "";
     const name = fileName();
 
     /*
-     * Share is offered only when the browser will actually take a FILE.
+     * COPY, only where an IMAGE can really go on the clipboard.
      *
-     * navigator.share exists on plenty of browsers that can only share a URL,
-     * and handing one a file there throws at the moment of use rather than at
-     * the moment of detection. canShare with a real probe File is the only
-     * honest test — and it is what the Android bridge answers true to.
+     * THE APP IS ASKED FIRST AND THE WEBVIEW'S OWN CLIPBOARD NEVER. It has both
+     * ClipboardItem and clipboard.write, it says it worked, and nothing is
+     * pasted, which is why this row had a Share button for so long. An older
+     * app with no copyImage gets no button rather than that one.
      */
-    let canShare = false;
-    try {
-      canShare = !!(navigator.share && navigator.canShare &&
-        navigator.canShare({ files: [new File([new Uint8Array([0])], "p.png", { type: "image/png" })] }));
-    } catch (e) { canShare = false; }
-
-    if (canShare) {
-      /*
-       * NOT "primary", and that is a deliberate match rather than an
-       * oversight. iOS has no Share button here — its share sheet is reached
-       * by holding the card — so what it draws is Download, the webhook and
-       * the cog, three identical plain buttons. Android drew a filled yellow
-       * Share beside two plain ones, which made the same page look like two
-       * different apps depending on the phone it was opened on. The row is
-       * uniform on both now.
-       *
-       * The class still exists and "Find my speakers" still uses it: that one
-       * is drawn only when discovery has failed, it is the single thing worth
-       * doing at that moment, and it is alone in the row.
-       */
-      const b = button("", "Share…", "share");
-      b.onclick = async () => {
-        errEl.textContent = "";
-        try {
-          await navigator.share({ files: [new File([current.blob], name, { type: "image/png" })] });
-        } catch (e) {
-          // Dismissing the share sheet is not an error worth printing.
-          if (e && e.name !== "AbortError") errEl.textContent = e.message || String(e);
-        }
-      };
-      actions.appendChild(b);
-    }
-
-    /*
-     * Copy, only where an IMAGE can really go on the clipboard.
-     *
-     * Android's WebView has both ClipboardItem and clipboard.write and cannot
-     * do this: the image arrives as a content:// URI that the pasting app has
-     * no grant to read, so the write resolves and nothing is pasted. The
-     * Android shell therefore leaves both absent deliberately, and this detect
-     * then removes the button rather than drawing one that lies.
-     */
-    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    const copyCard = shell
+      ? (shell.copyImage ? () => copyThroughApp(current.blob, name) : null)
+      : (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write)
+        ? () => navigator.clipboard.write([new ClipboardItem({ "image/png": current.blob })])
+        : null;
+    if (copyCard) {
       const b = button("", "Copy", "copy");
       b.onclick = async () => {
         errEl.textContent = "";
         try {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": current.blob })]);
+          await copyCard();
           flash(b, "Copied");
         } catch (e) {
           errEl.textContent = "Could not copy: " + (e.message || String(e));
@@ -1540,11 +1513,10 @@
      * suggestions below need in order to wrap. Asked for as exactly that:
      * remove it on iOS, because iOS can long press.
      *
-     * Everywhere else keeps it. The app's own WebView has no long-press save at
-     * all, and the shell removes the anchor there anyway when scoped storage
-     * makes it a no-op — so what is drawn is decided in one place, not two.
+     * Other browsers keep it. The app does not have it: Android will not let a
+     * WebView's download link write a file, so it was a button that did nothing.
      */
-    if (!isIOS) {
+    if (!isIOS && !shell) {
       const a = document.createElement("a");
       a.className = "";
       a.href = URL.createObjectURL(current.blob);
