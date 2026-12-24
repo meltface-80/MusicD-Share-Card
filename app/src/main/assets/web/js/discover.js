@@ -36,7 +36,7 @@ export async function showNewMusic(force) {
   } else if (answer.notice) {
     draw(says("Could not look for music.", answer.notice));
   } else if (count(focus)) {
-    draw(says("Nothing found for this focus.", "Add another genre or style to it, or press refresh."));
+    draw(says("Nothing found for this focus.", "Widen it with another genre, style or decade, or press refresh."));
   } else {
     draw(says("Nothing here yet.", "This fills up as you play things — it is based on what this app " +
       "has made a card for. It also needs a route to the internet."));

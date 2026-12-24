@@ -153,7 +153,7 @@ internal class LookupRoutes(
         val reviewed = settingsStore.read().reviewEnabled(Reviews.ALLMUSIC)
         val fast = request.param("fast") == "1"
         val records = if (fast) lookup.cached(album, artist)
-        else lookup.to(album, artist, metadata.extras(album, artist).artistMbid)
+        else lookup.oneEach(album, artist, metadata.extras(album, artist).artistMbid)
 
         return Json.obj(
             JSONObject()

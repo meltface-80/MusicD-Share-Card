@@ -63,8 +63,8 @@ named after its band got the page of the band, which names the act as well as an
   front finds only their B-sides. `ReleaseGroups.by` leaves it out, for every search.
 - When MusicBrainz does not answer, the album most people keep on Deezer stands in, without a
   year: Deezer dates the edition it sells. That is not remembered.
-- ListenBrainz answered 400 to the first dataset name. `Similar.ALGORITHM` is the one on
-  MetaBrainz's blog, not yet seen to work. The body of a refusal lists the right ones.
+- Seen: ListenBrainz answers 400 to a dataset name it does not have, and lists those it does.
+  `Similar.ALGORITHM` is one from that list.
   Without a MusicBrainz id it is not asked.
 - Deezer refuses with a 200 and an error in it, "Quota limit exceeded". Everything that asks
   it shares `Deezer.gate`, which spaces out the starts and lets the answers overlap.

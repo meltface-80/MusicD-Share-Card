@@ -2,20 +2,23 @@
 /*
  * What Discover is narrowed to. A choice is a genre ("jazz") or one style of it
  * ("alt:Shoegaze"), to have or to leave out. A style without a choice of its own
- * goes with its genre; the server reads the two lists by the same rule.
+ * goes with its genre; the server reads the two lists by the same rule. The years
+ * are two decades, "from" the start of one "to" the end of the other, and 0 is an
+ * open end.
  */
 
 /**
- * @typedef {{ with: string[], without: string[] }} Focus
+ * @typedef {{ with: string[], without: string[], from: number, to: number }} Focus
+ * @typedef {"from" | "to"} End
  * @typedef {"on" | "not" | "off"} Choice
  * @typedef {{ key: string, title: string, styles: string[] }} Genre
  */
 
 /** @returns {Focus} */
-export const everything = () => ({ with: [], without: [] });
+export const everything = () => ({ with: [], without: [], from: 0, to: 0 });
 
-/** @param {Focus} focus */
-export const count = (focus) => focus.with.length + focus.without.length;
+/** The years are one choice, however many ends they have. @param {Focus} focus */
+export const count = (focus) => focus.with.length + focus.without.length + (focus.from || focus.to ? 1 : 0);
 
 /** @param {string} key @param {string} [style] */
 const tokenOf = (key, style) => style ? `${key}:${style}` : key;
@@ -50,7 +53,7 @@ export function tapped(focus, key, style) {
   if (next === "off" && genre !== "off") next = "on";
   const token = tokenOf(key, style);
   const keep = (/** @type {string} */ t) => t !== token && (!!style || !t.startsWith(key + ":"));
-  const after = { with: focus.with.filter(keep), without: focus.without.filter(keep) };
+  const after = { ...focus, with: focus.with.filter(keep), without: focus.without.filter(keep) };
   if (next !== genre) {
     if (next === "on") after.with.push(token);
     if (next === "not") after.without.push(token);
@@ -58,24 +61,42 @@ export function tapped(focus, key, style) {
   return after;
 }
 
+/**
+ * The focus with one end of its years moved. The other end goes along rather than be passed.
+ * @param {Focus} focus @param {End} end @param {number} decade 0 for an open end @returns {Focus}
+ */
+export function dated(focus, end, decade) {
+  const after = { ...focus, [end]: decade };
+  if (!after.from || !after.to || after.from <= after.to) return after;
+  return { ...after, from: decade, to: decade };
+}
+
 /** @param {Focus} a @param {Focus} b */
-export const same = (a, b) =>
+export const same = (a, b) => a.from === b.from && a.to === b.to &&
   sorted(a.with) === sorted(b.with) && sorted(a.without) === sorted(b.without);
 
 /** @param {string[]} tokens */
 const sorted = (tokens) => [...tokens].sort().join(",");
 
-/** The focus as a name for itself: "Jazz, Shoegaze, no Metal". @param {Focus} focus @param {Genre[]} genres */
+/** @param {Focus} focus "1980s to 2010s", or nothing for any year */
+function yearsInWords({ from, to }) {
+  if (from && to) return from === to ? `${from}s` : `${from}s to ${to}s`;
+  return from ? `from the ${from}s` : to ? `to the ${to}s` : "";
+}
+
+/** The focus as a name for itself: "Jazz, no Metal, 1980s to 2010s". @param {Focus} focus @param {Genre[]} genres */
 export function inWords(focus, genres) {
   const name = (/** @type {string} */ t) =>
     t.includes(":") ? t.slice(t.indexOf(":") + 1) : genres.find((g) => g.key === t)?.title || t;
-  return [...focus.with.map(name), ...focus.without.map((t) => "no " + name(t))].join(", ");
+  return [...focus.with.map(name), ...focus.without.map((t) => "no " + name(t)), yearsInWords(focus)]
+    .filter(Boolean).join(", ");
 }
 
-/** What to ask the server for new records with. @param {Focus} focus */
+/** What to ask the server for records with. @param {Focus} focus */
 export function asQuery(focus) {
-  return ["with", "without"].map((side) => {
-    const tokens = focus[/** @type {keyof Focus} */ (side)];
-    return tokens.length ? `${side}=${encodeURIComponent(tokens.join(","))}` : "";
-  }).filter(Boolean).join("&");
+  const asked = {
+    with: focus.with.join(","), without: focus.without.join(","), from: focus.from || "", to: focus.to || ""
+  };
+  return Object.entries(asked).filter(([, value]) => value)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&");
 }

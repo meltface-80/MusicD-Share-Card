@@ -3,6 +3,7 @@ package com.musicd.sharecard.discover
 import com.musicd.sharecard.genre.Genres
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.interleave
 import com.musicd.sharecard.library.recordKey
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.NoAnswer
@@ -15,9 +16,10 @@ import org.json.JSONObject
 
 /**
  * Records like a record: albums from any year by acts like its act, and of the same styles as
- * the record itself. One to an act, so that any three of them are three different ones.
+ * the record itself. The best one of each act comes first and then their others, for somebody
+ * who wants another decade.
  *
- * The card shows the first few under the record that is playing. Discover carries on from there.
+ * The card shows three of them by three acts. Discover carries on from there.
  */
 class Alike(
     private val similar: Similar,
@@ -42,7 +44,10 @@ class Alike(
     private val cache =
         TtlCache<String, List<Record>>(TTL_MS, KEPT, TtlCache.Persist(store, "alike", ::encode, ::decode))
 
-    /** The closest first. [mbid] is the act's MusicBrainz id, where it is known. */
+    /** One of each act, the closest first. [mbid] is the act's MusicBrainz id, where it is known. */
+    fun oneEach(album: String, credit: String, mbid: String?): List<Record> = firsts(to(album, credit, mbid))
+
+    /** Several of each act. */
     fun to(album: String, credit: String, mbid: String?): List<Record> {
         val key = keyOf(album, credit)
         cache.peek(key)?.let { return it }
@@ -50,15 +55,18 @@ class Alike(
         val named = runCatching { named(album, credit, acts) }
             .onFailure { notes.note("alike($credit - $album): no answer (${it.message})") }
         val found = named.getOrDefault(emptyList())
-        val out = if (found.size < SHOWN) found + bestKnown(acts, found) else found
-        notes.note("alike($credit - $album) -> ${found.size} by style of ${acts.size} acts, ${out.size} in all")
+        val some = firsts(found)
+        val out = if (some.size < SHOWN) some + bestKnown(acts, some) + (found - some.toSet()) else found
+        notes.note("alike($credit - $album) -> ${some.size} of ${acts.size} acts by style, ${out.size} records")
         // What was filled in for want of an answer is not worth a week.
         if (named.isSuccess && out.isNotEmpty()) cache.put(key, out)
         return out
     }
 
-    /** What [to] would answer without asking anybody, or null. */
-    fun cached(album: String, credit: String): List<Record>? = cache.peek(keyOf(album, credit))
+    /** What [oneEach] would answer without asking anybody, or null. */
+    fun cached(album: String, credit: String): List<Record>? = cache.peek(keyOf(album, credit))?.let(::firsts)
+
+    private fun firsts(records: List<Record>) = records.distinctBy { Normalize.act(it.artist) }
 
     /** The last few lookups, for /api/debug. */
     fun attempts(): List<String> = notes.all()
@@ -72,25 +80,25 @@ class Alike(
         // Going on without its styles would find the acts' best albums and call them alike.
         val playing = genres.of(listOf(credit to album)).values.firstOrNull() ?: throw NoAnswer("no styles to go by")
         val styles = playing.tags.filter { Genres.place(it) != null }
-        val out = ArrayList<Record>()
+        val out = ArrayList<List<Record>>()
         for (some in acts.map { it.name }.chunked(AT_ONCE)) {
-            if (out.size < ENOUGH) out += oneEach(genres.albumsBy(some, styles), some, styles)
+            if (out.size < ENOUGH) out += ofEach(genres.albumsBy(some, styles), some, styles)
         }
-        return out
+        return interleave(out)
     }
 
-    /** The one album of each act that most people have filed under the same [styles]. */
-    private fun oneEach(found: List<GenreLookup.Found>, names: List<String>, styles: List<String>): List<Record> {
+    /** The albums of each act that most people have filed under the same [styles]. */
+    private fun ofEach(found: List<GenreLookup.Found>, names: List<String>, styles: List<String>): List<List<Record>> {
         val wanted = styles.map(Genres::fold).toSet()
         val byAct = found.groupBy { Normalize.act(it.artist) }.mapValues { (_, theirs) ->
-            theirs.minWith(
+            theirs.sortedWith(
                 compareByDescending<GenreLookup.Found> { it.agreedOn(wanted) }
                     .thenByDescending { it.votes.values.sum() }
                     .thenBy { it.released.ifEmpty { UNDATED } }
-            )
+            ).take(OF_ONE_ACT)
         }
         return names.mapNotNull { name ->
-            byAct[Normalize.act(name)]?.let { Record(name, it.album, it.released.ifEmpty { null }, it.tags) }
+            byAct[Normalize.act(name)]?.map { Record(name, it.album, it.released.ifEmpty { null }, it.tags) }
         }
     }
 
@@ -122,7 +130,10 @@ class Alike(
         /** How many the card shows, which keeps the page to one screen. */
         const val SHOWN = 3
 
-        /** How many are looked for, so that Discover has some to choose among. */
+        /** How many albums of one act are kept. */
+        private const val OF_ONE_ACT = 5
+
+        /** How many acts are looked for, so that Discover has some to choose among. */
         private const val ENOUGH = 6
 
         /** How many acts go in one question. Their albums have to fit in one answer. */

@@ -15,7 +15,10 @@ const MOST = 20;
 /** @param {any} value @returns {Focus} whatever was stored, as a focus */
 function asFocus(value) {
   const list = (/** @type {any} */ v) => Array.isArray(v) ? v.filter((t) => typeof t === "string") : [];
-  return { with: list(value?.with), without: list(value?.without) };
+  const decade = (/** @type {any} */ v) => Number.isInteger(v) ? v : 0;
+  return {
+    with: list(value?.with), without: list(value?.without), from: decade(value?.from), to: decade(value?.to)
+  };
 }
 
 /** @param {string} key */
@@ -59,11 +62,16 @@ export function toggleBookmark(bookmark) {
   setFocus(same(currentFocus(), bookmark.focus) ? everything() : bookmark.focus);
 }
 
-/** @type {import("./choices.js").Genre[]} they do not change while the page is open */
-let known = [];
+/** @typedef {{ genres: import("./choices.js").Genre[], decades: number[] }} ToChooseFrom */
 
-/** @returns {Promise<import("./choices.js").Genre[]>} */
-export async function genres() {
-  if (!known.length) known = (await getJson("/api/genres")).genres || [];
+/** @type {ToChooseFrom | null} it does not change while the page is open */
+let known = null;
+
+/** @returns {Promise<ToChooseFrom>} */
+export async function toChooseFrom() {
+  if (!known) {
+    const { genres = [], decades = [] } = await getJson("/api/genres");
+    known = { genres, decades };
+  }
   return known;
 }

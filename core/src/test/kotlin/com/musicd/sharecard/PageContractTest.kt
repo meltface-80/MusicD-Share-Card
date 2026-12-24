@@ -39,7 +39,9 @@ class PageContractTest {
 
     @Test
     fun `every field of a genre is read`() {
-        assertRead("/api/genres", "g", keysIn(SourceText.function(api, "genresRoute")) - "genres")
+        val besides = setOf("genres", "decades")
+        assertRead("/api/genres", "g", keysIn(SourceText.function(api, "genresRoute")) - besides)
+        for (key in besides) assertTrue("the page never takes $key", page.contains("$key = []"))
     }
 
     @Test

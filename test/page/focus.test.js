@@ -105,6 +105,45 @@ test("the focus and the bookmarks are there the next time the app is opened", as
   assert.deepEqual(await bar(page), ["[Focus · 1]"], "removing a bookmark leaves the focus alone");
 });
 
+test("the decades chosen go with the genres, into Discover and into a bookmark", async () => {
+  const page = await app.open(house);
+  await openFocus(page);
+  const ends = () => page.$$eval("[data-end]", (/** @type {Element[]} */ all) =>
+    all.map((e) => /** @type {HTMLSelectElement} */ (e).value));
+  assert.deepEqual(await ends(), ["0", "0"], "any year until somebody says");
+  await page.click("[data-genre=jazz]");
+  await page.selectOption("[data-end=from]", "1980");
+  await page.selectOption("[data-end=to]", "2010");
+  await page.click("#focus-mark");
+  assert.equal(await page.inputValue("#focus-name"), "Jazz, 1980s to 2010s");
+  await page.click("#focus-keep");
+  await page.click("#focus-show");
+  await page.waitForSelector(".newtile");
+  assert.equal(looked().at(-1), "GET /api/new?with=jazz&from=1980&to=2010");
+  assert.deepEqual(await bar(page), ["[Focus · 2]", "[Jazz, 1980s to 2010s]"]);
+  await page.click(".bookmark");
+  await page.click(".bookmark");
+  await page.waitForSelector(".newtile");
+  await page.click("#focus-open");
+  assert.deepEqual(await ends(), ["1980", "2010"], "and the bookmark brings them back");
+  await page.selectOption("[data-end=from]", "2020");
+  assert.deepEqual(await ends(), ["2020", "2020"]);
+  await page.click("#focus-clear");
+  assert.deepEqual(await ends(), ["0", "0"]);
+});
+
+test("a bookmark from before there were years still works", async () => {
+  const page = await app.open(house);
+  await page.evaluate(() => localStorage.setItem("sharecard.bookmarks",
+    JSON.stringify([{ name: "Me", focus: { with: ["jazz"], without: [] } }])));
+  await page.reload();
+  await page.click("#tab-new");
+  await page.click(".bookmark");
+  await page.waitForSelector(".newtile");
+  assert.equal(looked().at(-1), "GET /api/new?with=jazz");
+  assert.deepEqual(await bar(page), ["[Focus · 1]", "[Me]"]);
+});
+
 test("a name somebody typed is only ever text", async () => {
   const page = await app.open(house);
   await openFocus(page);

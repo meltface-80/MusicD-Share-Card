@@ -51,6 +51,12 @@
   text-decoration: line-through;
 }
 
+.years { display: flex; gap: 10px; margin: 6px 0 12px; }
+.years-end { flex: 1; min-width: 0; }
+.years-end span { display: block; margin-bottom: 4px; color: var(--text-dim); font-size: 12px; }
+.years-end select { min-height: 40px; }
+.years-end select.on { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+
 .genre { border-top: 1px solid var(--line); }
 .genre-head {
   display: flex;

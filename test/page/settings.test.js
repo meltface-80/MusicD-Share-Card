@@ -147,6 +147,16 @@ test("an update is found, downloaded and handed to Android from Settings", async
   assert.deepEqual(page.faults, []);
 });
 
+test("looking again says that it looked, and when", async () => {
+  const page = await openScreen({}, "updates");
+  await page.waitForSelector("#update-says >> text=/newest version. Checked at .*\\d:\\d\\d/");
+  const looks = () => app.asked.filter((a) => a.includes("/api/update/check")).length;
+  const first = looks();
+  await page.click("#update-check");
+  await page.waitForSelector("#update-says >> text=Checked at");
+  assert.equal(looks(), first + 1);
+});
+
 test("an update is not offered where it cannot be installed", async () => {
   const page = await openScreen({ answer: (_, u) => u.pathname.startsWith("/api/update/")
     ? update("idle", { onDevice: false }) : undefined }, "updates");

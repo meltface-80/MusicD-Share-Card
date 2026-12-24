@@ -5,17 +5,19 @@ import com.musicd.sharecard.api.Json.putOrNull
 import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.genre.Focus
 import com.musicd.sharecard.genre.Genres
+import com.musicd.sharecard.genre.Years
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /** The Discover screen. */
 internal class DiscoverRoutes(private val newMusic: NewMusic?) {
 
     /**
-     * New records, and why each one is on the screen. `with` and `without` name the genres
-     * and styles it is narrowed to.
+     * Records, and why each one is on the screen. `with` and `without` name the genres and
+     * styles it is narrowed to, and `from` and `to` the decades.
      *
      * Facts and links only. Nothing anybody wrote about a record comes back
      * through here, just the address of where they published it.
@@ -23,7 +25,9 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
     fun newMusicRoute(request: Request): Response {
         val engine = newMusic ?: return Json.obj(JSONObject().put("picks", JSONArray()))
         if (request.param("refresh") == "1") engine.forget()
-        val focus = Focus.parse(request.param("with"), request.param("without"))
+        val focus = Focus.parse(
+            request.param("with"), request.param("without"), request.param("from"), request.param("to")
+        )
         val screen = runCatching { engine.screen(focus) }
             .onFailure { Log.w(API_TAG, "could not find new music: ${it.message}") }
             .getOrDefault(NewMusic.Screen(emptyList(), whole = false))
@@ -47,7 +51,7 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
         )
     }
 
-    /** The genres there are to choose from, each with its styles. */
+    /** The genres there are to choose from, each with its styles, and the decades. */
     fun genresRoute(): Response = Json.obj(
         JSONObject().put(
             "genres",
@@ -56,7 +60,7 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
                     JSONObject().put("key", it.key).put("title", it.title).put("styles", JSONArray(it.styles))
                 }
             )
-        )
+        ).put("decades", JSONArray(Years.upTo(LocalDate.now().year)))
     )
 
     private companion object {

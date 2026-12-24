@@ -116,7 +116,7 @@ class ShareCardApp(
     )
 
     val updater: Updater? = updateInstaller?.let {
-        Updater(metaHttp, version, UPDATE_MANIFEST_URL, it.downloadDir, it.install)
+        Updater(metaHttp, version, UPDATE_MANIFEST_URL, it.downloadDir, it.install, NEWEST_COMMIT_URL)
     }
 
     private val metadata = Metadata(metaHttp, agent, cacheStore)
@@ -204,6 +204,8 @@ class ShareCardApp(
         /** Written beside the APK on the default branch, which is where updates come from. */
         const val UPDATE_MANIFEST_URL =
             "https://raw.githubusercontent.com/meltface-80/MusicD-Share-Card/main/dist/latest.json"
+
+        const val NEWEST_COMMIT_URL = "https://api.github.com/repos/meltface-80/MusicD-Share-Card/commits/main"
 
         /** MusicBrainz blocks a client that does not say who it is. */
         fun userAgent(version: String): String =

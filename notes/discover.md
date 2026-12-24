@@ -49,6 +49,15 @@ those genres). The owner asked for this: new releases alone were not what Discov
   which is what a single looks like.
 - Seen: Deezer's genre charts and its genre artists are this week's pop, whatever the genre.
 
+## Decades
+
+- `Years` is two decades. A record is judged by the day it first came out, which only
+  MusicBrainz knows. Without one it is left out.
+- Seen: Deezer has playlists for most styles and decades by name, "Shoegaze 90s". A few places
+  are asked, each style in another decade, so eight of them are some of everything.
+- `Alike` keeps five albums of each act. The best known may be from another decade.
+- When the years asked for are over, nobody is asked what has just come out.
+
 ## The press
 
 - A headline is read for an artist and an album and then thrown away. A feed's

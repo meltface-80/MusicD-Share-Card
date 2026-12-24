@@ -19,22 +19,41 @@ internal class Catalogue(private val playlists: StylePlaylists, private val genr
     /**
      * What [focus] asks for, each style in turn, without what [skip] turns away. [turn] moves
      * a whole genre on to its next styles, and [last] sends a record to the back of its style.
+     * [year] is this one.
      */
-    fun picks(focus: Focus, turn: Int, skip: (Filed) -> Boolean, last: (Filed) -> Boolean): Shelf {
-        val styles = focus.styles(turn).take(STYLES)
-        if (styles.isEmpty()) return Shelf(emptyList())
-        val each = maxOf(CHECKED / styles.size, 1)
-        val kept = atOnce(styles.map { style -> { playlists.of(style) } }).map { it.getOrDefault(emptyList()) }
+    fun picks(focus: Focus, turn: Int, year: Int, skip: (Filed) -> Boolean, last: (Filed) -> Boolean): Shelf {
+        val places = places(focus.styles(turn), focus.years.decades(year), turn).take(PLACES)
+        if (places.isEmpty()) return Shelf(emptyList())
+        val kept = atOnce(places.map { (style, decade) -> { playlists.of(style, decade) } })
+            .map { it.getOrDefault(emptyList()) }
         val filed = interleave(
-            styles.zip(kept) { style, records ->
+            places.zip(kept) { (style, _), records ->
+                // An act's best known record may be from another decade than the one asked for.
                 records.filterNot(skip).sortedBy(last)
-                    .distinctBy { Normalize.act(it.artist) }.take(each).map { style to it }
+                    .distinctBy { if (focus.years.isAny) Normalize.act(it.artist) else it }.map { style to it }
             }
         ).distinctBy { (_, it) -> recordKey(it.artist, it.album) }
-        val known = genres.of(filed.map { (_, it) -> it.artist to it.album })
-        val picks = filed.mapNotNull { (style, it) -> pick(focus, style, it, known[recordKey(it.artist, it.album)]) }
-        return Shelf(picks, whole = filed.all { (_, it) -> recordKey(it.artist, it.album) in known })
+        return checked(focus, filed)
     }
+
+    /** Those of [filed] that are what was asked for. A few are looked up at a time, until there are enough. */
+    private fun checked(focus: Focus, filed: List<Pair<String, Filed>>): Shelf {
+        var shelf = Shelf(emptyList())
+        for (some in filed.chunked(CHECKED).take(ROUNDS)) {
+            val known = genres.of(some.map { (_, it) -> it.artist to it.album })
+            val picks = some.mapNotNull { (style, it) -> pick(focus, style, it, known[recordKey(it.artist, it.album)]) }
+            shelf = Shelf(shelf.picks + picks, whole = some.all { (_, it) -> recordKey(it.artist, it.album) in known })
+            if (!shelf.whole || shelf.picks.distinctBy { Normalize.act(it.artist) }.size >= NewMusic.WANTED) break
+        }
+        return shelf
+    }
+
+    /** Each style in one decade, then each in another, so that a few places are some of everything. */
+    private fun places(styles: List<String>, decades: List<Int>, turn: Int): List<Pair<String, Int?>> =
+        if (decades.isEmpty()) styles.map { it to null }
+        else decades.indices.flatMap { round ->
+            styles.mapIndexed { at, style -> style to decades[(at + round + turn).mod(decades.size)] }
+        }
 
     private fun pick(focus: Focus, style: String, filed: Filed, known: GenreLookup.Known?): NewMusic.Pick? {
         val isAlbum = if (known?.title != null) known.isAlbum
@@ -45,6 +64,7 @@ internal class Catalogue(private val playlists: StylePlaylists, private val genr
         if (!focus.admits(tags)) return null
         val name = focus.nameFor(tags) ?: return null
         val released = known?.released.orEmpty()
+        if (!focus.years.admit(released)) return null
         return NewMusic.Pick(
             artist = filed.artist,
             album = known?.title ?: filed.album,
@@ -58,10 +78,11 @@ internal class Catalogue(private val playlists: StylePlaylists, private val genr
 
     private companion object {
         /** How many styles are looked through for one screen. Each is half a dozen requests. */
-        const val STYLES = 8
+        const val PLACES = 8
 
-        /** How many records are checked: three questions to MusicBrainz. */
+        /** How many records are checked at a time, which is three questions to MusicBrainz, and how often. */
         const val CHECKED = 60
+        const val ROUNDS = 3
         const val AGREED = 2
     }
 }

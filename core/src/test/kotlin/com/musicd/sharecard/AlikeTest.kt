@@ -74,7 +74,7 @@ class AlikeTest {
 
     @Test
     fun `each act like it gives the album most people file under the same styles, the closest act first`() {
-        val records = alike(musicBrainz = ::answer).to("Iron Maiden (2015 Remaster)", "Iron Maiden", null)
+        val records = alike(musicBrainz = ::answer).oneEach("Iron Maiden (2015 Remaster)", "Iron Maiden", null)
         assertEquals(
             listOf("Judas Priest" to "Painkiller", "Motörhead" to "Rock 'n' Roll", "Saxon" to "Strong Arm of the Law"),
             records.map { it.artist to it.album }
@@ -96,6 +96,12 @@ class AlikeTest {
             engine.to("Iron Maiden", "Iron Maiden", null)
             assertEquals("each=$each", questions, asked.count { "releasegroup:" !in it })
         }
+    }
+
+    @Test
+    fun `the other albums of an act come after the best of everybody`() {
+        val albums = alike(musicBrainz = ::answer).to("Iron Maiden", "Iron Maiden", null).map { it.album }
+        assertEquals(listOf("Painkiller", "Rock 'n' Roll", "Strong Arm of the Law", "Jugulator", "Nostradamus"), albums)
     }
 
     @Test
@@ -126,7 +132,7 @@ class AlikeTest {
         val store = MemoryStore()
         val first = alike(store, ::answer).to("Iron Maiden (2015 Remaster)", "Iron Maiden / Paul Di'Anno", null)
         val again = alike(store) { error("nobody should be asked") }
-        assertEquals(first, again.cached("Iron Maiden", "Iron Maiden"))
+        assertEquals(first.take(3), again.cached("Iron Maiden", "Iron Maiden"))
         assertEquals(first, again.to("Iron Maiden", "Iron Maiden", null))
         assertNull(again.cached("Killers", "Iron Maiden"))
     }

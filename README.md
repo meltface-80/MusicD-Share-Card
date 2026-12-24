@@ -50,6 +50,10 @@ to have it, again to leave it out, once more to clear it. The arrow beside it op
 styles, and any number of those can be on or off: a genre switched off takes its styles
 with it, and a style switched off leaves its genre on.
 
+**From** and **To** keep it to some decades. From the 1980s to the 2010s is 1980 to the end
+of 2019, by the year each record first came out and not its latest reissue. With years and no
+genre, it finds records of every kind from those decades.
+
 **Bookmark** keeps a focus under a name, and it becomes a button beside Focus. Tap it to
 use it, and again to go back to everything. Like the choice of music app, the focus and
 the bookmarks are kept on each device.
