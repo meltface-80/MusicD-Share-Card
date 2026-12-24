@@ -95,6 +95,7 @@ const ANSWERS = {
     services: SERVICES.filter(([id]) => !house.apps || house.apps.includes(id)).map(([id, name]) => ({ id, name, enabled: (house.on || []).includes(id) }))
   }),
   "/api/new": () => ({ picks: PICKS }),
+  "/api/spotify/player": () => ({ shown: false }),
   "/api/genres": () => ({ genres: GENRES, decades: [1970, 1980, 1990, 2000, 2010, 2020] }),
   "/api/update/status": () => ({ onDevice: true, current: "1.0.99", available: false,
     latest: null, blocked: null, phase: { name: "idle", error: null } }),
@@ -206,7 +207,9 @@ export function cutOff(page) {
       if (!e.offsetParent || !box.height) return false;
       if (box.right > innerWidth + 1 || box.left < -1) return true;
       for (let p = e.parentElement; p; p = p.parentElement) {
-        const { overflowY } = getComputedStyle(p);
+        // The whole page scrolls only as a last resort, and what it hides then counts as cut off.
+        const isPage = p.classList.contains("wrap");
+        const overflowY = isPage ? "hidden" : getComputedStyle(p).overflowY;
         if (overflowY === "auto") return false;
         const around = p.getBoundingClientRect();
         if (overflowY === "hidden" && (box.bottom > around.bottom + 1 || box.top < around.top - 1)) return true;

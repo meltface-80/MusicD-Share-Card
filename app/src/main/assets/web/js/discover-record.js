@@ -1,6 +1,6 @@
 // @ts-check
 /* One record from Discover: its sleeve, the apps to open it in, and where to read about it. */
-import { actions, button, errEl, escapeHtml, hintEl, link } from "./dom.js";
+import { actions, button, errEl, escapeHtml, hintEl, link, relabel } from "./dom.js";
 import { state } from "./state.js";
 import { getJson } from "./net.js";
 import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
@@ -8,6 +8,8 @@ import { EMPTY, extrasOf, merge } from "./extras.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { musicApps } from "./prefer.js";
 import { queueOnTap } from "./queue.js";
+import { playNow } from "./player/play-now.js";
+import { pickRoom } from "./player/row.js";
 import { shell } from "./shell.js";
 import { showNewMusic } from "./discover.js";
 import { showServicePicker } from "./settings/music-app.js";
@@ -71,12 +73,13 @@ function withReview(pick, found) {
   return { ...found, review: { url: pick.readAt, name: pick.readAtName + " review" } };
 }
 
-/** The buttons: open it in a chosen app, choose others, go back. */
+/** The buttons: play it now, open it in a chosen app, choose others, go back. */
 export function drawRecordActions() {
   if (!state.record) return;
   const { pick, extras } = state.record;
   const apps = musicApps();
   const openers = apps.map((app) => opener(app, pick, extras)).filter((b) => b !== null);
+  if (extras.preferred.some((l) => l.queue)) openers.unshift(player(pick));
   const change = () => showServicePicker(() => showNewRecord(pick));
 
   actions.replaceChildren(
@@ -87,6 +90,16 @@ export function drawRecordActions() {
   // Four in one row are too narrow for their names.
   for (const b of actions.children) b.classList.toggle("half", openers.length > 1);
   upgradeQobuz(state.token, pick.album, pick.artist, apps.includes("qobuz"));
+}
+
+/** Plays the record where Spotify is playing. @param {Pick} pick */
+function player({ album, artist }) {
+  const b = button("primary", "Play now");
+  b.onclick = () => playNow({ album, artist }, (is, said) => {
+    b.disabled = is === "starting";
+    relabel(b, said);
+  }, pickRoom);
+  return b;
 }
 
 /** What opens the record in one app, or null when there is no link to it. @param {string} app @param {Pick} pick @param {Extras} extras */

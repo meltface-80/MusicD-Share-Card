@@ -5,6 +5,7 @@ import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.KnownAddresses
 import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Sources
+import com.musicd.sharecard.spotify.SpotifyRemote
 import com.musicd.sharecard.spotify.SpotifySource
 import com.musicd.sharecard.spotify.SpotifyStore
 import okhttp3.mockwebserver.MockResponse
@@ -149,6 +150,15 @@ class SpotifySourceTest {
     }
 
     @Test
+    fun `what was heard before a command is not believed after it`() {
+        fake.plays("heavy", 3)
+        fake.on(R7)
+        assertEquals("heavy 3", source.nowPlaying(R7)?.track)
+        account.remote.press(SpotifyRemote.Press.NEXT, null)
+        assertEquals("heavy 4", source.nowPlaying(R7)?.track)
+    }
+
+    @Test
     fun `with none of its rooms switched on it is not asked what it plays`() {
         wanted = false
         fake.plays("heavy", 3)
@@ -188,6 +198,23 @@ class SpotifySourceTest {
         val asked = """{"zone":"spotify:$R7","album":"Goo","artist":"Sonic Youth"}"""
         assertTrue(api.post("/api/queue", asked, "127.0.0.1").json.getBoolean("queued"))
         assertEquals("spotify:track:goo-3", fake.started!!.getJSONArray("uris").let { it.getString(it.length() - 1) })
+    }
+
+    @Test
+    fun `the remembered room goes where the music goes, where that is one switched on`() {
+        val rooms = Sources(listOf(source))
+        val shown = Settings(enabledZones = setOf("spotify:$R7", "spotify:Kitchen"))
+        val api = cardApi(sources = rooms, spotify = account, settings = SettingsStore.inMemory(shown))
+        fake.plays("heavy", 3)
+        fake.on(R7)
+        source.look()
+        fun move(to: String) =
+            api.post("/api/spotify/devices", """{"device":"id-$to"}""", "127.0.0.1").json.strOrNull("selected")
+        assertNull("nobody chose a room", move("Kitchen"))
+        rooms.preferredZoneId = "spotify:Kitchen"
+        assertEquals("spotify:$R7", move(R7))
+        assertEquals("spotify:$R7", move(R7))
+        assertEquals("spotify:$R7", rooms.preferredZoneId)
     }
 
     private companion object {

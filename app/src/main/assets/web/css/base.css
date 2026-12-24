@@ -35,7 +35,8 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* One screen that never scrolls: the card gives way instead. dvh is the height
+/* One screen, and the card gives way before anything scrolls: only on the smallest
+   phones is what is under it more than its smallest leaves room for. dvh is the height
    that can be seen; iOS counts vh with its toolbars away. */
 body {
   height: 100vh;
@@ -51,7 +52,7 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: hidden auto;
   width: 100%;
   max-width: 980px;
   margin: 0 auto;

@@ -82,6 +82,35 @@
 .links a:active { transform: scale(.97); }
 .actions button[disabled] { opacity: .6; cursor: default; }
 
+/* Spotify's buttons: pictures of one width, and the player's name with what is left. */
+.player,
+.where { margin-top: 8px; }
+.player .icon-only { flex: 0 0 46px; }
+.player .play,
+.player .pause {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.player svg,
+.sim-row svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.player .on-device {
+  gap: 7px;
+  font-size: 13px;
+}
+.player .on-device > span { -webkit-line-clamp: 1; line-clamp: 1; word-break: break-all; }
+.player .links-label,
+.where .links-label { flex: 1 0 100%; margin: 0; }
+/* Every player in the house may be on this list, and the card is not to go for it. */
+.where {
+  flex: none;
+  max-height: 172px;
+  overflow-y: auto;
+}
+
 .links { margin-top: 14px; }
 .links-label {
   margin: 0 0 6px;
@@ -122,6 +151,24 @@
   margin-top: 12px;
 }
 .similar .links-label { margin-bottom: 0; }
+.sim-row {
+  display: flex;
+  gap: 6px;
+}
+.sim-row > a { flex: 1; }
+.sim-row > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.sim-row > button:active { transform: scale(.97); }
+.sim-row > button.starting svg { animation: spin 900ms linear infinite; }
 .similar a {
   height: auto;
   min-height: 38px;

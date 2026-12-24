@@ -30,7 +30,7 @@ internal class SpotifySource(
     private var devices: List<Device> = emptyList()
 
     /** One answer is about every room, and they are all asked about at the same moment. */
-    private class Heard(val at: Long, val on: OnDevice?)
+    private class Heard(val at: Long, val commands: Int, val on: OnDevice?)
 
     private var heard: Heard? = null
 
@@ -45,7 +45,7 @@ internal class SpotifySource(
     override fun search(pressed: Boolean) {
         if (!spotify.connected) return
         try {
-            devices = spotify.player.devices()
+            devices = spotify.player.devices().distinctBy { it.name }
             known.keep(devices.map { it.name })
             notes.note("open on ${devices.size} device(s)")
         } catch (e: SpotifyRefused) {
@@ -60,29 +60,20 @@ internal class SpotifySource(
     override fun nowPlaying(zoneId: String?): Playing? {
         if (!spotify.connected || !isWanted()) return null
         val on = playing()?.takeIf { zoneId == null || it.device.name == zoneId } ?: return null
-        return Playing(
-            source = NAME,
-            zoneId = ZoneRef.idFor(NAME, on.device.name),
-            zoneName = on.device.name,
-            album = on.album,
-            artist = on.artist,
-            track = on.track,
-            state = if (on.playing) PlayState.PLAYING else PlayState.PAUSED,
-            artUrl = on.artUrl,
-            service = StreamingLinks.SPOTIFY
-        )
+        return on.asPlaying()
     }
 
     @Synchronized
     private fun playing(): OnDevice? {
-        heard?.takeIf { clock() - it.at < SAME_MOMENT_MS }?.let { return it.on }
+        val commands = spotify.remote.given
+        heard?.takeIf { clock() - it.at < SAME_MOMENT_MS && it.commands == commands }?.let { return it.on }
         val on = try {
             spotify.player.now()
         } catch (e: SpotifyRefused) {
             notes.note("what is playing is not known: ${e.why}")
             null
         }
-        heard = Heard(clock(), on)
+        heard = Heard(clock(), commands, on)
         return on
     }
 
@@ -96,6 +87,19 @@ internal class SpotifySource(
 
     companion object {
         const val NAME = "Spotify"
+
+        /** A song on one of its devices, as what a room plays. */
+        fun OnDevice.asPlaying() = Playing(
+            source = NAME,
+            zoneId = ZoneRef.idFor(NAME, device.name),
+            zoneName = device.name,
+            album = album,
+            artist = artist,
+            track = track,
+            state = if (playing) PlayState.PLAYING else PlayState.PAUSED,
+            artUrl = artUrl,
+            service = StreamingLinks.SPOTIFY
+        )
 
         private const val MAX_NOTES = 6
         private const val SAME_MOMENT_MS = 2_000L

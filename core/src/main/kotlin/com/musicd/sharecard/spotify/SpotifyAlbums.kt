@@ -46,16 +46,19 @@ internal class SpotifyAlbums(private val api: SpotifyApi) {
         return all
     }
 
-    /** The record of this name by this act, or null: another one is worse than none. */
-    fun find(album: String, artist: String): Record? {
+    /** The record of this name by this act with its songs, or null when there is no such album. */
+    fun find(album: String, artist: String): Record? = addressOf(album, artist)
+        ?.let { uri -> Record(album, artist, songs(uri).map { it.uri }) }
+        ?.takeIf { it.songs.isNotEmpty() }
+
+    /** Where Spotify keeps the album of this name by this act, or null: another one is worse than none. */
+    fun addressOf(album: String, artist: String): String? {
         val title = Normalize.stripEdition(album)
         val act = Normalize.primaryArtist(artist)
-        for (words in listOf("album:$title artist:$act", "$act $title")) {
+        return listOf("album:$title artist:$act", "$act $title").firstNotNullOfOrNull { words ->
             val found = api.get("/search?type=album&limit=$FOUND&q=${urlEncode(words)}")
-            val uri = pick(objects(found?.optJSONObject("albums")?.optJSONArray("items")), title, act) ?: continue
-            return Record(album, artist, songs(uri).map { it.uri }).takeIf { it.songs.isNotEmpty() }
+            pick(objects(found?.optJSONObject("albums")?.optJSONArray("items")), title, act)
         }
-        return null
     }
 
     internal companion object {

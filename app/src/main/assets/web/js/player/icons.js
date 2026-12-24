@@ -1,0 +1,33 @@
+// @ts-check
+/* The pictures on Spotify's buttons, and the buttons that have nothing else on them. */
+
+const FILLED = 'fill="currentColor"';
+const DRAWN = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
+
+const ICONS = {
+  previous: [FILLED, '<path d="M7 5h2v14H7zM20 5v14L10 12z"/>'],
+  play: [FILLED, '<path d="M8 5v14l11-7z"/>'],
+  pause: [FILLED, '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'],
+  next: [FILLED, '<path d="M15 5h2v14h-2zM4 5v14l10-7z"/>'],
+  speaker: [DRAWN, '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>'],
+  more: [DRAWN, '<path d="M7 10l5 5 5-5"/>']
+};
+
+/** @typedef {keyof typeof ICONS} Icon */
+
+/** @param {Icon} name */
+export function icon(name) {
+  const holder = document.createElement("div");
+  const [how, shape] = ICONS[name];
+  holder.innerHTML = `<svg viewBox="0 0 24 24" ${how} aria-hidden="true">${shape}</svg>`;
+  return /** @type {Element} */ (holder.firstElementChild);
+}
+
+/** A button that is only a picture, with the words for whoever cannot see it. @param {Icon} name @param {string} label */
+export function iconButton(name, label) {
+  const b = document.createElement("button");
+  b.className = "icon-only " + name;
+  b.setAttribute("aria-label", label);
+  b.appendChild(icon(name));
+  return b;
+}

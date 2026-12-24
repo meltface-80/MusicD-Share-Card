@@ -56,6 +56,25 @@ documentation, and has not been seen with a real device.
   the card; the phone has another name there than "This device" and stays a second one.
 - The sign-in needs nothing new: reading what is playing includes the devices.
 
+## Its buttons
+
+The owner chose them from a list: play, pause and skip, another device, and play now. Written from
+the documentation like the rest, and not yet seen with a real account.
+
+- They are drawn only when Spotify plays the record on the card, by both names. On another record
+  they would act on something nobody is looking at.
+- Spotify takes a command before its own answers know of it. `SpotifyRemote` asks up to five times,
+  400 ms apart, until they agree. One that never does is believed: the command was taken.
+- After a skip to another album the answer carries the new card. The phone and the rooms may be a
+  moment behind, and asking them could draw the old one again.
+- The page shows a press at once. With several, only the last answer is drawn.
+- Moving keeps the song and the second. The list is asked for when it is opened, because the ids
+  change. A device with `is_restricted` takes no commands, so it is not offered.
+- Play now gives the album's address and not a list of songs, so its end can be added to. It starts at
+  the first song with shuffle on as well. What waits for the last song goes on waiting.
+- Nothing is started on a player nobody chose: with none active and several open, the page asks.
+- Not known: what becomes of songs in Spotify's own queue when another album is started.
+
 ## Hearing the last song
 
 - `SongWatcher` is told by Android when Spotify's media session changes its song. Nothing asks

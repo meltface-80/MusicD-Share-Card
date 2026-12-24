@@ -9,7 +9,20 @@ let app;
 before(async () => { app = await start(); });
 after(() => app.stop());
 
+/** @type {import("./support.js").House} */
 const house = { here: onPhone, on: SERVICES.map(([id]) => id) };
+
+/** Spotify plays the card's record, on something with a long name, in a house full of players. */
+const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { ...onPhone.zone, canQueue: true, canPlay: true } },
+  extras: { preferred: [{ service: "spotify", name: "Spotify", url: "https://spotify.example/s", queue: "android:this" }] },
+  answer: (/** @type {string} */ _, /** @type {URL} */ u) => ({
+    "/api/spotify/player": { json: { shown: true, playing: true, device: "The big room upstairs, by the window",
+      buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
+    "/api/similar": { json: { acts: [["Slint", "Spiderland"], ["Low", "Things We Lost in the Fire"], ["Bark Psychosis", "Hex"]]
+      .map(([name, album]) => ({ name, album, year: "1991", url: "https://spotify.example/s" })) } },
+    "/api/spotify/devices": { json: { devices: ["Kitchen", "Living Room", "Office", "Phone", "Bath", "Garden", "Hall", "Study"]
+      .map((name) => ({ id: name, name, active: false })) } }
+  })[u.pathname] };
 
 for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) {
   test(`every screen fits ${width}x${height}`, async () => {
@@ -47,6 +60,35 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
     await page.waitForSelector("text=Wikipedia");
     await fits("record");
     assert.deepEqual(page.faults, []);
+  });
+}
+
+for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
+  [[320, 568, false], [390, 664, true], [412, 915, true]])) {
+  test(`Spotify's buttons leave everything in reach on ${width}x${height}`, async () => {
+    const page = await app.open(withPlayer, { size: { width, height },
+      before: () => localStorage.setItem("sharecard.preferredService", "spotify") });
+    await page.waitForSelector(".sim-row button");
+    await page.waitForSelector("#player .on-device");
+    if (fits) assert.deepEqual(await cutOff(page), [], "the buttons");
+    await page.click("#player .on-device");
+    await page.waitForSelector("#where button");
+    const rows = await page.locator("#where").boundingBox();
+    assert.ok(rows.height > 100, "the players have " + rows.height);
+    assert.ok((await page.locator("#stage").boundingBox()).height >= 89, "the card is gone");
+    // A finger, unlike a test's click, only reaches what can be scrolled to.
+    const hidden = await page.evaluate(() => {
+      const wrap = /** @type {HTMLElement} */ (document.querySelector(".wrap"));
+      wrap.scrollTop = wrap.scrollHeight;
+      const last = /** @type {Element} */ (document.querySelector(".sim-row:last-child"));
+      return getComputedStyle(wrap).overflowY === "auto" ? last.getBoundingClientRect().bottom - innerHeight : NaN;
+    });
+    assert.ok(hidden <= 0, `the last suggestion is ${hidden} below the screen`);
+    await page.click("#tab-new");
+    assert.equal(await page.evaluate(() => document.querySelector(".wrap")?.scrollTop), 0, "the next screen starts at its top");
+    await page.click(".newtile >> nth=0");
+    await page.waitForSelector("text=Play now");
+    assert.deepEqual(await cutOff(page), [], "a record");
   });
 }
 

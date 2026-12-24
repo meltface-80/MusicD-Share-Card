@@ -25,8 +25,8 @@ internal class SpotifyApi(
         runCatching { JSONObject(it) }.getOrElse { throw SpotifyRefused("Spotify's answer could not be read.") }
     }
 
-    fun put(path: String, body: JSONObject) {
-        send("PUT", path, body.toString())
+    fun put(path: String, body: JSONObject? = null) {
+        send("PUT", path, body?.toString().orEmpty())
     }
 
     fun post(path: String) {

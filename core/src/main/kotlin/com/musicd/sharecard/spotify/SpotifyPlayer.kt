@@ -5,13 +5,24 @@ import com.musicd.sharecard.str
 import org.json.JSONObject
 
 /** Something that Spotify is open on: a phone, a speaker, a music player of its own. */
-internal data class Device(val name: String, val kind: String, val active: Boolean) {
+internal data class Device(
+    val name: String,
+    val kind: String,
+    val active: Boolean,
+    /** What a command is sent to. Spotify changes it, so it is never kept. */
+    val id: String = "",
+    /** Spotify passes no app's commands on to it. */
+    val restricted: Boolean = false
+) {
 
     companion object {
         /** Null without a name, which is all that anybody could know it by. */
         fun of(json: JSONObject?): Device? {
             val name = json?.str("name").orEmpty().trim().replace(SPACES, " ").ifEmpty { return null }
-            return Device(name, json?.str("type").orEmpty(), json?.bool("is_active") == true)
+            return Device(
+                name, json?.str("type").orEmpty(), active = json?.bool("is_active") == true,
+                id = json?.str("id").orEmpty(), restricted = json?.bool("is_restricted") == true
+            )
         }
 
         private val SPACES = Regex("\\s+")
@@ -25,7 +36,14 @@ internal data class OnDevice(
     val artist: String,
     val track: String,
     val playing: Boolean,
-    val artUrl: String
+    val artUrl: String,
+    /** The song's own address, and how far into it Spotify is. */
+    val song: String,
+    val atMs: Long,
+    /** What play was pressed on: an album or a playlist, or nothing for a list an app gave it. */
+    val from: String,
+    /** What Spotify would refuse at the moment, in its own words. */
+    val cannot: Set<String>
 ) {
 
     companion object {
@@ -39,8 +57,16 @@ internal data class OnDevice(
                 // The album's own act: a guest on one song did not make the record.
                 acts(album).ifEmpty { acts(item) }, item.str("name"),
                 playing = json.bool("is_playing"),
-                artUrl = objects(album.optJSONArray("images")).firstOrNull()?.str("url").orEmpty()
+                artUrl = objects(album.optJSONArray("images")).firstOrNull()?.str("url").orEmpty(),
+                song = item.str("uri"), atMs = json.optLong("progress_ms"),
+                from = json.optJSONObject("context")?.str("uri").orEmpty(),
+                cannot = refused(json)
             )
+        }
+
+        private fun refused(json: JSONObject): Set<String> {
+            val said = json.optJSONObject("actions")?.optJSONObject("disallows") ?: return emptySet()
+            return said.keys().asSequence().filter { said.bool(it) }.toSet()
         }
 
         /** Parted by a slash, as Roon does, which is where a lookup finds the first of them. */
@@ -49,10 +75,15 @@ internal data class OnDevice(
     }
 }
 
+/** Spotify at one moment. [device] is null when none is active, and [on] when no song is on it. */
+internal class Moment(val device: Device?, val on: OnDevice?)
+
 /** What the person's Spotify is open on and what it plays. Only read. */
 internal class SpotifyPlayer(private val api: SpotifyApi) {
 
-    fun now(): OnDevice? = OnDevice.of(api.get(PLAYER))
+    fun ask(): Moment = api.get(PLAYER).let { Moment(Device.of(it?.optJSONObject("device")), OnDevice.of(it)) }
+
+    fun now(): OnDevice? = ask().on
 
     /**
      * Spotify leaves some models out of its list, but names the one that is playing whatever it
@@ -60,11 +91,11 @@ internal class SpotifyPlayer(private val api: SpotifyApi) {
      */
     fun devices(): List<Device> {
         val listed = objects(api.get("$PLAYER/devices")?.optJSONArray("devices")).mapNotNull(Device::of)
-        val other = if (listed.any { it.active }) null else Device.of(api.get(PLAYER)?.optJSONObject("device"))
-        return (listOfNotNull(other) + listed).distinctBy { it.name }
+        val other = if (listed.any { it.active }) null else ask().device
+        return listOfNotNull(other) + listed
     }
 
-    private companion object {
+    companion object {
         const val PLAYER = "/me/player"
     }
 }

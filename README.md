@@ -21,7 +21,7 @@ Everything fits one screen — card, buttons, links, suggestions — and the pag
 does not scroll. The card stays put until you press **Refresh**; leaving the app
 and coming back does not throw it away.
 
-<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, Copy image, links to read about it and to hear it, and three suggestions">
+<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, Copy image, Spotify's buttons, links to read about it and to hear it, and three suggestions">
 
 ## Discover
 
@@ -247,7 +247,8 @@ that: it never starts or changes what is playing. If Roon doesn't have the
 record — likely, since a suggestion is something you haven't played — the tap
 opens the streaming search as it always did.
 
-**Spotify can do the same** once you connect it: see [Adding to Spotify](#adding-to-spotify).
+**Spotify can do the same** once you connect it, and more: see [Adding to Spotify](#adding-to-spotify)
+and [Spotify's buttons](#spotifys-buttons).
 
 ## Similar records
 
@@ -279,6 +280,20 @@ It works while an album is playing. In a playlist, or with shuffle on, there is 
 album to add to, so the tap says so and opens the record in Spotify.
 
 <img src="docs/screenshots/spotify.jpg" width="360" alt="The Spotify screen, connected: Straight away is ticked, and under it At the last song">
+
+## Spotify's buttons
+
+With Spotify connected, its buttons are under the card whenever Spotify is playing the record on
+it, whichever player that is on:
+
+- **Back, pause or play, and next.** Skip on to another album and its card is drawn.
+- **The name of the player**, such as *FiiO R7*. Tap it to send the music to another one that Spotify
+  is open on. The song goes on where it was.
+- **▶ beside a suggestion** plays that album now, from its first song. Discover has **Play now** for
+  the same. If Spotify is not playing anywhere, you are asked where.
+
+They are on the phone that runs Share Card, and need Spotify Premium. A few players take no
+commands from other apps. Spotify says which, and then the reason is there in place of the buttons.
 
 ## If something looks wrong
 

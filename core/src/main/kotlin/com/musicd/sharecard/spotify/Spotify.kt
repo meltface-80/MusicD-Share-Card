@@ -6,7 +6,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** The person's own Spotify: signing in, and adding a record to what it is playing. */
+/** The person's own Spotify: signing in, adding a record to what it is playing, and its buttons. */
 class Spotify(
     http: OkHttpClient,
     private val store: SpotifyStore,
@@ -14,7 +14,8 @@ class Spotify(
     val returnTo: () -> String,
     songs: SongWatch = SongWatch.NONE,
     accounts: String = "https://accounts.spotify.com",
-    api: String = "https://api.spotify.com/v1"
+    api: String = "https://api.spotify.com/v1",
+    pause: (Long) -> Unit = Thread::sleep
 ) {
 
     private val signIn = SpotifySignIn(http, store, returnTo, accounts)
@@ -25,8 +26,13 @@ class Spotify(
         SpotifyApi(http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0)
     )
 
+    private val albums = SpotifyAlbums(web)
+
+    /** What the buttons under the card press. */
+    internal val remote = SpotifyRemote(web, player, albums, store, pause)
+
     private val waiting = Waiting(store)
-    private val queue = SpotifyQueue(web, SpotifyAlbums(web), store, waiting, ::listen)
+    private val queue = SpotifyQueue(web, albums, store, waiting, ::listen)
     private val lastSong = LastSong(songs, waiting, ::later, queue::songStarted)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { r ->
@@ -81,7 +87,7 @@ class Spotify(
 
     internal fun add(album: String, artist: String): SpotifyQueue.Outcome = queue.add(album, artist)
 
-    internal fun attempts(): List<String> = queue.attempts()
+    internal fun attempts(): List<String> = queue.attempts() + remote.attempts()
 
     private companion object {
         const val CARD_S = 4L

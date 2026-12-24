@@ -46,6 +46,19 @@ internal class FakeSpotify {
     var devices = listOf<String>()
     var active: String? = null
 
+    /** The ones that take no commands. */
+    var restricted = setOf<String>()
+
+    /** What plays after the last song of an album, and what it goes on with when nothing is active. */
+    var after: String? = null
+    var last: String? = null
+
+    /** How many answers about what is playing still know nothing of the last command. */
+    var behind = 0
+
+    /** What the last command changes, once the answers know of it. */
+    private var coming: (() -> Unit)? = null
+
     /** An answer of its own for a request, before the usual one. */
     var instead: (String) -> MockResponse? = { null }
 
@@ -78,12 +91,12 @@ internal class FakeSpotify {
         }
         instead(line)?.let { return it }
         return when {
-            line == "GET /v1/me/player" -> player?.let { MockResponse().setBody(it.toString()) }
+            line == "GET /v1/me/player" -> caughtUp()?.let { MockResponse().setBody(it.toString()) }
                 ?: MockResponse().setResponseCode(204)
             line == "GET /v1/me/player/devices" ->
                 MockResponse().setBody(JSONObject().put("devices", JSONArray(devices.map(::device))).toString())
-            line == "PUT /v1/me/player/play" -> {
-                started = JSONObject(body)
+            line.startsWith("PUT /v1/me/player") || line.startsWith("POST /v1/me/player/") && "/queue" !in line -> {
+                obey(line.substringAfter("/me/player").removePrefix("/"), body)
                 MockResponse().setResponseCode(204)
             }
             line.startsWith("POST /v1/me/player/queue") -> MockResponse().setResponseCode(204)
@@ -93,8 +106,47 @@ internal class FakeSpotify {
         }
     }
 
-    private fun device(name: String) = JSONObject().put("id", JSONObject.NULL).put("name", name)
-        .put("type", "Speaker").put("is_active", name == active)
+    private fun caughtUp(): JSONObject? {
+        if (behind > 0 && coming != null) behind-- else coming?.let { it(); coming = null }
+        return player
+    }
+
+    private fun obey(command: String, body: String) {
+        val said = if (body.isEmpty()) JSONObject() else JSONObject(body)
+        if (command.startsWith("play") && body.isNotEmpty()) started = said
+        if (said.has("uris")) return
+        val to = said.optJSONArray("device_ids")?.getString(0) 
+            ?: java.net.URLDecoder.decode(command.substringAfter("device_id=", ""), "UTF-8")
+        coming = {
+            when (command.substringBefore('?')) {
+                "pause" -> player?.put("is_playing", false)
+                "next" -> skip(1)
+                "previous" -> skip(-1)
+                "play" -> {
+                    val album = said.str("context_uri").substringAfterLast(':')
+                    if (album.isEmpty()) player?.put("is_playing", true) else plays(album, 1, 0)
+                }
+                else -> {
+                    if (player == null) plays(checkNotNull(last), 3)
+                    if (said.has("play")) player?.put("is_playing", said.getBoolean("play"))
+                }
+            }
+            if (to.isNotEmpty()) on(to.removePrefix("id-"))
+        }
+    }
+
+    /** Before the first song is the start of the first song. */
+    private fun skip(by: Int) {
+        val on = checkNotNull(player).getJSONObject("item").getString("uri").substringAfterLast(':')
+        val id = on.substringBeforeLast('-')
+        val number = on.substringAfterLast('-').toInt() + by
+        val device = player?.optJSONObject("device")
+        if (number > albums.getValue(id).third) plays(checkNotNull(after), 1, 0) else plays(id, maxOf(1, number), 0)
+        player?.put("device", device)
+    }
+
+    private fun device(name: String) = JSONObject().put("id", "id-$name").put("name", name)
+        .put("type", "Speaker").put("is_active", name == active).put("is_restricted", name in restricted)
 
     /** What is playing now is playing [on] this. */
     fun on(name: String) {
@@ -136,8 +188,12 @@ internal class FakeSpotify {
     private fun acts(names: String) = JSONArray(names.split(" & ").map { JSONObject().put("name", it) })
 
     fun account(store: SpotifyStore, songs: SongWatch = SongWatch.NONE) = Spotify(
-        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, accounts, api
+        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, accounts, api, pause = { waits++ }
     )
+
+    /** How often it was left alone for a moment before it was asked again. */
+    @Volatile
+    var waits = 0
 
     companion object {
         const val LENGTH_MS = 300_000L

@@ -1,11 +1,14 @@
 // @ts-check
-/* Three records like this one, opened in the preferred app or queued in the room. */
+/* Three records like this one, opened in the preferred app, queued in the room or played there now. */
 import { link, simEl } from "./dom.js";
 import { state } from "./state.js";
 import { getJson } from "./net.js";
 import { preferredService } from "./prefer.js";
 import { qobuzAlbum } from "./links.js";
 import { queueOnTap } from "./queue.js";
+import { iconButton } from "./player/icons.js";
+import { playNow } from "./player/play-now.js";
+import { arrived } from "./player/row.js";
 
 /**
  * @typedef {object} Act
@@ -53,15 +56,31 @@ function draw(acts) {
   const chips = acts.map((act) => /** @type {[Act, HTMLAnchorElement]} */ (
     [act, link(act.url, actLabel(act), "")]));
   for (const [act, chip] of chips) {
-    const into = state.queue.zone ? state.queue : { zone: act.queue || "" };
+    const row = document.createElement("div");
+    row.className = "sim-row";
+    row.append(chip);
+    // Where the room has no queue of its own, a record that is queued on Spotify can be played there.
+    const into = state.queue.zone ? state.queue : { zone: act.queue || "", canPlay: !!act.queue };
     if (into.zone && act.album) {
+      const record = { album: act.album, artist: act.name };
       chip.classList.add("sim-queue");
-      queueOnTap(chip, { ...into, album: act.album, artist: act.name }, () => chip.classList.add("sim-queued"));
+      queueOnTap(chip, { ...into, ...record }, () => chip.classList.add("sim-queued"));
+      if (into.canPlay) row.append(playButton(record));
     }
-    simEl.appendChild(chip);
+    simEl.appendChild(row);
   }
   simEl.classList.remove("hidden");
   return chips;
+}
+
+/** @param {{ album: string, artist: string }} record */
+function playButton(record) {
+  const b = iconButton("play", `Play ${record.album} now`);
+  b.onclick = () => playNow(record, (is) => {
+    b.disabled = is === "starting";
+    b.classList.toggle("starting", b.disabled);
+  }, arrived);
+  return b;
 }
 
 /** @param {Act} act */
