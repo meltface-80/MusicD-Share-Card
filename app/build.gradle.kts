@@ -51,6 +51,8 @@ android {
 
     lint {
         warningsAsErrors = true
+        // Printed by the build when it fails, which otherwise names only the first.
+        textReport = true
         // These follow what others have published lately, so they would turn a build
         // red with nothing changed here.
         disable += setOf(

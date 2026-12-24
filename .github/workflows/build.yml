@@ -117,6 +117,10 @@ jobs:
         timeout-minutes: 20
         run: ./gradlew :app:lintRelease --no-daemon --stacktrace
 
+      - name: Everything Android lint found
+        if: failure()
+        run: cat app/build/reports/lint-results-*.txt
+
       # One that installs even when the key is missing. Its own key is different on
       # every run, so it cannot be updated over.
       - name: Assemble the debug APK
