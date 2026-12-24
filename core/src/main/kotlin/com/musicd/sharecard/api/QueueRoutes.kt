@@ -37,7 +37,7 @@ internal class QueueRoutes(
         ROON -> roonBrowse != null
         LYRION -> lmsQueue != null
         // This phone may be playing any app, and only one of them can be added to.
-        PHONE -> playing.service == StreamingLinks.SPOTIFY && spotify?.connected == true
+        PHONE, SPOTIFY -> playing.service == StreamingLinks.SPOTIFY && spotify?.connected == true
         else -> false
     }
 
@@ -60,7 +60,7 @@ internal class QueueRoutes(
                 val result = queue.queueAlbum(album, artist, ZoneRef.rawOf(zone))
                 answer(result.queued, result.detail)
             }
-            PHONE -> {
+            PHONE, SPOTIFY -> {
                 val account = spotify?.takeIf { it.connected }
                     ?: return Json.error(503, "Connect Spotify first, in Settings.")
                 val result = account.add(album, artist)
@@ -82,5 +82,6 @@ internal class QueueRoutes(
         const val ROON = "roon"
         const val LYRION = "lyrion"
         const val PHONE = "android"
+        const val SPOTIFY = "spotify"
     }
 }

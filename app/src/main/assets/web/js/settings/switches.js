@@ -52,7 +52,8 @@ export async function showZones() {
     '<h2 class="set-title">Zones</h2>',
     say(zones.length
       ? "Only the rooms switched on here appear in the picker. " +
-        "Anything powered off joins this list when it answers."
+        "Anything powered off joins this list when it answers, and a player with Spotify on it " +
+        "when Spotify is open there and connected in Settings."
       : "No rooms have answered yet. Anything powered off " +
         "appears here once it does — press Refresh to look again."),
     zones.map((z) => toggleRow(z.uid, z.name, z.source || "", !!z.enabled)).join(""),

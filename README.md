@@ -90,10 +90,16 @@ It works out what's playing by asking whoever actually knows:
 - **Sonos** — for anything the speakers stream themselves (Spotify Connect,
   Apple Music via the Sonos app, radio)
 - **UPnP / DLNA** — any other renderer on the network
+- **Spotify** — whatever your own Spotify is open on, once it is connected: a music
+  player that runs the Spotify app, a computer, a games console
 - **This device** — what the phone or tablet running the app is playing itself
 
 The first four are network sources: they ask something else on your network what
-it is playing. **This device** is the exception and it closes the one gap they
+it is playing. A player such as a FiiO R7 with the Spotify app on it answers nobody on
+the network, so there Spotify itself is asked. Connect it under **Settings → Spotify**,
+open Spotify on the player, and it is under **Settings → Zones** to switch on.
+
+**This device** is the exception and it closes the one gap they
 all shared. Casting has always worked — Spotify Connect or Qobuz Connect to a
 Sonos is the speaker playing it, and the speaker knows — but the same app
 playing to the phone's own headphones was invisible to every one of them.
@@ -265,7 +271,8 @@ to Spotify** in Discover, puts the record after the album instead. Choose how:
   start its list again from the same second.
 - **At the last song** waits, and adds it when the album's last song starts. The sound does not
   stop, but Share Card has to be running until then, if only in the background. The screen shows
-  what is waiting, and lets you call it off.
+  what is waiting, and lets you call it off. It is the Spotify app on this phone that tells it
+  which song is on, so keep that open too when the music is on another player.
 
 It needs Spotify Premium and a free Client ID of your own, and the screen has the four steps.
 It works while an album is playing. In a playlist, or with shuffle on, there is no end of an

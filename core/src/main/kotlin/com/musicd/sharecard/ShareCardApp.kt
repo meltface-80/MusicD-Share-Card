@@ -36,6 +36,7 @@ import com.musicd.sharecard.sonos.soapHttpClient
 import com.musicd.sharecard.source.KnownAddresses
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.spotify.Spotify
+import com.musicd.sharecard.spotify.SpotifySource
 import com.musicd.sharecard.spotify.SpotifyStore
 import com.musicd.sharecard.upnp.UpnpSource
 import java.io.File
@@ -111,6 +112,8 @@ class ShareCardApp(
     private val lms =
         LmsSource(lmsClient, hosts = { seedHosts }, known = KnownAddresses(cacheStore, "Lyrion"))
 
+    private val spotify = Spotify(metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch)
+
     /**
      * The order settles which answer to believe when two are equally good. Roon and
      * Lyrion own the library, and a speaker sees only the stream they send it. This
@@ -122,6 +125,9 @@ class ShareCardApp(
             lms,
             SonosSource(household),
             UpnpSource(soap, metaHttp, KnownAddresses(cacheStore, "UPnP")),
+            SpotifySource(spotify, KnownAddresses(cacheStore, SpotifySource.NAME)) {
+                settingsStore.read().anyZoneOf(SpotifySource.NAME)
+            },
             DeviceSource(deviceAudio) { settingsStore.read().zoneEnabled(DeviceSource.ZONE_ID) }
         )
     )
@@ -137,8 +143,6 @@ class ShareCardApp(
     private val genres = GenreLookup(metadata::askMusicBrainz, cacheStore)
     private val alike = Alike(similar, genres, cacheStore)
     private val editorial = Editorial(metaHttp, agent)
-
-    private val spotify = Spotify(metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch)
 
     private val services = ServicesHere(isInstalled)
 

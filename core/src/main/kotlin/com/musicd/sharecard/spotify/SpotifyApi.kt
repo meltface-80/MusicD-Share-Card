@@ -15,6 +15,8 @@ internal class SpotifyApi(
     private val http: OkHttpClient,
     private val signIn: SpotifySignIn,
     private val base: String,
+    /** The longest wait worth sitting out when Spotify asks for one. */
+    private val patienceS: Long = PATIENCE_S,
     private val pause: (Long) -> Unit = Thread::sleep
 ) {
 
@@ -36,7 +38,7 @@ internal class SpotifyApi(
         val first = once(method, path, body, signIn.token())
         val again = when {
             first.code == UNAUTHORISED -> once(method, path, body, signIn.token(fresh = true))
-            first.code == TOO_MANY && first.waitS in 1..PATIENCE_S -> {
+            first.code == TOO_MANY && first.waitS in 1..patienceS -> {
                 pause(first.waitS * 1000)
                 once(method, path, body, signIn.token())
             }
@@ -91,7 +93,7 @@ internal class SpotifyApi(
         private const val UNAUTHORISED = 401
         private const val TOO_MANY = 429
 
-        /** The longest wait worth sitting out while somebody looks at the button. */
-        private const val PATIENCE_S = 10
+        /** For somebody who has pressed a button and looks at it. */
+        private const val PATIENCE_S = 10L
     }
 }

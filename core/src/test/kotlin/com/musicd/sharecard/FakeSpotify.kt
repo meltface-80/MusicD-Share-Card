@@ -42,6 +42,10 @@ internal class FakeSpotify {
     /** What it says is playing, or null for nothing at all. */
     var player: JSONObject? = null
 
+    /** What it says it is open on, by name, and which of them is the active one. */
+    var devices = listOf<String>()
+    var active: String? = null
+
     /** An answer of its own for a request, before the usual one. */
     var instead: (String) -> MockResponse? = { null }
 
@@ -76,6 +80,8 @@ internal class FakeSpotify {
         return when {
             line == "GET /v1/me/player" -> player?.let { MockResponse().setBody(it.toString()) }
                 ?: MockResponse().setResponseCode(204)
+            line == "GET /v1/me/player/devices" ->
+                MockResponse().setBody(JSONObject().put("devices", JSONArray(devices.map(::device))).toString())
             line == "PUT /v1/me/player/play" -> {
                 started = JSONObject(body)
                 MockResponse().setResponseCode(204)
@@ -85,6 +91,15 @@ internal class FakeSpotify {
             line.startsWith("GET /v1/albums/") -> MockResponse().setBody(songs(request).toString())
             else -> MockResponse().setResponseCode(404)
         }
+    }
+
+    private fun device(name: String) = JSONObject().put("id", JSONObject.NULL).put("name", name)
+        .put("type", "Speaker").put("is_active", name == active)
+
+    /** What is playing now is playing [on] this. */
+    fun on(name: String) {
+        active = name
+        checkNotNull(player).put("device", device(name))
     }
 
     private fun found() = JSONObject().put("albums", JSONObject().put("items", JSONArray(albums.map { (id, it) ->
@@ -109,10 +124,16 @@ internal class FakeSpotify {
         player = JSONObject().put("is_playing", true).put("shuffle_state", false).put("progress_ms", atMs)
             .put("context", if (from == null) JSONObject.NULL else JSONObject().put("uri", from))
             .put(
-                "item", track(id, number).put("duration_ms", LENGTH_MS)
-                    .put("album", JSONObject().put("uri", "spotify:album:$id"))
+                "item", track(id, number).put("duration_ms", LENGTH_MS).put("type", "track")
+                    .put("artists", acts("A Guest")).put("album", record(id))
             )
     }
+
+    private fun record(id: String) = JSONObject().put("uri", "spotify:album:$id")
+        .put("name", albums[id]?.first.orEmpty()).put("artists", acts(albums[id]?.second.orEmpty()))
+        .put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/$id")))
+
+    private fun acts(names: String) = JSONArray(names.split(" & ").map { JSONObject().put("name", it) })
 
     fun account(store: SpotifyStore, songs: SongWatch = SongWatch.NONE) = Spotify(
         OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, accounts, api

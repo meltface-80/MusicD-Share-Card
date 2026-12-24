@@ -1,7 +1,7 @@
 # Where the answer comes from
 
 `Source` is one place that can say what is playing: this phone, Roon, Lyrion, Sonos,
-UPnP. `Sources` chooses between them.
+UPnP, Spotify. `Sources` chooses between them.
 
 ## Choosing
 

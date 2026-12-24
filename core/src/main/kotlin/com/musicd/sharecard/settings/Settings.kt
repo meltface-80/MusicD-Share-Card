@@ -1,5 +1,7 @@
 package com.musicd.sharecard.settings
 
+import com.musicd.sharecard.source.ZoneRef
+
 /**
  * What the household has switched on.
  *
@@ -19,6 +21,9 @@ data class Settings(
     fun serviceEnabled(id: String): Boolean = id in enabledServices
 
     fun zoneEnabled(id: String): Boolean = id in enabledZones
+
+    /** Whether a room that [source] sees is switched on. */
+    fun anyZoneOf(source: String): Boolean = enabledZones.any { it.startsWith(ZoneRef.idFor(source, "")) }
 
     /** Nothing may be shown yet. */
     val noZonesChosen: Boolean get() = enabledZones.isEmpty()
