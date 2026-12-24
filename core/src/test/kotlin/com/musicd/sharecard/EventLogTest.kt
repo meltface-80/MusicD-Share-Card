@@ -71,13 +71,11 @@ class EventLogTest {
     @Test
     fun `what would open something of somebody's is not written down`() {
         val log = log()
-        log.write('I', "Http", "POST /api/webhooks?pin=482913 -> 200", null)
-        log.write('W', "Discord", "https://discord.com/api/webhooks/1234567890/aB-c_dEf failed", null)
+        log.write('I', "Http", "POST /api/settings?pin=482913 -> 200", null)
         log.write('I', "Roon", """registered {"core_id":"x","token":"5a5a-secret"}""", null)
         val text = log.text()
-        for (secret in listOf("482913", "aB-c_dEf", "5a5a-secret")) assertFalse(text, text.contains(secret))
-        assertTrue(text, text.contains("webhooks/1234567890/[hidden] failed"))
-        assertTrue(text, text.contains("/api/webhooks?pin=[hidden] -> 200"))
+        for (secret in listOf("482913", "5a5a-secret")) assertFalse(text, text.contains(secret))
+        assertTrue(text, text.contains("/api/settings?pin=[hidden] -> 200"))
     }
 
     @Test

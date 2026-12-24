@@ -1,6 +1,7 @@
 package com.musicd.sharecard.roon
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.library.unread
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +20,7 @@ open class FileTokenStore(private val file: File) : TokenStore {
         try {
             if (file.isFile) JSONObject(file.readText()) else JSONObject()
         } catch (e: Exception) {
-            Log.w(TAG, "could not read ${file.name}: ${e.message}")
+            Log.w(TAG, file.unread(e))
             JSONObject()
         }
     }

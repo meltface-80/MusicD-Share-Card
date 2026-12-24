@@ -17,7 +17,7 @@ export function queueOnTap(chip, { zone, where, album, artist }, added) {
     relabel(chip, "Queueing…");
     let why;
     try {
-      const answer = await send("/api/queue", "POST", { album, artist, zone });
+      const answer = await send("/api/queue", { album, artist, zone });
       if (answer.queued) {
         relabel(chip, answer.said || (where ? "Queued in " + where : "Queued"));
         errEl.textContent = answer.partly || "";

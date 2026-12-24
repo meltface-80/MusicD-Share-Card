@@ -26,7 +26,6 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
   reported as an Android fault.
 - `overflow-wrap: break-word`, never `anywhere`, which breaks words that would have fitted.
 - A picture sized by its width cannot give way. Size it by its height.
-- A webhook's button is named by its owner, so it wraps and is never cut.
 - On Discover the sleeves run to the edges, and the space for the home indicator is inside
   the scrolling part.
 - No Download on an iPhone, where a long press does it, or in the app, where a WebView's

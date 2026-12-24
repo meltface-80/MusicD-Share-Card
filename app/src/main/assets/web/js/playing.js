@@ -9,8 +9,6 @@ import { drawHint } from "./hint.js";
 import { showChooser } from "./chooser.js";
 import { showGrant } from "./grant.js";
 import { offerDiagnostics } from "./settings/diagnostics.js";
-import { refreshSetup } from "./settings/parts.js";
-import { loadWebhooks } from "./settings/webhooks.js";
 import { note } from "./log.js";
 
 /** How long the phone's own answer may take before its steps are shown meanwhile. */
@@ -37,8 +35,7 @@ export async function load(force) {
       if (mine !== state.token) return;
       if (here.album || here.artist) {
         loadZones(force, signal);
-        await prepare(signal);
-        if (mine === state.token) await buildCard(mine, here);
+        await buildCard(mine, here);
         return;
       }
       if (here.grant) {
@@ -47,7 +44,6 @@ export async function load(force) {
     }
 
     await loadZones(force, signal);
-    await prepare(signal);
     if (mine !== state.token) return;
     const params = new URLSearchParams();
     if (zoneSel.value) params.set("zone", zoneSel.value);
@@ -105,12 +101,6 @@ async function askHere(signal) {
     if (isAborted(e)) throw e;
     return {};
   }
-}
-
-/** What the row under the card needs before it can be drawn. @param {RequestInit} signal */
-async function prepare(signal) {
-  if (!state.setup.version) await refreshSetup();
-  await loadWebhooks(signal);
 }
 
 /** @param {boolean} force @param {RequestInit} signal */

@@ -3,6 +3,7 @@ package com.musicd.sharecard.spotify
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.bool
 import com.musicd.sharecard.library.replaceWith
+import com.musicd.sharecard.library.unread
 import com.musicd.sharecard.str
 import org.json.JSONArray
 import org.json.JSONObject
@@ -103,7 +104,7 @@ open class FileSpotifyStore(private val file: File) : SpotifyStore {
     private fun load(): SpotifyState = try {
         if (file.isFile) decode(JSONObject(file.readText())) else SpotifyState()
     } catch (t: Throwable) {
-        Log.w(TAG, "could not read ${file.name}, so Spotify has to be connected again: $t")
+        Log.w(TAG, "${file.unread(t)}, so Spotify has to be connected again")
         SpotifyState()
     }
 

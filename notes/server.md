@@ -6,8 +6,10 @@ Port 8748, on the house's own network. The port does not move: it is on Home Scr
 
 - Reading is open. Changing something needs the device itself or its PIN, and only the
   device is shown the PIN. Which one is asking comes from the socket address.
-- `Access.mayConfigure` guards every write, and a path that takes a POST is named. Posting a
-  card to a webhook that exists is open on purpose: it is what the button is for.
+- `Access.mayConfigure` guards every write, and a path that takes a POST is named.
+- The PIN is in `pin.txt`. Up to 1.0.41 it was in `webhooks.json`, beside addresses that are
+  credentials, so `FilePin` takes the PIN out of that file and deletes it. A backup can
+  bring the file back, so it is looked for at every start.
 - `/api/queue` and the update routes refuse a GET, which a browser may send by itself.
 - When something works on one device and not another, look at the address first.
 - The diagnostics file is gated too, because it says what has been played.
@@ -52,10 +54,3 @@ Port 8748, on the house's own network. The port does not move: it is on Home Scr
 
 Scans read files Gradle does not know about, so `core/build.gradle.kts` lists them as test
 inputs. Scan for what must be true, over code and not comments, and refuse to find nothing.
-
-## Discord
-
-- The card is the whole message, and no post may notify anybody.
-- A picture for the webhook is uploaded: Discord cannot fetch from a home network. The page
-  makes it small first.
-- Discord marks every webhook with "APP", and nothing turns that off.

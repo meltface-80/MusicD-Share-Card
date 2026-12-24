@@ -37,9 +37,6 @@ import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyStore
 import com.musicd.sharecard.upnp.UpnpSource
-import com.musicd.sharecard.webhook.DiscordPoster
-import com.musicd.sharecard.webhook.WebhookStore
-import com.musicd.sharecard.webhook.webhookHttpClient
 import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -65,7 +62,8 @@ class ShareCardApp(
     roonMulticastLock: RoonClient.MulticastLock = RoonClient.MulticastLock.NONE,
     /** Only for a test, which must not search the network it happens to run on. */
     sourcesOverride: Sources? = null,
-    webhookStore: WebhookStore = WebhookStore.inMemory(),
+    /** What another device changes settings with. Empty means that none may. */
+    private val pin: () -> String = { "" },
     /** Null where an APK cannot be installed, and then no update is offered. */
     updateInstaller: UpdateInstaller? = null,
     cacheStore: CacheStore = CacheStore.NONE,
@@ -144,8 +142,7 @@ class ShareCardApp(
         assets = assets,
         version = version,
         hostNotes = hostNotes,
-        webhooks = webhookStore,
-        discord = DiscordPoster(webhookHttpClient()),
+        pin = pin,
         updater = updater,
         qobuz = QobuzAlbum(metaHttp, agent, cacheStore),
         similar = similar,
@@ -173,6 +170,8 @@ class ShareCardApp(
     val port: Int get() = server.port
 
     fun start() {
+        // Made now if there is none yet, so that showing it writes nothing.
+        pin()
         sources.start()
         server.start()
         spotify.start()

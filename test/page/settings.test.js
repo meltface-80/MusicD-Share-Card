@@ -1,7 +1,6 @@
 // @ts-check
 /* The settings screens, from the menu down. */
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { after, before, test } from "node:test";
 import { onPhone, start } from "./support.js";
 
@@ -45,38 +44,15 @@ test("a switch is saved, and one refused goes back and says why", async () => {
   await page.click(".set-toggle >> nth=2");
   await page.waitForFunction(() => document.getElementById("err")?.textContent === "That is not the PIN");
   assert.ok(await page.isChecked('input[data-key="spotify"]'), "the switch is back where it was");
-  await page.fill("#wh-pin", "4321");
+  await page.fill("#set-pin", "4321");
   await page.click(".set-toggle >> nth=2");
   await page.waitForFunction(() => document.getElementById("err")?.textContent === "");
   assert.deepEqual(saved.map((s) => JSON.parse(s)), [{ services: { spotify: false } }]);
   await page.waitForFunction(() =>
-    /** @type {HTMLInputElement} */ (document.getElementById("wh-pin"))?.value === "4321");
+    /** @type {HTMLInputElement} */ (document.getElementById("set-pin"))?.value === "4321");
   await page.click(".set-toggle >> nth=0");
   await page.waitForTimeout(300);
   assert.equal(saved.length, 2, "the PIN is still there for the next switch");
-});
-
-test("a webhook is added with its picture, and removed", async () => {
-  /** @type {string[]} */
-  const sent = [];
-  const page = await openScreen({ answer(method, u, body) {
-    if (!u.pathname.startsWith("/api/webhooks") || method === "GET") return undefined;
-    sent.push(`${method} ${u.pathname} ${body.slice(0, 21)}`);
-    return { json: { ok: true, id: "7" } };
-  } }, "webhooks");
-  await page.click("#wh-add");
-  assert.match(await page.textContent("#err"), /Paste the webhook URL/);
-  await page.fill("#wh-name", "Now Playing");
-  await page.fill("#wh-url", "https://discord.com/api/webhooks/1/x");
-  const picture = fs.readFileSync(new URL("../../app/src/main/assets/web/icons/icon-192.png", import.meta.url));
-  await page.setInputFiles("#wh-avatar", { name: "me.png", mimeType: "image/png", buffer: picture });
-  await page.waitForSelector("text=Picture ready");
-  await page.click("#wh-add");
-  await page.waitForSelector("text=Choose a picture");
-  await page.click(".wh-del");
-  await page.waitForTimeout(200);
-  assert.deepEqual(sent, ['POST /api/webhooks {"name":"Now Playing"', "POST /api/webhooks/7/avatar data:image/png;base64",
-    "DELETE /api/webhooks/1 "]);
 });
 
 test("the diagnostics are drawn and saved as a text file through the app", async () => {
@@ -115,7 +91,7 @@ test("another device saves the diagnostics once it has the PIN", async () => {
   await page.click("text=Save diagnostics file");
   await page.waitForFunction(() => document.getElementById("err")?.textContent?.includes("Enter the PIN"));
   const download = page.waitForEvent("download");
-  await page.fill("#wh-pin", "4321");
+  await page.fill("#set-pin", "4321");
   await page.click("text=Save diagnostics file");
   await download;
 });

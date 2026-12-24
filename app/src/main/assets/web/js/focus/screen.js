@@ -40,14 +40,14 @@ function draw(all, decades, show) {
   panel(
     TITLE,
     `<div class="years">${endHtml("from", "From", decades)}${endHtml("to", "To", decades)}</div>`,
-    '<p class="wh-note">Tap once to have a genre, again to leave it out, once more to clear it. ' +
+    '<p class="set-note">Tap once to have a genre, again to leave it out, once more to clear it. ' +
       "The arrow opens its styles.</p>",
     `<div class="genres">${all.map(genreHtml).join("")}</div>`,
     '<div id="focus-marks"></div>',
-    '<div class="focus-foot"><form class="wh-row hidden" id="focus-save">' +
-      '<input class="wh-input" id="focus-name" aria-label="Name this bookmark" maxlength="40">' +
+    '<div class="focus-foot"><form class="set-fields hidden" id="focus-save">' +
+      '<input class="set-input" id="focus-name" aria-label="Name this bookmark" maxlength="40">' +
       '<button id="focus-keep">Save</button></form>' +
-      '<div class="wh-buttons"><button class="primary" id="focus-show">Show</button>' +
+      '<div class="set-buttons"><button class="primary" id="focus-show">Show</button>' +
       '<button id="focus-mark">Bookmark</button><button id="focus-clear">Clear</button></div></div>'
   );
   bind("focus-show", show);
@@ -137,11 +137,11 @@ function paintBookmarks(all) {
   const focus = currentFocus();
   const kept = bookmarks();
   const rows = kept.map((b) => ({ name: b.name, words: inWords(b.focus, all) })).map((b) =>
-    `<li><span class="wh-name">${escapeHtml(b.name)}</span>` +
-    `<span class="wh-mask">${b.words === b.name ? "" : escapeHtml(b.words)}</span>` +
-    `<button class="wh-del" data-mark="${escapeHtml(b.name)}" aria-label="Remove ${escapeHtml(b.name)}">×</button></li>`);
+    `<li><span class="set-list-name">${escapeHtml(b.name)}</span>` +
+    `<span class="set-list-note">${b.words === b.name ? "" : escapeHtml(b.words)}</span>` +
+    `<button class="set-list-del" data-mark="${escapeHtml(b.name)}" aria-label="Remove ${escapeHtml(b.name)}">×</button></li>`);
   find("focus-marks").innerHTML =
-    rows.length ? `<h3 class="set-group">Bookmarks</h3><ul class="wh-list">${rows.join("")}</ul>` : "";
+    rows.length ? `<h3 class="set-group">Bookmarks</h3><ul class="set-list">${rows.join("")}</ul>` : "";
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll("[data-mark]"))) {
     b.onclick = () => {
       removeBookmark(b.dataset.mark || "");

@@ -20,7 +20,7 @@ const POLL_MS = 700;
 export const status = () => getJson("/api/update/status");
 
 /** @returns {Promise<UpdateState>} */
-export const check = () => send("/api/update/check", "POST");
+export const check = () => send("/api/update/check");
 
 /** @param {UpdateState} s */
 export const isWorking = (s) => ["checking", "downloading", "verifying"].includes(s.phase.name);
@@ -42,7 +42,7 @@ export function progressText(s) {
  * @param {(s: UpdateState) => boolean} shown false once nobody is looking
  */
 export async function install(shown) {
-  let s = await send("/api/update/apply", "POST");
+  let s = await send("/api/update/apply");
   while (shown(s) && isWorking(s)) {
     await new Promise((resolve) => { setTimeout(resolve, POLL_MS); });
     s = await status();

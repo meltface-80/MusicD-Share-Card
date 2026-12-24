@@ -143,6 +143,20 @@ class SettingsApiTest {
     }
 
     @Test
+    fun `the PIN lets another device change settings, and only this one is shown it`() {
+        val api = cardApi(settings = SettingsStore.inMemory(), pin = { "123456" })
+        for (wrong in listOf("", "654321")) {
+            assertEquals(401, api.post("/api/settings", kitchenOn, ON_LAN, mapOf("pin" to wrong)).status)
+        }
+        assertEquals(200, api.post("/api/settings", kitchenOn, ON_LAN, mapOf("pin" to "123456")).status)
+
+        assertEquals("123456", api.get("/api/setup", from = ON_DEVICE).json.getString("pin"))
+        for (path in listOf("/api/setup", "/api/settings", "/api/debug")) {
+            assertFalse(path, api.get(path, mapOf("pin" to "123456")).text.contains("123456"))
+        }
+    }
+
+    @Test
     fun `settings refuses a GET that tries to write`() {
         api().get("/api/settings", mapOf("zones" to """{"$kitchenId":true}"""))
         assertTrue(store.read().noZonesChosen)

@@ -13,7 +13,7 @@ The pictures here are the app's own screens, with made-up records.
 
 Open it and you get a card for the record that's on: cover, title, artist, release
 date, its genre, a short description from **Wikipedia** and a **Pitchfork** score where
-there is one. Then copy it and paste it anywhere, or post it to Discord with a webhook.
+there is one. Then copy it and paste it anywhere.
 
 Under the card it links out to what's been written about the record —
 **Wikipedia**, **Pitchfork** and **AllMusic** — and, if you ask for them, to the
@@ -23,7 +23,7 @@ Everything fits one screen — card, buttons, links, suggestions — and the pag
 does not scroll. The card stays put until you press **Refresh**; leaving the app
 and coming back does not throw it away.
 
-<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, Copy image and a Discord button, links to read about it and to hear it, and three suggestions">
+<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, Copy image, links to read about it and to hear it, and three suggestions">
 
 ## Discover
 
@@ -142,14 +142,13 @@ that was powered off — a TV, an amp — joins that list the next time it answe
 switched off, so nothing appears in your picker unasked. The cog beside the
 title also holds **Services** — which work the same way, switched off until you
 ask for them, so the links under the card are the ones you actually use and
-nothing is looked up that you don't — and the Discord webhook setup, which used
-to live under the card.
+nothing is looked up that you don't.
 
 Changing any of this from another device asks for a PIN, shown on the app's own
 screen. The device itself never needs it.
 
 <p>
-  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music apps, Spotify, Reviews, Zones, Webhooks, Updates and Diagnostics">
+  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music apps, Spotify, Reviews, Zones, Updates and Diagnostics">
   <img src="docs/screenshots/zones.jpg" width="330" alt="The Zones screen: a switch for each room found, with the source named under it">
 </p>
 
@@ -289,21 +288,6 @@ album to add to, so the tap says so and opens the record in Spotify.
 
 <img src="docs/screenshots/spotify.jpg" width="360" alt="The Spotify screen, connected: Straight away is ticked, and under it At the last song">
 
-## Discord
-
-Paste a webhook URL once and a button appears on the card for it. Tap it and the
-card is posted — no copying, no saving a file first. Add as many as you like;
-each gets its own button.
-
-You can give it your own name and picture — pick a photo and it's uploaded to
-Discord — but Discord tags every webhook message **APP** and there's no way to
-turn that off.
-
-Get the URL from Discord: **Edit Channel → Integrations → Webhooks → Copy
-Webhook URL**.
-
-<img src="docs/screenshots/webhooks.jpg" width="360" alt="The Webhooks screen: channel name, the name to post as, the Discord webhook URL, a picture to upload, and Save">
-
 ## If something looks wrong
 
 Open **Settings → Diagnostics**. It asks every source and tells you what it found,
@@ -313,8 +297,8 @@ suggestion lookups were asked and what they answered.
 **Save diagnostics file** puts all of that in a text file in your Downloads
 folder, with the app's log after it: what it did, up to the moment you pressed the
 button, and the trace of the last crash if there was one. The log holds the newest
-4 MB and the file is never larger. PINs, webhook addresses and the sign-ins to
-Roon and Spotify are left out. It does say what has been played, so look before you post it somewhere
+4 MB and the file is never larger. The PIN and the sign-ins to Roon and Spotify
+are left out. It does say what has been played, so look before you post it somewhere
 public.
 
 ## Licence

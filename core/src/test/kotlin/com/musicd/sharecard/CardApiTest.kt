@@ -81,6 +81,8 @@ class CardApiTest {
 
     @Test
     fun `an unknown method is refused outright`() {
-        assertEquals(405, api().send("PUT", "/api/webhooks").status)
+        for (method in listOf("PUT", "DELETE")) {
+            assertEquals(method, 405, api().send(method, "/api/settings", from = ON_DEVICE).status)
+        }
     }
 }

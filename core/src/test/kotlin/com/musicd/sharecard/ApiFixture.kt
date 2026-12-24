@@ -25,7 +25,6 @@ import com.musicd.sharecard.sonos.SonosSource
 import com.musicd.sharecard.sonos.TransportState
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.spotify.Spotify
-import com.musicd.sharecard.webhook.WebhookStore
 import org.json.JSONObject
 
 /** A request from the device running the app, which is trusted without a PIN. */
@@ -40,7 +39,7 @@ internal fun cardApi(
     settings: SettingsStore = SettingsStore.inMemory(),
     assets: Assets = Assets { null },
     shelf: CacheStore = CacheStore.NONE,
-    webhooks: WebhookStore = WebhookStore.inMemory(),
+    pin: () -> String = { "" },
     hostNotes: () -> List<String> = { emptyList() },
     updater: Updater? = null,
     qobuz: QobuzAlbum? = null,
@@ -54,7 +53,7 @@ internal fun cardApi(
     return CardApi(
         sources, Metadata(http, "test", shelf), Pitchfork(http, "test", store = shelf), ArtProxy(http),
         assets, "1.0.0",
-        hostNotes = hostNotes, webhooks = webhooks, updater = updater, qobuz = qobuz,
+        hostNotes = hostNotes, pin = pin, updater = updater, qobuz = qobuz,
         alike = alike, settingsStore = settings, roonBrowse = roonBrowse,
         lmsQueue = lmsQueue, events = events, spotify = spotify
     )

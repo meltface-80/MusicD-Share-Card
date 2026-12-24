@@ -75,7 +75,7 @@ class CardService : Service() {
         },
         deviceAudio = DeviceAudio { DeviceSessions.read(this) },
         tokenStore = RoonTokenFile(this),
-        webhookStore = WebhookFile(this),
+        pin = PinFile(this)::read,
         roonMulticastLock = object : RoonClient.MulticastLock {
             override fun acquire() = takeMulticastLock()
 

@@ -23,10 +23,10 @@ export async function showServicePicker(back) {
   }
   panel(
     '<h2 class="set-title">Music apps</h2>',
-    '<p class="wh-note">Choose one or two. Discover has a button for each. Kept on this device.</p>',
-    '<p class="wh-note" id="app-first"></p>',
+    '<p class="set-note">Choose one or two. Discover has a button for each. Kept on this device.</p>',
+    '<p class="set-note" id="app-first"></p>',
     ...apps.map(appRow),
-    '<div class="wh-buttons"><button id="set-back">Done</button></div>'
+    '<div class="set-buttons"><button id="set-back">Done</button></div>'
   );
   mark(apps);
   if (!apps.length) errEl.textContent = "Could not reach the card server.";

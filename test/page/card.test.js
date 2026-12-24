@@ -57,7 +57,7 @@ test("in the app, Copy hands over the picture on screen and says so", async () =
   const page = await app.open(record);
   await page.waitForSelector("#actions button");
   await pause(300);
-  assert.deepEqual(await labels(page), ["Copy image", "Discord Now Playing"]);
+  assert.deepEqual(await labels(page), ["Copy image"]);
   await page.click("text=Copy image");
   await page.waitForSelector("text=Copied!");
   const same = await page.evaluate(() => {
@@ -76,9 +76,9 @@ test("an app that cannot copy never falls back to the WebView's clipboard", asyn
   const page = await app.open(record, { shell: false, before: () => {
     /** @type {any} */ (window).MusicDShare = {};
   } });
-  await page.waitForSelector("#actions button");
+  await page.waitForSelector("#similar button, #similar a");
   assert.ok(await page.evaluate(() => !!window.ClipboardItem), "there is one to be tempted by");
-  assert.deepEqual(await labels(page), ["Discord Now Playing"]);
+  assert.deepEqual(await labels(page), []);
 });
 
 test("a browser copies to its own clipboard and can download", async () => {
@@ -86,29 +86,11 @@ test("a browser copies to its own clipboard and can download", async () => {
     context: { permissions: ["clipboard-read", "clipboard-write"] } });
   await page.waitForSelector("text=Copy image");
   await pause(300);
-  assert.deepEqual(await labels(page), ["Copy image", "Download", "Discord Now Playing"]);
+  assert.deepEqual(await labels(page), ["Copy image", "Download"]);
   await page.click("text=Copy image");
   await page.waitForSelector("text=Copied!");
   const types = await page.evaluate(async () => (await navigator.clipboard.read())[0].types);
   assert.deepEqual(types, ["image/png"]);
-});
-
-test("posting sends the picture and says what happened", async () => {
-  let refuse = false;
-  /** @type {string[]} */
-  const posted = [];
-  const page = await app.open({ ...record, answer(method, u) {
-    if (!u.pathname.endsWith("/post")) return undefined;
-    posted.push(method + " " + u.pathname);
-    return refuse ? { status: 502, json: { error: "Discord said no" } } : { json: { ok: true } };
-  } });
-  await page.click("text=Discord Now Playing");
-  await page.waitForSelector("text=Posted");
-  assert.deepEqual(posted, ["POST /api/webhooks/1/post"]);
-  refuse = true;
-  await page.waitForSelector("text=Discord Now Playing");
-  await page.click("text=Discord Now Playing");
-  await page.waitForFunction(() => document.getElementById("err")?.textContent === "Discord said no");
 });
 
 test("reviews and services keep to rows of their own, and Qobuz opens the album", async () => {

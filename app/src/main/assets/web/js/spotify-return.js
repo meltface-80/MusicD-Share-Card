@@ -12,7 +12,7 @@ const brought = Object.fromEntries(new URLSearchParams(window.location.search));
 window.history.replaceState(null, "", window.location.pathname);
 
 try {
-  await send("/api/spotify/signed-in", "POST", brought);
+  await send("/api/spotify/signed-in", brought);
   says.textContent = "Spotify is connected. Close this page and go back to Share Card.";
 } catch (e) {
   says.textContent = errorText(e);

@@ -152,7 +152,7 @@ test("a name somebody typed is only ever text", async () => {
   const name = '"><img src=x onerror=alert(1)>';
   await page.fill("#focus-name", name);
   await page.click("#focus-keep");
-  assert.equal(await page.textContent(".wh-name"), name);
+  assert.equal(await page.textContent(".set-list-name"), name);
   await page.click("#focus-show");
   await page.waitForSelector(".newtile");
   assert.deepEqual(await bar(page), ["[Focus · 1]", `[${name}]`]);

@@ -19,7 +19,6 @@ import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.spotify.AddWhen
 import com.musicd.sharecard.spotify.SpotifyState
 import com.musicd.sharecard.spotify.SpotifyStore
-import com.musicd.sharecard.webhook.WebhookStore
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
@@ -105,7 +104,7 @@ class SpotifyApiTest {
         }
         val pin = mapOf("pin" to PIN)
         val withPin = cardApi(
-            webhooks = object : WebhookStore by WebhookStore.inMemory() { override fun pin() = PIN },
+            pin = { PIN },
             spotify = spotify.account(FakeSpotify.signedIn())
         )
         assertEquals(403, withPin.post("/api/spotify", """{"do":"disconnect"}""", query = pin).status)

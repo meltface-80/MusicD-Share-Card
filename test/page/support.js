@@ -83,8 +83,6 @@ const ANSWERS = {
   "/api/zones": () => ({ selected: null, zones: [onPhone.zone, inKitchen.zone] }),
   "/api/setup": (house) =>
     ({ onDevice: true, mayConfigure: true, pin: "123456", version: "1.0.99", ...house.setup }),
-  "/api/webhooks": () =>
-    ({ webhooks: [{ id: "1", name: "Discord Now Playing", masked: "…" }], mayConfigure: true }),
   "/api/extras": extras,
   "/api/qobuz": () => ({ url: "https://open.qobuz.com/album/abc" }),
   "/api/similar": (_, u) => ({
@@ -200,7 +198,7 @@ function androidApp() {
 export function cutOff(page) {
   return page.evaluate(() => {
     const seen = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(
-      "button, a, select, .wh-note, .set-title, .grant-title, .newone-name, .newone-act, .set-foot"));
+      "button, a, select, .set-note, .set-title, .grant-title, .newone-name, .newone-act, .set-foot"));
     return [...seen].filter((e) => {
       const box = e.getBoundingClientRect();
       if (!e.offsetParent || !box.height) return false;

@@ -3,10 +3,16 @@ package com.musicd.sharecard
 import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.http.HttpServer
 import com.musicd.sharecard.http.Response
+import com.musicd.sharecard.settings.FilePin
+import com.musicd.sharecard.source.Sources
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 
@@ -15,6 +21,9 @@ import java.net.URI
  * only these would notice broken request parsing or response writing.
  */
 class ServerTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private var server: HttpServer? = null
 
@@ -104,7 +113,7 @@ class ServerTest {
             port = 0,
             bindAddress = HttpServer.LOOPBACK,
             version = "1.2.3",
-            sourcesOverride = com.musicd.sharecard.source.Sources(emptyList())
+            sourcesOverride = Sources(emptyList())
         )
         app.start()
         try {
@@ -124,5 +133,20 @@ class ServerTest {
         } finally {
             app.stop()
         }
+    }
+
+    /** Not when a screen first asks for the PIN: whoever never opens one would keep the file. */
+    @Test
+    fun `starting the app is enough to delete the addresses an older version kept`() {
+        val old = File(temp.root, "webhooks.json").apply { writeText("""{"pin":"482913","webhooks":[]}""") }
+        val pin = File(temp.root, "pin.txt")
+        val app = ShareCardApp(
+            assets = Assets { null }, seedHosts = emptyList(), port = 0, bindAddress = HttpServer.LOOPBACK,
+            sourcesOverride = Sources(emptyList()), pin = FilePin(pin, old)::read
+        )
+        app.start()
+        app.stop()
+        assertFalse(old.exists())
+        assertEquals("482913", pin.readText())
     }
 }

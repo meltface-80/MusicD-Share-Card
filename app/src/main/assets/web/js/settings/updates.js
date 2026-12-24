@@ -20,7 +20,7 @@ export async function showUpdates() {
     if (mine === state.token) draw(s);
   } catch (e) {
     if (mine !== state.token) return;
-    panel(TITLE, `<div class="wh-buttons">${BACK}</div>`);
+    panel(TITLE, `<div class="set-buttons">${BACK}</div>`);
     bind("set-back", () => showSettings());
     errEl.textContent = errorText(e);
   }
@@ -36,8 +36,8 @@ function draw(s) {
       `<span>${escapeHtml(s.current)}</span></div>`,
     `<div class="set-row"><span class="set-row-text"><b>Newest</b></span>` +
       `<span>${escapeHtml(s.latest || "Not known")}</span></div>`,
-    `<p class="wh-note" id="update-says" role="status">${escapeHtml(working || says(s))}</p>`,
-    '<div class="wh-buttons">' +
+    `<p class="set-note" id="update-says" role="status">${escapeHtml(working || says(s))}</p>`,
+    '<div class="set-buttons">' +
       (mayInstall ? `<button class="primary" id="update-install">Update to ${escapeHtml(s.latest)}</button>` : "") +
       (s.onDevice && !working ? '<button id="update-check">Check again</button>' : "") + BACK + "</div>"
   );
