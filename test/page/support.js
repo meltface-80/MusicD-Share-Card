@@ -51,7 +51,7 @@ export const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms);
  * @property {any} [extras] laid over the lookups' answer
  * @property {any} [setup] laid over /api/setup
  * @property {(method: string, url: URL, body: string) => any} [answer] first refusal on
- *   every request; undefined leaves it to the defaults, and `{status, json}` or `{text}` answers
+ *   every request; undefined leaves it to the defaults, and `{status, json}` or `{text, type}` answers
  */
 
 /** @param {House} house @param {URL} u */
@@ -116,7 +116,10 @@ export async function start() {
     if (u.pathname.startsWith("/api/")) asked.push(`${request.method} ${request.url}`);
 
     const own = house.answer && await house.answer(request.method || "GET", u, body);
-    if (own && own.text !== undefined) return response.end(own.text);
+    if (own && own.text !== undefined) {
+      response.setHeader("Content-Type", own.type || "text/plain");
+      return response.end(own.text);
+    }
     if (own) return json(own.json, own.status);
     if (u.pathname === "/api/art") {
       response.writeHead(200, { "Content-Type": "image/png" });

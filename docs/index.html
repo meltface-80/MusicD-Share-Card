@@ -7,18 +7,33 @@
 <meta name="description" content="MusicD Share Card — an Android app that turns whatever is playing into a share card. Download and sideload.">
 <link rel="icon" href="favicon.png">
 <style>
+  /* Mandarin's charcoal and brass, and its two faces, as in the app. */
+  @font-face {
+    font-family: "Manrope"; font-weight: 200 800; font-display: swap;
+    src: url("fonts/manrope-latin.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Young Serif"; font-display: swap;
+    src: url("fonts/young-serif.woff2") format("woff2");
+  }
   :root {
-    --bg:        #1b1d1f;   /* charcoal */
-    --bg-deep:   #141618;
-    --panel:     #232628;
-    --line:      #35393d;
-    --text:      #e8e6e3;
-    --muted:     #a8a49e;
-    --copper:    #c47f4a;   /* subtle copper accent */
-    --copper-hi: #d99a66;
-    --copper-dim:#8a5a35;
+    --bg:        #17191c;
+    --bg-deep:   #121416;
+    --panel:     #1f2226;
+    --line:      #30353b;
+    --text:      #ecebe6;
+    --muted:     #9a9ca1;
+    --brass:     #c9a45c;
+    --brass-hi:  #d4b06a;
+    --brass-dim: #6e5a32;
+    --wash:      rgba(201,164,92,.08);
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --serif: "Young Serif", Georgia, serif;
+    --page: 980px;
+    --gap: 14px;
+    /* One of three pictures side by side at full width, less the page's margins. */
+    --shot: calc((var(--page) - 40px - 2 * var(--gap)) / 3);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -29,19 +44,15 @@
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
-  a { color: var(--copper-hi); text-decoration: none; }
+  a { color: var(--brass-hi); text-decoration: none; }
   a:hover { text-decoration: underline; }
 
-  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
-  /* A third of the screenshot row at full width — .wrap's 980 less its 20px
-     sides, less the two 14px gaps. Named here so it follows .wrap if that
-     ever moves, rather than being a number in one rule nobody can check. */
-  :root { --shot-col: calc((980px - 40px - 28px) / 3); }
+  .wrap { max-width: var(--page); margin: 0 auto; padding: 0 20px; }
 
   /* ---------- top nav ---------- */
   nav.topnav {
     position: sticky; top: 0; z-index: 50;
-    background: rgba(20,22,24,.92);
+    background: rgba(18,20,22,.92);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line);
   }
@@ -50,18 +61,16 @@
     height: 52px; overflow-x: auto; white-space: nowrap;
   }
   nav.topnav a { color: var(--muted); font-size: 14px; font-weight: 500; }
-  nav.topnav a:hover { color: var(--copper-hi); text-decoration: none; }
-  nav.topnav .brand { color: var(--text); font-weight: 700; letter-spacing: .02em; }
-  nav.topnav .brand span { color: var(--copper); }
+  nav.topnav a:hover { color: var(--brass-hi); text-decoration: none; }
+  nav.topnav .brand { color: var(--text); font-family: var(--serif); font-weight: 400; font-size: 16px; }
+  nav.topnav .brand span { color: var(--brass); }
   nav.topnav .gh { margin-left: auto; }
 
   /* ---------- hero ---------- */
   header.hero {
     text-align: center;
     padding: 48px 20px 40px;
-    background:
-      radial-gradient(ellipse 70% 55% at 50% -10%, rgba(196,127,74,.14), transparent 65%),
-      var(--bg-deep);
+    background: var(--bg-deep);
     border-bottom: 1px solid var(--line);
   }
   header.hero img.logo {
@@ -69,58 +78,41 @@
     border-radius: 28px;
     box-shadow: 0 10px 40px rgba(0,0,0,.45);
   }
-  header.hero h1 { font-size: 30px; margin-top: 24px; font-weight: 700; }
-  header.hero h1 span { color: var(--copper); }
+  header.hero h1 { font-family: var(--serif); font-size: 34px; margin-top: 24px; font-weight: 400; }
+  header.hero h1 span { color: var(--brass); }
   header.hero p.tag { color: var(--muted); max-width: 620px; margin: 12px auto 0; font-size: 16px; }
   .badges { margin-top: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .badge {
     display: inline-block; font-size: 12.5px; font-weight: 600;
     padding: 4px 12px; border-radius: 999px;
-    border: 1px solid var(--copper-dim); color: var(--copper-hi);
-    background: rgba(196,127,74,.08);
+    border: 1px solid var(--brass-dim); color: var(--brass-hi);
+    background: var(--wash);
   }
   .badge.plain { border-color: var(--line); color: var(--muted); background: transparent; }
 
   /* ---------- sections ---------- */
   section { padding: 52px 0 8px; scroll-margin-top: 56px; }
   section > .wrap > h2 {
-    font-size: 24px; font-weight: 700; margin-bottom: 6px;
-    padding-left: 14px; border-left: 3px solid var(--copper);
+    font-family: var(--serif); font-size: 26px; font-weight: 400; margin-bottom: 6px;
+    padding-left: 14px; border-left: 3px solid var(--brass);
   }
   section > .wrap > p.lead { color: var(--muted); margin-bottom: 26px; max-width: 720px; }
 
-  /* ---------- screenshots ----------
-     The card is the point of the app, so it leads at full width; the three
-     phone screens follow in a row that wraps to one column on a narrow
-     screen. Shot on a real device rather than rendered, so what is on this
-     page is what somebody actually sees. */
-  /* minmax(0, 1fr), NOT the default `auto`. An auto track is sized from its
-     items' content, so the moment one of the rows below got a max-width the
-     whole grid sized itself to that row instead of to the page — 434px of
-     screenshots inside a 360px phone, scrolling sideways. Capping the track at
-     the container is the fix, and it changes nothing at any other width. */
-  .shots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  /* ---------- screenshots ---------- */
+  /* minmax(0, 1fr): a plain 1fr is as wide as what is in it, and the row below
+     would push the page sideways on a phone. */
+  .shots { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--gap)); }
   .shots img {
     display: block; width: 100%; height: auto;
-    border: 1px solid var(--line); border-radius: 12px; background: var(--bg-deep);
+    border: 1px solid var(--line); border-radius: 14px; background: var(--bg-deep);
   }
   .shots .wide { max-width: 760px; margin: 0 auto; }
+  /* Never wider than a third, so a row of two shows its phones no larger. */
   .shots .row {
-    display: grid; gap: 14px;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    display: grid; gap: 28px var(--gap); justify-content: center; align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(210px, var(--shot)));
   }
-  /* A ROW OF TWO MUST NOT DRAW ITS PHONES BIGGER THAN A ROW OF THREE.
-     `1fr` stretches the items to fill what is left, so the last row — eight
-     screenshots do not divide by three — came out half again as large as the
-     rows above it, and the same phone looked like two different devices. This
-     caps each one at the width a third of the row would have given it and
-     centres the pair. Still a grid, so it collapses to one column on a phone
-     exactly as the others do. */
-  .shots .row.two { width: 100%; max-width: calc(var(--shot-col) * 2 + 14px); margin-inline: auto; }
-  .shots figure { margin: 0; }
-  .shots figcaption {
-    color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center;
-  }
+  .shots figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; }
 
   /* ---------- feature grid ---------- */
   .grid {
@@ -133,7 +125,7 @@
     border-radius: 12px;
     padding: 18px 18px 16px;
   }
-  .card h3 { font-size: 15.5px; font-weight: 650; margin-bottom: 6px; }
+  .card h3 { font-size: 15.5px; font-weight: 700; margin-bottom: 6px; }
   .card h3 .em { margin-right: 8px; }
   .card p { font-size: 13.5px; color: var(--muted); }
 
@@ -146,10 +138,10 @@
   .dl a.get {
     display: inline-block; font-size: 16px; font-weight: 700;
     padding: 14px 30px; border-radius: 999px;
-    color: var(--bg-deep); background: var(--copper);
-    border: 1px solid var(--copper-hi);
+    color: var(--bg-deep); background: var(--brass);
+    border: 1px solid var(--brass-hi);
   }
-  .dl a.get:hover { background: var(--copper-hi); text-decoration: none; }
+  .dl a.get:hover { background: var(--brass-hi); text-decoration: none; }
   .dl .filename { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 12px; }
   .dl .sub { font-size: 13.5px; color: var(--muted); margin-top: 14px; }
   .dl .fp {
@@ -157,7 +149,7 @@
     margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);
     word-break: break-all;
   }
-  .dl .fp b { color: var(--copper-hi); font-family: var(--sans); }
+  .dl .fp b { color: var(--brass-hi); font-family: var(--sans); }
 
   /* ---------- first run ---------- */
   .firstrun + .lead { margin-top: 22px; }
@@ -166,7 +158,7 @@
     border-radius: 12px; padding: 20px;
   }
   .firstrun ol { padding-left: 20px; font-size: 14px; display: grid; gap: 9px; color: var(--muted); }
-  .firstrun ol li::marker { color: var(--copper); font-weight: 700; }
+  .firstrun ol li::marker { color: var(--brass); font-weight: 700; }
   .firstrun ol li b { color: var(--text); }
   .firstrun code {
     font-family: var(--mono); font-size: 12.5px;
@@ -177,9 +169,9 @@
   @media (max-width: 600px) {
     header.hero { padding: 32px 16px 30px; }
     header.hero img.logo { width: 104px; height: 104px; border-radius: 22px; }
-    header.hero h1 { font-size: 24px; margin-top: 20px; }
+    header.hero h1 { font-size: 26px; margin-top: 20px; }
     section { padding: 40px 0 6px; }
-    section > .wrap > h2 { font-size: 21px; }
+    section > .wrap > h2 { font-size: 22px; }
   }
 
   footer {
@@ -266,47 +258,47 @@
 <section id="screens">
   <div class="wrap">
     <h2>What it looks like</h2>
-    <p class="lead">Shot on the phone, not mocked up.</p>
+    <p class="lead">The app’s own screens, with made-up records.</p>
     <div class="shots">
       <figure class="wide">
-        <img src="screenshots/card.jpg" alt="A share card: the cover, the album title, the artist, the release year and a few lines about the record from Wikipedia">
-        <figcaption>The card itself — this is the picture you send.</figcaption>
+        <img src="screenshots/card.jpg" alt="A share card: the cover with its Pitchfork score, the release date, the title, the artist, two genres and a few lines about the record">
+        <figcaption>The card itself. This is the picture you send.</figcaption>
       </figure>
       <div class="row">
         <figure>
-          <img src="screenshots/rooms.jpg" alt="Whatever's playing: a grid of album covers, one per room, with the silent rooms listed underneath">
+          <img src="screenshots/app.jpg" alt="One room's card, with Copy image and a Discord button, links to read about it and to hear it, and three suggestions">
+          <figcaption>One screen: card, buttons, links, suggestions.</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/rooms.jpg" alt="Four rooms playing, each with its cover, and a silent one listed underneath">
           <figcaption>More than one room on, so it asks rather than choosing.</figcaption>
         </figure>
         <figure>
-          <img src="screenshots/picker.jpg" alt="The room picker open, listing Whatever's playing and each room from Roon, Sonos and UPnP with the source named beside it">
-          <figcaption>Every room, whichever source found it.</figcaption>
-        </figure>
-        <figure>
-          <img src="screenshots/app.jpg" alt="One room's card, a Download button, one row of links — Wikipedia, AllMusic, Wikipedia artist, AllMusic artist, then the streaming services — and three suggestions">
-          <figcaption>One screen: card, buttons, links, suggestions.</figcaption>
+          <img src="screenshots/discover.jpg" alt="Discover: nine sleeves, each with the record, the artist and why it is there">
+          <figcaption>Discover says why each record is there.</figcaption>
         </figure>
       </div>
       <div class="row">
         <figure>
-          <img src="screenshots/settings.jpg" alt="The settings menu: Services, Reviews, Zones and Webhooks">
-          <figcaption>Behind the cog: services, reviews, rooms and webhooks.</figcaption>
+          <img src="screenshots/settings.jpg" alt="Settings: Services, Music app, Reviews, Zones, Webhooks, Updates and Diagnostics">
+          <figcaption>Everything there is to set.</figcaption>
         </figure>
         <figure>
-          <img src="screenshots/zones.jpg" alt="The Zones screen: a switch for each room found, with the source named under it — SR11 and Stereo Fives from Roon, Stereo Fives and TV Speaker from Sonos, WiiM Pro Plus from UPnP">
-          <figcaption>Rooms are opt-in, and a room two sources can see is listed under each.</figcaption>
+          <img src="screenshots/zones.jpg" alt="The Zones screen: a switch for each room found, with the source named under it">
+          <figcaption>You choose which rooms it may show.</figcaption>
         </figure>
         <figure>
           <img src="screenshots/services.jpg" alt="The Services screen: a switch for each of Qobuz, TIDAL, Spotify, Apple Music, Amazon Music, Deezer and Bandcamp">
           <figcaption>Only the services you use, and the rest are never looked up.</figcaption>
         </figure>
       </div>
-      <div class="row two">
+      <div class="row">
         <figure>
-          <img src="screenshots/reviews.jpg" alt="The Reviews screen: About the record with Wikipedia, Pitchfork and AllMusic switched on, and About the artist with Wikipedia and AllMusic">
-          <figcaption>Wikipedia, Pitchfork and AllMusic about the record — and the same two about the artist.</figcaption>
+          <img src="screenshots/reviews.jpg" alt="The Reviews screen: Wikipedia, Pitchfork and AllMusic about the albums, Wikipedia and AllMusic about the artist">
+          <figcaption>What to look up about a record, and about its artist.</figcaption>
         </figure>
         <figure>
-          <img src="screenshots/webhooks.jpg" alt="The Webhooks screen: channel name, the name to post as, the Discord webhook URL, a picture to upload, and Save">
+          <img src="screenshots/webhooks.jpg" alt="The Webhooks screen: channel name, the name to post as, the Discord webhook URL, a picture, and Save">
           <figcaption>Paste a webhook once and the card posts itself to Discord.</figcaption>
         </figure>
       </div>
@@ -353,14 +345,14 @@
         <p>The same card opens in a browser on anything else on your Wi-Fi. Nothing to install on
            the iPad.</p></div>
       <div class="card"><h3><span class="em">⬆️</span>Updates itself</h3>
-        <p>It notices a newer version, downloads it and asks Android to install it. No reinstalling
-           by hand.</p></div>
+        <p>It says when there is a newer version, downloads it and asks Android to install it.
+           Settings&nbsp;&rarr;&nbsp;Updates looks whenever you ask.</p></div>
       <div class="card"><h3><span class="em">🔕</span>Never polls</h3>
         <p>It asks a speaker what is playing when you open the page or press refresh, and at no
            other time.</p></div>
       <div class="card"><h3><span class="em">🩺</span>Says what went wrong</h3>
-        <p>One button runs the whole search and reports what answered, what didn't, and the last
-           crash if there was one.</p></div>
+        <p>Settings&nbsp;&rarr;&nbsp;Diagnostics reports what answered and what didn’t, and saves it
+           with the app’s log as a text file you can send on.</p></div>
     </div>
   </div>
 </section>
@@ -369,7 +361,7 @@
   <div class="wrap">
     MusicD Share Card · MIT licence · © 2026 Lewis Menzies (Music Duck / MusicD) ·
     <a href="https://github.com/meltface-80/MusicD-Share-Card">github.com/meltface-80/MusicD-Share-Card</a><br>
-    Album text is from Wikipedia under CC&nbsp;BY-SA. Manrope is under the SIL Open Font License&nbsp;1.1.
+    Album text is from Wikipedia under CC&nbsp;BY-SA. Manrope and Young Serif are under the <a href="fonts/OFL.txt">SIL Open Font License&nbsp;1.1</a>.
   </div>
 </footer>
 

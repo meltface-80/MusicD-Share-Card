@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// @ts-check
+/*
+ * The pictures of the app in the README and on the project page: the real page, in
+ * a phone-sized browser, with records nobody made.
+ *
+ *   node tools/screenshots.js     rewrites docs/screenshots/
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { SERVICES, start } from "../test/page/support.js";
+
+const OUT = fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
+const SIZE = { width: 412, height: 915 };
+const EDGE = 12;
+
+/** [album, artist, year, ground, ink, the shape on its sleeve] */
+const RECORDS = /** @type {[string, string, string, string, string, string][]} */ ([
+  ["Harbour Lights", "The Night Ferries", "1994", "#16324f", "#f2c14e", "moon"],
+  ["Small Weather", "Ada Quill", "2011", "#e8dcc4", "#b5482f", "bars"],
+  ["Glass Orchard", "Marrow Lane", "2003", "#2f4a3a", "#e9e4d0", "rings"],
+  ["Long Way Down the Hall", "Tin Parade", "1987", "#c8553d", "#1d1a26", "steps"],
+  ["Paper Satellites", "Osk", "2019", "#221d3a", "#ef8354", "moon"],
+  ["Every Other Sunday", "The Low Roads", "1979", "#d9a441", "#3b2314", "rings"],
+  ["Salt and Static", "Vera Nought", "2024", "#0f1f24", "#6fd3c7", "bars"],
+  ["Slow Machines", "Kestrel Avenue", "1998", "#8d99ae", "#1b2431", "steps"],
+  ["Nine Green Doors", "Hollis & Wren", "2008", "#3d5a3c", "#f4f1de", "moon"]
+]);
+
+/** @type {Record<string, (ink: string) => string>} */
+const SHAPES = {
+  moon: (ink) => `<circle cx="300" cy="210" r="120" fill="${ink}"/>` +
+    [330, 372, 408, 438].map((y, i) => `<rect x="${110 + i * 34}" y="${y}" width="${380 - i * 68}" height="14" fill="${ink}" opacity="${0.8 - i * 0.18}"/>`).join(""),
+  bars: (ink) => [90, 170, 250, 330, 410, 490].map((x, i) =>
+    `<rect x="${x}" y="${120 + ((i * 97) % 190)}" width="34" height="${340 - ((i * 97) % 190)}" fill="${ink}" opacity="${1 - i * 0.12}"/>`).join(""),
+  rings: (ink) => [230, 180, 130, 80, 34].map((r, i) =>
+    `<circle cx="340" cy="330" r="${r}" fill="none" stroke="${ink}" stroke-width="${8 + i * 3}"/>`).join(""),
+  steps: (ink) => [0, 1, 2, 3, 4].map((i) =>
+    `<rect x="${80 + i * 88}" y="${430 - i * 78}" width="88" height="${90 + i * 78}" fill="${ink}" opacity="${0.35 + i * 0.16}"/>`).join("")
+};
+
+/** @param {number} n */
+function sleeve(n) {
+  const [, , , ground, ink, shape] = RECORDS[n];
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">' +
+    `<rect width="600" height="600" fill="${ground}"/>${SHAPES[shape](ink)}</svg>`;
+}
+
+/** @param {number} n */
+const art = (n) => `/api/art?u=${n}`;
+
+/** @param {number} n @param {string} uid @param {string} name @param {string} source */
+function room(n, uid, name, source) {
+  const [album, artist] = RECORDS[n];
+  return { uid, name, source, playing: true, album, artist, art: art(n) };
+}
+
+const ROOMS = [
+  room(0, "roon:1", "Living room", "Roon"), room(5, "sonos:2", "Kitchen", "Sonos"),
+  room(6, "lyrion:3", "Study", "Lyrion"), room(3, "upnp:4", "Garden", "UPnP"),
+  { uid: "sonos:5", name: "Hall", source: "Sonos", playing: false }
+];
+
+/** @param {string} id @param {string} name @param {boolean} enabled @param {object} [more] */
+const choice = (id, name, enabled, more) => ({ id, name, enabled, ...more });
+const ON = ["qobuz", "tidal", "spotify", "bandcamp"];
+const SETTINGS = {
+  services: SERVICES.map(([id, name]) => choice(id, name, ON.includes(id))),
+  reviews: [
+    choice("wikipedia", "Wikipedia", true, { kind: "album" }), choice("pitchfork", "Pitchfork", true, { kind: "album" }),
+    choice("allmusic", "AllMusic", true, { kind: "album" }), choice("wikipediaArtist", "Wikipedia", false, { kind: "artist" }),
+    choice("allmusicArtist", "AllMusic", false, { kind: "artist" })
+  ],
+  zones: [...ROOMS.map((r) => choice(r.uid, r.name, true, { source: r.source })),
+    choice("sonos:1", "Living room", false, { source: "Sonos" }),
+    choice("android:this", "This device", true, { source: "Android" })]
+};
+
+const [album, artist] = RECORDS[0];
+const WHY = ["Because you played The Night Ferries", "Similar to Tin Parade", "Reviewed by Pitchfork", "Reviewed by NME", "New this week"];
+const house = {
+  here: { playing: false },
+  full: { choose: true, rooms: ROOMS },
+  on: ON,
+  setup: { version: "1.0.32" },
+  extras: {
+    release: "1994-10-17", genres: ["Dream Pop", "Indie Rock"], score: 8.7, isBestNewMusic: true,
+    reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
+    bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
+      "in a boathouse, with the tide audible under most of its songs, and is named after the last thing the " +
+      "band saw on the way home each night."
+  },
+  /** @param {string} _ @param {URL} u */
+  answer(_, u) {
+    /** @type {Record<string, any>} */
+    const own = {
+      "/api/settings": { json: SETTINGS },
+      "/api/zones": { json: { selected: null, zones: ROOMS } },
+      "/api/webhooks": { json: { webhooks: [{ id: "1", name: "Now playing", masked: "discord.com/api/webhooks/…" }], mayConfigure: true } },
+      "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
+        ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/",
+          review: "https://www.allmusic.com/x", reviewName: "AllMusic" })) } },
+      "/api/new": { json: { picks: RECORDS.map((r, n) =>
+        ({ album: r[0], artist: r[1], released: "2026-12-18", why: WHY[n % WHY.length], art: art(n) })) } }
+    };
+    if (u.pathname === "/api/art") return { text: sleeve(Number(u.searchParams.get("u"))), type: "image/svg+xml" };
+    if (u.searchParams.get("zone") !== "roon:1") return own[u.pathname];
+    return u.pathname !== "/api/now-playing" ? own[u.pathname] : { json: {
+      playing: true, album, artist, source: "Roon", art: art(0), notices: [], grant: false, canQueue: true,
+      zone: { uid: "roon:1", name: "Living room", source: "Roon" }
+    } };
+  }
+};
+
+const app = await start();
+const page = await app.open(house, { size: SIZE, context: { deviceScaleFactor: 2 } });
+
+/** A picture down to the last thing on the screen, and no further. @param {string} name @param {string} last */
+async function shot(name, last) {
+  await page.waitForTimeout(400);
+  const bottom = await page.locator(last).last().evaluate((/** @type {Element} */ e) => e.getBoundingClientRect().bottom);
+  await page.screenshot({ path: path.join(OUT, name + ".jpg"), type: "jpeg", quality: 88,
+    clip: { x: 0, y: 0, width: SIZE.width, height: Math.min(SIZE.height, Math.ceil(bottom) + EDGE) } });
+}
+
+/** @param {string} row @param {string} ready @param {string} [name] */
+async function setting(row, ready, name = row) {
+  await page.click("#settings-" + row);
+  await page.waitForSelector(ready);
+  await shot(name, "#stage");
+  await page.click("#set-back, #wh-back");
+}
+
+await page.waitForSelector(".room-grid");
+await shot("rooms", "#stage");
+await page.click(".room >> nth=0");
+await page.waitForSelector(".sim-row");
+await page.waitForFunction(() => document.querySelectorAll("#links a").length > 5);
+await shot("app", "#similar");
+const card = await page.$eval("#stage > img", async (/** @type {HTMLImageElement} */ img) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  canvas.getContext("2d")?.drawImage(img, 0, 0);
+  return canvas.toDataURL("image/jpeg", 0.9);
+});
+fs.writeFileSync(path.join(OUT, "card.jpg"), Buffer.from(card.split(",")[1], "base64"));
+
+await page.click("#settings");
+await page.waitForSelector("#settings-updates");
+await shot("settings", "#stage");
+await setting("zones", ".set-toggle");
+await setting("services", ".set-toggle");
+await setting("reviews", ".set-toggle");
+await setting("webhooks", "#wh-url");
+await page.click("#tab-new");
+await page.waitForSelector(".newtile");
+await shot("discover", ".newtile");
+
+if (page.faults.length) throw new Error(page.faults.join("\n"));
+await app.stop();
+console.log(`wrote ${fs.readdirSync(OUT).length} pictures to docs/screenshots`);

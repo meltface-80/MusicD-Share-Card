@@ -5,13 +5,15 @@ https://meltface-80.github.io/MusicD-Share-Card/
 An Android app that makes a share card for whatever you're playing, and posts it
 wherever you want it.
 
-![A share card: cover, title, artist, release year, Pitchfork score and a short description from Wikipedia](docs/screenshots/card.jpg)
+![A share card: the cover with its Pitchfork score, the release date, the title, the artist, two genres and a few lines about the record](docs/screenshots/card.jpg)
+
+The pictures here are the app's own screens, with made-up records.
 
 ## What it does
 
 Open it and you get a card for the record that's on: cover, title, artist, release
-date, a short description from **Wikipedia** and a **Pitchfork** score where there is
-one. Then copy it and paste it anywhere, or post it to Discord with a webhook.
+date, genres, a short description from **Wikipedia** and a **Pitchfork** score where
+there is one. Then copy it and paste it anywhere, or post it to Discord with a webhook.
 
 Under the card it links out to what's been written about the record —
 **Wikipedia**, **Pitchfork** and **AllMusic** — and, if you ask for them, to the
@@ -21,7 +23,7 @@ Everything fits one screen — card, buttons, links, suggestions — and the pag
 does not scroll. The card stays put until you press **Refresh**; leaving the app
 and coming back does not throw it away.
 
-<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, a Download button, one row of links — Wikipedia, AllMusic, Wikipedia artist, AllMusic artist, then the streaming services — and three suggestions">
+<img src="docs/screenshots/app.jpg" width="360" alt="The app: the card, the room it is playing in, Copy image and a Discord button, links to read about it and to hear it, and three suggestions">
 
 ## Discover
 
@@ -58,9 +60,12 @@ to paste into its search.
 Under that is the same row of links the card has: the review it came from if it
 came from one, then Wikipedia, AllMusic and the services.
 
+<img src="docs/screenshots/discover.jpg" width="360" alt="Discover: nine sleeves, each with the record, the artist and why it is there">
+
 The screen is remembered for an hour, so switching tabs costs nothing.
 **Refresh** asks again, and on this tab it refreshes this tab.
 
+## Where it finds the music
 
 It works out what's playing by asking whoever actually knows:
 
@@ -127,18 +132,15 @@ Changing any of this from another device asks for a PIN, shown on the app's own
 screen. The device itself never needs it.
 
 <p>
-  <img src="docs/screenshots/settings.jpg" width="330" alt="The settings menu: Services, Reviews, Zones and Webhooks">
-  <img src="docs/screenshots/zones.jpg" width="330" alt="The Zones screen: a switch for each room found, with the source named under it — SR11 and Stereo Fives from Roon, Stereo Fives and TV Speaker from Sonos, WiiM Pro Plus from UPnP">
+  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music app, Reviews, Zones, Webhooks, Updates and Diagnostics">
+  <img src="docs/screenshots/zones.jpg" width="330" alt="The Zones screen: a switch for each room found, with the source named under it">
 </p>
 
 Two sources seeing the same room list it twice, each under its own name, so
 you can choose which one describes it — a Sonos speaker Roon is playing to is
 better described by Roon.
 
-<p>
-  <img src="docs/screenshots/rooms.jpg" width="330" alt="Whatever's playing: a grid of album covers, one per room, with the rooms that are silent listed underneath">
-  <img src="docs/screenshots/picker.jpg" width="330" alt="The room picker open, listing Whatever's playing and each room from Roon, Sonos and UPnP with the source named beside it">
-</p>
+<img src="docs/screenshots/rooms.jpg" width="360" alt="Four rooms playing, each with its cover, and a silent one listed underneath">
 
 ## Install
 
@@ -226,7 +228,7 @@ lookup at all.
 
 Switching any source off stops it being looked up, not just drawn.
 
-<img src="docs/screenshots/reviews.jpg" width="360" alt="The Reviews screen: About the record with Wikipedia, Pitchfork and AllMusic switched on, and About the artist with Wikipedia and AllMusic">
+<img src="docs/screenshots/reviews.jpg" width="360" alt="The Reviews screen: Wikipedia, Pitchfork and AllMusic about the albums, Wikipedia and AllMusic about the artist">
 
 There's no Roon link. Roon has no web player and no link scheme — still an
 open feature request, not an oversight — so there's nothing a tap could go

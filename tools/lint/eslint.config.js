@@ -18,8 +18,8 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: globals.node }
   },
   {
-    // Part of a page test runs in the page.
-    files: ["test/**/*.js"],
+    // Part of these runs in the page.
+    files: ["test/**/*.js", "tools/screenshots.js"],
     languageOptions: {
       ecmaVersion: 2024, sourceType: "module", globals: { ...globals.node, ...globals.browser }
     }
