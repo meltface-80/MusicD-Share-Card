@@ -67,7 +67,7 @@ internal class SpotifyApi(
             return http.newCall(request).execute().use(::read)
         } catch (e: IOException) {
             Log.w(TAG, "$method $path was not answered: ${e.message}")
-            throw SpotifyRefused(SpotifySignIn.NO_ANSWER)
+            throw SpotifyRefused(SpotifySignIn.NO_ANSWER, isPassing = true)
         }
     }
 
@@ -88,7 +88,8 @@ internal class SpotifyApi(
                 answer.code == TOO_MANY -> "Spotify has been asked too often. Try again in a minute."
                 said.isNotEmpty() -> "Spotify refused: $said"
                 else -> "Spotify could not do that (HTTP ${answer.code})."
-            }
+            },
+            isPassing = answer.code >= ITS_FAULT
         )
     }
 
@@ -100,6 +101,7 @@ internal class SpotifyApi(
         private val OK = 200..299
         private const val UNAUTHORISED = 401
         private const val TOO_MANY = 429
+        private const val ITS_FAULT = 500
 
         /** For somebody who has pressed a button and looks at it. */
         private const val PATIENCE_S = 10L

@@ -3,6 +3,25 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.50
+
+- **Search finds everything in your library.** Before, it only looked through the part that had been
+  read so far, and a library of many thousands of albums took ten minutes to read, each time the app
+  was started. Now it is read once and kept on the phone, which takes two or three minutes for ten
+  thousand albums. After that only what changed is asked for. While the first reading goes on it
+  says how far it is.
+- **Clearing the search is quick**, and so is everything else in the tab. Only the sleeves you
+  scroll to are drawn.
+- **Search is kinder about names.** Type *rem* for R.E.M., *acdc* for AC/DC or *whats* for What's.
+- **Focus** keeps the library to what you are in the mood for: genres and styles, decades, and what
+  you saved lately. It says how many albums you have of each. Spotify does not say what kind of
+  music an album is or when it first came out, so MusicBrainz is asked, once for every album. For a
+  library of many thousands that takes half an hour or more, also while you do something else.
+- **Sort** by when you saved it, album, artist, release date or at random. Tap the same one again
+  to turn it round. A reissue goes by the year the album first came out.
+- **Bookmarks** keep a focus and an order under a name, one tap away.
+- The last row of Library and Discover no longer ends up behind the phone's own buttons.
+
 ## 1.0.49
 
 - **Your Spotify library has a tab of its own**, beside Playing and Discover. It holds the albums

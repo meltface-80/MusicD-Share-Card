@@ -12,6 +12,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
+/** The focus a question carries, for Discover and for the library alike. */
+internal fun focusIn(request: Request): Focus =
+    Focus.parse(request.param("with"), request.param("without"), request.param("from"), request.param("to"))
+
 /** The Discover screen. */
 internal class DiscoverRoutes(private val newMusic: NewMusic?) {
 
@@ -25,9 +29,7 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
     fun newMusicRoute(request: Request): Response {
         val engine = newMusic ?: return Json.obj(JSONObject().put("picks", JSONArray()))
         if (request.param("refresh") == "1") engine.forget()
-        val focus = Focus.parse(
-            request.param("with"), request.param("without"), request.param("from"), request.param("to")
-        )
+        val focus = focusIn(request)
         // How many records the page has already: it is answered when there are more, or no more to come.
         val have = request.param("have")?.toIntOrNull() ?: NewMusic.ALL
         val screen = runCatching { engine.screen(focus, have = have) }

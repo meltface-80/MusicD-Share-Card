@@ -6,27 +6,44 @@ import { errorText, getJson } from "../net.js";
 import { claimStage, clearCardRows, selectTab, showNode, spinnerHtml } from "../stage.js";
 import { recall, remember } from "../storage.js";
 import { element, says, tile } from "../tiles.js";
+import { count } from "../focus/choices.js";
 import { signInAgain } from "../settings/spotify.js";
+import { libraryBar } from "./bar.js";
 import { showKept } from "./record.js";
-import { matches } from "./search.js";
+import { currentView, viewQuery } from "./view.js";
 
 /**
  * @typedef {import("../state.js").Pick & { uri: string, isPlaylist: boolean }} Kept
- * @typedef {{ items: Kept[], total: number, next: number | null, signIn?: boolean }} Part
+ *
+ * @typedef {object} Part what the server answers with
+ * @property {Kept[]} items
+ * @property {number} matches how many there are in this view, of which these are some
+ * @property {string} note what there is to say about them
+ * @property {boolean} more whether this view will change, and `have` is what to wait with for that
+ * @property {number} have
+ * @property {boolean} [signIn]
  */
 
-const SHELVES = [["albums", "Albums"], ["playlists", "Playlists"]];
 const SHELF_KEY = "sharecard.shelf";
+
+/** How many sleeves are asked for at a time, and how far from the last one the next are. */
+const MANY = 60;
+const AHEAD_PX = 1500;
+const TYPING_MS = 150;
 
 /**
  * @typedef {object} Wall one shelf as it is on the screen, kept so that Back finds it as it was
  * @property {string} shelf
+ * @property {string} query how it is shown, in the words the server is asked with
  * @property {HTMLElement} node
+ * @property {HTMLElement} note
  * @property {Element} grid
  * @property {Element} end
  * @property {HTMLInputElement} search
- * @property {Map<Element, Kept>} tiles
- * @property {number | null} next where the rest of the shelf starts, or null when all of it is here
+ * @property {Map<string, { one: HTMLElement, item: Kept }>} tiles by address, in the order they are shown
+ * @property {number} matches how many there are in all
+ * @property {number} turn which question is the last one, so that an answer to another is let go
+ * @property {boolean} isAdding
  * @property {number} top how far down it was
  */
 
@@ -38,57 +55,125 @@ export function forgetLibrary() {
   wall = null;
 }
 
-/** @param {boolean} force read the library again rather than showing it as it was */
+/** @param {boolean} force have Spotify asked what is new, rather than showing it as it was */
 export async function showLibrary(force) {
   const mine = claimStage();
   clearCardRows();
   selectTab("library");
-  const shelf = recall(SHELF_KEY) || "albums";
-  const isKept = !force && wall?.shelf === shelf;
-  if (!isKept) wall = newWall(shelf);
+  const shelf = recall(SHELF_KEY) === "playlists" ? "playlists" : "albums";
+  const query = viewQuery(currentView(shelf));
+  const typed = wall?.shelf === shelf ? wall.search.value : "";
+  const isKept = !force && wall?.shelf === shelf && wall.query === query;
+  if (!isKept) wall = newWall(shelf, query, typed);
   const here = /** @type {Wall} */ (wall);
+  here.node.firstElementChild?.replaceWith(libraryBar(shelf, here.search, (id) => {
+    remember(SHELF_KEY, id);
+    showLibrary(false);
+  }));
   showNode(here.node);
   stage.scrollTop = here.top;
-  stage.onscroll = () => { if (mine === state.token) here.top = stage.scrollTop; };
-  await fill(mine, here, force);
-}
-
-/** The rest of the shelf, part by part, each drawn as it comes. @param {number} mine @param {Wall} here @param {boolean} force */
-async function fill(mine, here, force) {
-  for (let again = force; here.next !== null; again = false) {
-    /** @type {Part} */
-    let part;
-    try {
-      part = await getJson(`/api/spotify/library?shelf=${here.shelf}&from=${here.next}${again ? "&refresh=1" : ""}`);
-    } catch (e) {
-      if (mine !== state.token) return;
-      errEl.textContent = errorText(e);
-      here.end.replaceChildren(...(here.tiles.size ? [] : [says("Your library could not be read.", "")]));
-      return;
-    }
+  stage.onscroll = () => {
     if (mine !== state.token) return;
-    if (part.signIn) return askToSignIn(here);
-    add(here, part.items);
-    here.next = part.next;
+    here.top = stage.scrollTop;
+    add(mine, here);
+  };
+  let typing = 0;
+  here.search.oninput = () => {
+    clearTimeout(typing);
+    // An empty field is not half a word, so nothing more is to be waited for.
+    typing = window.setTimeout(() => {
+      if (mine !== state.token) return;
+      stage.scrollTop = 0;
+      follow(mine, here, "", MANY);
+    }, here.search.value ? TYPING_MS : 0);
+  };
+  await follow(mine, here, force ? "&refresh=1" : "", Math.max(MANY, here.tiles.size));
+}
+
+/**
+ * What is in the view now, and then whatever changes in it, for as long as the server is still
+ * reading or looking things up. @param {number} mine @param {Wall} here @param {string} asked @param {number} many
+ */
+async function follow(mine, here, asked, many) {
+  const turn = ++here.turn;
+  // What was waited for until now would keep one of the browser's few connections.
+  state.requests?.abort();
+  state.requests = new AbortController();
+  for (let isMore = true; isMore;) {
+    const part = await fetchPart(mine, here, turn, `${asked}&many=${many}`);
+    if (!part) return;
+    if (asked.startsWith("&have") && here.tiles.size > many) {
+      // More were scrolled to while it was waited for, and are not to be taken away again.
+      asked = "";
+    } else {
+      draw(here, part, 0);
+      // Somebody at the end of what there was does not have to scroll for the rest.
+      add(mine, here);
+      isMore = part.more;
+      asked = `&have=${part.have}`;
+    }
+    many = Math.max(MANY, here.tiles.size);
   }
-  sayHowMany(here);
+  sayIfNone(here);
 }
 
-/** @param {Wall} here @param {Kept[]} items */
-function add(here, items) {
-  const tiles = items.map((item) => {
-    const one = tile(item, item.isPlaylist ? item.released || "" : "", () => showKept(item));
-    here.tiles.set(one, item);
-    return one;
-  });
-  here.grid.append(...tiles);
-  find(here);
+/** The next ones, when the last ones are nearly in sight. @param {number} mine @param {Wall} here */
+async function add(mine, here) {
+  const isNear = stage.scrollHeight - stage.scrollTop - stage.clientHeight < AHEAD_PX;
+  if (!isNear || here.isAdding || here.tiles.size >= here.matches) return;
+  here.isAdding = true;
+  const at = here.tiles.size;
+  const part = await fetchPart(mine, here, here.turn, `&at=${at}&many=${MANY}`);
+  here.isAdding = false;
+  if (part && here.tiles.size === at) draw(here, part, at);
 }
 
-/** @param {string} shelf @returns {Wall} */
-function newWall(shelf) {
-  const node = element('<div class="newwall"><div class="newgrid"></div><div class="newwall-end"></div></div>');
-  const [grid, end] = node.children;
+/** @param {number} mine @param {Wall} here @param {number} turn @param {string} more @returns {Promise<Part | null>} */
+async function fetchPart(mine, here, turn, more) {
+  const typed = here.search.value.trim();
+  const view = [`shelf=${here.shelf}`, here.query, typed && `find=${encodeURIComponent(typed)}`].filter(Boolean).join("&");
+  const isWanted = () => mine === state.token && turn === here.turn;
+  try {
+    /** @type {Part} */
+    const part = await getJson(`/api/spotify/library?${view}${more}`, { signal: state.requests?.signal });
+    if (!isWanted()) return null;
+    if (!part.signIn) return part;
+    askToSignIn(here);
+  } catch (e) {
+    if (!isWanted()) return null;
+    errEl.textContent = errorText(e);
+    if (!here.tiles.size) here.end.replaceChildren(says("Your library could not be read.", ""));
+  }
+  return null;
+}
+
+/** These from place [at] on, with the sleeves that are there already. @param {Wall} here @param {Part} part @param {number} at */
+function draw(here, part, at) {
+  const before = here.tiles;
+  if (!at) here.tiles = new Map();
+  const isDated = here.query.includes("sort=released");
+  for (const item of part.items) {
+    const was = before.get(item.uri);
+    const line = item.isPlaylist ? item.released || "" : isDated ? (item.released || "").slice(0, 4) : "";
+    const one = was && was.item.released === item.released ? was.one : tile(item, line, () => showKept(item));
+    here.tiles.set(item.uri, { one, item });
+  }
+  const wanted = [...here.tiles.values()].map(({ one }) => one);
+  // Those in their place are left alone: a finger may be on one.
+  const changed = wanted.findIndex((one, n) => one !== here.grid.children[n]);
+  const same = changed < 0 ? wanted.length : changed;
+  while (here.grid.children.length > same) here.grid.lastElementChild?.remove();
+  here.grid.append(...wanted.slice(same));
+  here.matches = part.matches;
+  here.note.textContent = part.note;
+  if (wanted.length) here.end.replaceChildren();
+}
+
+/** @param {string} shelf @param {string} query @param {string} typed @returns {Wall} */
+function newWall(shelf, query, typed) {
+  const node = element('<div class="newwall"><div></div><p class="newwall-note" role="status"></p>' +
+    '<div class="newgrid"></div><div class="newwall-end"></div></div>');
+  const [, note, grid, end] = /** @type {HTMLCollectionOf<HTMLElement>} */ (node.children);
   end.innerHTML = spinnerHtml("Reading your library…");
   const search = document.createElement("input");
   search.className = "library-search";
@@ -96,42 +181,18 @@ function newWall(shelf) {
   search.placeholder = "Search";
   search.setAttribute("aria-label", "Search your library");
   search.autocomplete = "off";
-  /** @type {Wall} */
-  const made = { shelf, node, grid, end, search, tiles: new Map(), next: 0, top: 0 };
-  search.oninput = () => find(made);
-  node.prepend(bar(shelf, search));
-  return made;
-}
-
-/** @param {string} shelf @param {HTMLInputElement} search */
-function bar(shelf, search) {
-  const row = document.createElement("div");
-  row.className = "focusbar library-bar";
-  for (const [id, name] of SHELVES) {
-    const pill = button("focus-pill" + (id === shelf ? " on" : ""), name);
-    pill.setAttribute("aria-pressed", String(id === shelf));
-    pill.onclick = () => {
-      remember(SHELF_KEY, id);
-      showLibrary(false);
-    };
-    row.append(pill);
-  }
-  row.append(search);
-  return row;
-}
-
-/** Leaves only what was searched for. @param {Wall} here */
-function find(here) {
-  const wanted = matches(here.search.value);
-  for (const [one, item] of here.tiles) one.classList.toggle("hidden", !wanted(item));
-  if (here.next === null) sayHowMany(here);
+  search.value = typed;
+  // The keyboard is in the way of what it found.
+  search.onkeydown = (e) => { if (e.key === "Enter") search.blur(); };
+  return { shelf, query, node, note, grid, end, search, tiles: new Map(), matches: 0, turn: 0,
+    isAdding: false, top: 0 };
 }
 
 /** @param {Wall} here */
-function sayHowMany(here) {
-  const isNone = !here.grid.querySelector(":scope > :not(.hidden)");
-  const why = here.tiles.size ? "Nothing in your library is called that." : "Nothing is saved here yet.";
-  here.end.replaceChildren(...(isNone ? [says(why, "")] : []));
+function sayIfNone(here) {
+  const why = here.search.value.trim() ? "Nothing in your library is called that."
+    : count(currentView(here.shelf).focus) ? "None of your albums are in this focus." : "Nothing is saved here yet.";
+  here.end.replaceChildren(...(here.tiles.size ? [] : [says(why, "")]));
 }
 
 /** Signed in before there was a library here, so Spotify has to ask once more. @param {Wall} here */

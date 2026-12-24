@@ -32,6 +32,8 @@
 /* A wall of sleeves is the screen itself, so it has no frame around it. */
 .stage.grid-full {
   flex: 1 1 auto;
+  /* As tall as what is in it: a bar only stays on top, and room is only left below, within that. */
+  align-items: flex-start;
   padding: 0 0 env(safe-area-inset-bottom);
   border: 0;
   border-radius: 0;

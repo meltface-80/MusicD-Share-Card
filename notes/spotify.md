@@ -41,8 +41,8 @@ The owner wanted both, and chooses in Settings.
 ## Its devices as rooms
 
 The owner's FiiO R7 runs Spotify's app. It answers no search of the network and need not be steered
-from the phone, so only Spotify knows what it plays. `SpotifySource` is written from the
-documentation, and has not been seen with a real device.
+from the phone, so only Spotify knows what it plays. Seen on the owner's phone with 1.0.49: it is
+listed, and takes pause and play.
 
 - `GET /me/player/devices` lists what Spotify is open on. Some models are left out of it, and
   `GET /me/player` names the one that is playing whatever it is, so both are asked.
@@ -59,7 +59,7 @@ documentation, and has not been seen with a real device.
 ## Its buttons
 
 The owner chose them from a list: play, pause and skip, another device, and play now. Written from
-the documentation like the rest, and not yet seen with a real account.
+the documentation like the rest. Pause and play have been seen to work with the FiiO R7.
 
 - They are drawn only when Spotify plays the record on the card, by both names. On another record
   they would act on something nobody is looking at.
@@ -77,16 +77,14 @@ the documentation like the rest, and not yet seen with a real account.
 
 ## The library
 
-The owner asked to save to it and to choose and play from it. Written from the documentation, and
-not yet seen with a real account.
+The owner asked to save to it and to choose and play from it, and then for Mandarin's focus,
+bookmarks and orders. Theirs has far more than ten thousand albums, and everything here is
+measured by that.
 
 - It takes permissions the first sign-ins did not ask for, and refreshing one never adds any. So
   what was allowed is kept (`SpotifyState.scope`), and without it the page offers the sign-in
   again. Everything else goes on working.
 - Spotify leaves the scope out of its answer when all that was asked for is allowed.
-- Fifty at a time is all it gives. The page asks for the next part when it has drawn the last, and
-  searches what it has. An hour is how long a part is kept, and going on through a shelf never
-  starts it over.
 - An album in the library carries its address, so playing, adding and saving need no search and
   cannot find another record of that name. A name alone is still looked for.
 - The heart is left out when Spotify does not say whether the album is saved. Without the
@@ -94,6 +92,37 @@ not yet seen with a real account.
 - It is somebody's own collection. The tab is on the phone alone, and the route wants the PIN from
   anybody else.
 - Only albums are saved from here. A playlist's list of songs is not read.
+
+### Reading and keeping it
+
+- Fifty at a time is all Spotify gives, in 1.3 to 2.7 seconds. 1.0.49 read one part after the other
+  while the tab was open and again at every start: ten minutes, and search saw only what had come.
+  `LibraryShelf` reads three at once behind the screens, which takes a third of that.
+- An app like the owner's may ask less often than a shop's, and nobody says how often. Three at
+  once has not been seen with the real Spotify. A refusal ends the reading for a minute, so that the
+  buttons under the card are not refused with it.
+- It is kept in `library/albums.tsv`, a line to an album and added to while it is read, so a reading
+  that was cut off goes on. `FileCacheStore` writes a whole shelf for each entry, which is no good
+  for thousands.
+- Afterwards the first part and the last album are asked for. What is new is on top. When the last
+  is not in its place something was taken out, and halving finds it in some fourteen questions.
+- Playlists come in the person's own order, so nothing can be told from a part. They are few, and
+  read anew.
+- The server searches, narrows and sorts, and the page asks for sixty at a time. It had all of them
+  on the page before, and clearing the search showed every one again.
+- While there is more to come, the page asks with `have` and is answered when something changed.
+
+### Focus and dates
+
+- Spotify gives apps like this one no genres, and a reissue has the date of the reissue.
+  `LibraryFiling` asks MusicBrainz, forty albums to a question, starting with the reissues. Nothing
+  is asked until somebody opens Focus or sorts by release date.
+- It leaves a second between questions. MusicBrainz answers one at a time, and a card may want one.
+- `library/music.tsv` keeps what was found. An album nobody has tagged is asked about again after
+  ninety days.
+- While albums are still being looked up, those nothing is known of are left out of a focus.
+- How often an album was played, and in what quality it is, are not to be had from Spotify.
+- Both files are left out of backups, and gone when Spotify is disconnected.
 
 ## Hearing the last song
 

@@ -19,6 +19,16 @@ const PLAYLISTS = [{ uri: "spotify:playlist:p1", album: "Drive <home>", artist: 
   isPlaylist: true, saved: true }];
 
 /**
+ * What the server answers with, of all these. It looks for what was typed in the names, letter by letter.
+ * @param {URL} u @param {any[]} all @param {any} [more]
+ */
+function found(u, all, more) {
+  const [at, many] = ["at", "many"].map((name) => Number(u.searchParams.get(name)));
+  const some = all.filter((one) => one.album.includes(u.searchParams.get("find") || ""));
+  return { items: some.slice(at, at + many), matches: some.length, total: all.length, note: "", more: false, have: 1, ...more };
+}
+
+/**
  * The page over a library, keeping what it was told to do.
  * @param {any} [at] `account`, `part` for an answer of the library's own, `on` for a command's
  * @param {any} [options]
@@ -40,8 +50,7 @@ async function open(at = {}, options = {}) {
     if (what !== "spotify/library") return undefined;
     const own = await is.part?.(u);
     if (own) return own;
-    const items = u.searchParams.get("shelf") === "playlists" ? PLAYLISTS : ALBUMS;
-    return { json: { items, total: items.length, next: null } };
+    return { json: found(u, u.searchParams.get("shelf") === "playlists" ? PLAYLISTS : ALBUMS) };
   } }, options);
   await page.waitForSelector("#stage > img");
   return { page, sent, is };
@@ -81,64 +90,155 @@ test("albums and playlists are a wall each, and the one looked at is remembered"
   await page.waitForSelector("#stage > img");
   await openTab(page);
   assert.deepEqual(await names(page), ["Drive <home>"]);
-  assert.equal(readings().length, 2, "neither is read twice");
 });
 
-test("search finds any part of a name or an act, without accents", async () => {
+test("the server is asked for what was typed, once a word is typed, and clearing it brings all back", async () => {
   const { page } = await open();
   await openTab(page);
-  const found = [["youth", ["Goo", "Dirty"]], ["YOUTH goo", ["Goo"]], ["bjork", ["Début"]], ["debut", ["Début"]], ["", ["Goo", "Début", "Dirty"]]];
-  for (const [typed, wanted] of found) {
-    await page.fill(".library-search", typed);
-    assert.deepEqual(await names(page), wanted, `"${typed}"`);
-  }
+  app.asked.length = 0;
+  await page.type(".library-search", "Début", { delay: 20 });
+  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 1);
+  assert.deepEqual(await names(page), ["Début"]);
+  assert.deepEqual(readings(), ["GET /api/spotify/library?shelf=albums&find=D%C3%A9but&many=60"]);
+  await page.fill(".library-search", "");
+  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 3);
   await page.fill(".library-search", "zzz");
   await page.waitForSelector("text=Nothing in your library is called that.");
+  assert.equal(await page.locator(".newtile").count(), 0);
+  await page.press(".library-search", "Enter");
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true, "the keyboard is out of the way");
 });
 
-test("a large library is drawn part by part, and what was typed holds for the parts still to come", async () => {
+const MANY = Array.from({ length: 500 }, (_, n) => album("n" + n, "Album " + n, "Act"));
+const scrollTo = (/** @type {any} */ page, /** @type {number} */ top) => page.evaluate((/** @type {number} */ to) => {
+  /** @type {HTMLElement} */ (document.querySelector("#stage")).scrollTop = to;
+}, top);
+const tiles = (/** @type {any} */ page) => page.locator(".newtile").count();
+/** Down to where there are 240 of them. */
+const deep = async (/** @type {any} */ page) => {
+  for (const n of [120, 180, 240]) {
+    await scrollTo(page, 1e6);
+    await page.waitForFunction((/** @type {number} */ is) => document.querySelectorAll(".newtile").length === is, n);
+  }
+};
+
+test("only as many sleeves are drawn as somebody has scrolled to", async () => {
+  const { page } = await open({ part: (/** @type {URL} */ u) => ({ json: found(u, MANY) }) });
+  await openTab(page);
+  assert.equal(await tiles(page), 60);
+  while (await tiles(page) < 500) {
+    const drawn = await tiles(page);
+    await scrollTo(page, 1e6);
+    await page.waitForFunction((/** @type {number} */ n) => document.querySelectorAll(".newtile").length > n, drawn);
+  }
+  assert.deepEqual(await names(page), MANY.map((one) => one.album));
+  await scrollTo(page, 0);
+  await scrollTo(page, 1e6);
+  await pause(100);
+  assert.equal(readings().filter((line) => line.includes("at=480")).length, 1, "and nothing more is asked for at the end");
+  await page.fill(".library-search", "Album 49");
+  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 11);
+  assert.equal(await page.evaluate(() => document.querySelector("#stage")?.scrollTop), 0);
+});
+
+test("somebody at the end of what is read gets the next ones as they come", async () => {
+  /** @type {(value?: unknown) => void} */
+  let go = () => {};
+  const read = new Promise((resolve) => { go = resolve; });
   const { page } = await open({ async part(/** @type {URL} */ u) {
-    const from = Number(u.searchParams.get("from"));
-    if (from) await pause(400);
-    return { json: { items: [ALBUMS[from]], total: 3, next: from < 2 ? from + 1 : null } };
+    if (u.searchParams.has("have")) await read;
+    const isMore = !u.searchParams.has("have") && !u.searchParams.has("at");
+    return { json: found(u, isMore ? MANY.slice(0, 60) : MANY, { more: isMore }) };
   } });
   await openTab(page);
-  assert.deepEqual(await names(page), ["Goo"]);
-  await page.fill(".library-search", "dirty");
-  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 3);
-  assert.deepEqual(await names(page), ["Dirty"]);
-  assert.equal(await page.locator(".newwall-end > *").count(), 0, "nothing turns any more");
+  await scrollTo(page, 1e6);
+  await pause(100);
+  assert.equal(await tiles(page), 60);
+  go();
+  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 120);
 });
 
-test("a library that stops half way says so and keeps what came, and goes on from there", async () => {
-  let isBroken = true;
-  const { page } = await open({ part(/** @type {URL} */ u) {
-    const from = Number(u.searchParams.get("from"));
-    if (from && isBroken) return { status: 400, json: { error: "Spotify did not answer." } };
-    return { json: { items: [ALBUMS[from]], total: 2, next: from ? null : 1 } };
+test("what somebody scrolled to is not taken away when there is news", async () => {
+  /** @type {(value?: unknown) => void} */
+  let go = () => {};
+  const news = new Promise((resolve) => { go = resolve; });
+  const { page } = await open({ async part(/** @type {URL} */ u) {
+    const isNews = u.searchParams.has("have");
+    if (isNews) await news;
+    return { json: found(u, MANY, { more: !isNews && !u.searchParams.has("at"), note: isNews ? "News" : "" }) };
   } });
   await openTab(page);
+  await deep(page);
+  const drawn = await page.evaluateHandle(() => {
+    /** @type {number[]} */
+    const seen = [];
+    new MutationObserver(() => seen.push(document.querySelectorAll(".newtile").length))
+      .observe(/** @type {Element} */ (document.querySelector(".newgrid")), { childList: true });
+    return seen;
+  });
+  go();
+  await pause(300);
+  assert.deepEqual((await drawn.jsonValue()).filter((/** @type {number} */ n) => n < 240), []);
+});
+
+test("while the library is being read it says how far, and what is found grows with it", async () => {
+  /** @type {((value?: unknown) => void)[]} */
+  const go = [];
+  let read = 1;
+  const { page } = await open({ async part(/** @type {URL} */ u) {
+    if (u.searchParams.has("have")) {
+      await new Promise((resolve) => go.push(resolve));
+      read++;
+    }
+    return { json: found(u, ALBUMS.slice(0, read), { more: read < 3, have: read, note: read < 3 ? `Reading: ${read} of 3` : "" }) };
+  } });
+  await openTab(page);
+  await page.waitForSelector("text=Reading: 1 of 3");
+  assert.equal(await page.locator(".newwall-end > *").count(), 0, "nothing turns under what is there");
+  const gone = await page.evaluateHandle(() => {
+    /** @type {string[]} */
+    const seen = [];
+    new MutationObserver((all) => all.forEach((one) => one.removedNodes.forEach((n) => seen.push(n.textContent || ""))))
+      .observe(/** @type {Element} */ (document.querySelector(".newgrid")), { childList: true });
+    return seen;
+  });
+  while (!go.length) await pause(10);
+  go.shift()?.();
+  await page.waitForSelector("text=Reading: 2 of 3");
+  assert.deepEqual(await names(page), ["Goo", "Début"]);
+  assert.deepEqual(await gone.jsonValue(), [], "what is there is not drawn again");
+  await page.fill(".library-search", "Dirty");
+  await page.waitForFunction(() => !document.querySelector(".newtile"));
+  assert.equal(await page.locator("text=Nothing in your library is called that.").count(), 0, "it may still come");
+  assert.equal(await page.textContent("#err"), "", "a question that was let go is no fault");
+  while (go.length < 2) await pause(10);
+  read = 2;
+  go.pop()?.();
+  await page.waitForSelector(".newtile");
+  assert.deepEqual(await names(page), ["Dirty"]);
+  assert.equal(await page.textContent(".newwall-note"), "");
+});
+
+test("a library that cannot be read says why, and is asked for again the next time", async () => {
+  let isBroken = true;
+  const { page } = await open({ part: (/** @type {URL} */ u) =>
+    isBroken ? { status: 400, json: { error: "Spotify did not answer." } } : { json: found(u, ALBUMS) } });
+  await page.click("#tab-library");
   await page.waitForSelector("text=Spotify did not answer.");
-  assert.deepEqual(await names(page), ["Goo"]);
+  await page.waitForSelector("text=Your library could not be read.");
   isBroken = false;
   await page.click("#tab-card");
-  await page.click("#tab-library");
-  await page.waitForSelector("text=Début");
-  assert.deepEqual(await names(page), ["Goo", "Début"]);
+  await openTab(page);
+  assert.equal((await names(page)).length, 3);
 });
 
-test("refresh reads the library again from the start", async () => {
-  const { page } = await open({ part: (/** @type {URL} */ u) => {
-    const from = Number(u.searchParams.get("from"));
-    return { json: { items: [ALBUMS[from]], total: 2, next: from ? null : 1 } };
-  } });
+test("refresh has Spotify asked what is new", async () => {
+  const { page } = await open();
   await openTab(page);
-  await page.waitForSelector("text=Début");
   app.asked.length = 0;
   await page.click("#refresh");
-  await page.waitForSelector("text=Début");
-  assert.deepEqual(readings(), ["GET /api/spotify/library?shelf=albums&from=0&refresh=1",
-    "GET /api/spotify/library?shelf=albums&from=1"], "forgotten once, and not again for each part");
+  await page.waitForSelector(".newtile");
+  assert.deepEqual(readings(), ["GET /api/spotify/library?shelf=albums&refresh=1&many=60"]);
 });
 
 test("an album opens with play now, add and save, each naming that very album", async () => {
@@ -156,23 +256,24 @@ test("an album opens with play now, add and save, each naming that very album", 
   const debut = { album: "Début", artist: "Björk", uri: "spotify:album:debut" };
   assert.deepEqual(sent, [["spotify/play", debut], ["queue", { ...debut, zone: "android:this" }],
     ["spotify/save", { ...debut, saved: false }]]);
-  app.asked.length = 0;
+  await page.route("**/api/spotify/library?**", () => {});
   await page.click("text=Back to Library");
-  await page.waitForSelector(".newtile");
-  assert.equal(readings().length, 1, "what was taken out is not on the wall as it was");
+  await page.waitForSelector("text=Reading your library…");
+  assert.equal(await page.locator(".newtile").count(), 0, "what was taken out is not on the wall as it was");
 });
 
-test("back finds the wall as it was left", async () => {
-  const many = Array.from({ length: 60 }, (_, n) => album("n" + n, "Album " + n, "Act"));
-  const { page } = await open({ part: () => ({ json: { items: many, total: 60, next: null } }) });
+test("back finds the wall as it was left, and what was saved elsewhere since", async () => {
+  const all = [...MANY];
+  const { page } = await open({ part: (/** @type {URL} */ u) => ({ json: found(u, all) }) });
   await openTab(page);
-  await page.evaluate(() => { /** @type {HTMLElement} */ (document.querySelector("#stage")).scrollTop = 900; });
-  await page.click(".newtile >> nth=20");
+  await deep(page);
+  await page.click(".newtile >> nth=170");
   await page.waitForSelector("text=Play now");
+  all.unshift(album("new", "New", "Act"));
   await page.click("text=Back to Library");
-  await page.waitForSelector(".newtile");
-  assert.ok(await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector("#stage")).scrollTop) > 500);
-  assert.equal(readings().length, 1);
+  await page.waitForSelector(".newtile >> text=New");
+  assert.equal(await tiles(page), 240);
+  assert.ok(await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector("#stage")).scrollTop) > 6000);
 });
 
 test("a playlist is played or opened, and there is nothing to look up about it", async () => {

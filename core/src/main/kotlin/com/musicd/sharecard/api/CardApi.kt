@@ -102,6 +102,7 @@ class CardApi(
         "/api/spotify/devices" to readOrWrite(player::devices, player::move),
         "/api/spotify/play" to write(change = player::start),
         "/api/spotify/library" to read(library::read),
+        "/api/spotify/library/genres" to read(library::genres),
         "/api/spotify/save" to write(change = library::save),
         "/api/setup" to read(settings::setup),
         "/api/settings" to readOrWrite(settings::read, settings::write),

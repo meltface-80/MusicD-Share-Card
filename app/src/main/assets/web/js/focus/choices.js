@@ -1,14 +1,14 @@
 // @ts-check
 /*
- * What Discover is narrowed to. A choice is a genre ("jazz") or one style of it
+ * What Discover or the library is narrowed to. A choice is a genre ("jazz") or one style of it
  * ("alt:Shoegaze"), to have or to leave out. A style without a choice of its own
  * goes with its genre; the server reads the two lists by the same rule. The years
  * are two decades, "from" the start of one "to" the end of the other, and 0 is an
- * open end.
+ * open end. The library can also be narrowed to what was saved in the last so many days.
  */
 
 /**
- * @typedef {{ with: string[], without: string[], from: number, to: number }} Focus
+ * @typedef {{ with: string[], without: string[], from: number, to: number, saved?: number }} Focus
  * @typedef {"from" | "to"} End
  * @typedef {"on" | "not" | "off"} Choice
  * @typedef {{ key: string, title: string, styles: string[] }} Genre
@@ -17,8 +17,13 @@
 /** @returns {Focus} */
 export const everything = () => ({ with: [], without: [], from: 0, to: 0 });
 
+/** [days, how that is said] */
+export const SAVED = /** @type {[number, string][]} */ (
+  [[30, "month"], [90, "3 months"], [180, "6 months"], [365, "year"]]);
+
 /** The years are one choice, however many ends they have. @param {Focus} focus */
-export const count = (focus) => focus.with.length + focus.without.length + (focus.from || focus.to ? 1 : 0);
+export const count = (focus) =>
+  focus.with.length + focus.without.length + (focus.from || focus.to ? 1 : 0) + (focus.saved ? 1 : 0);
 
 /** @param {string} key @param {string} [style] */
 const tokenOf = (key, style) => style ? `${key}:${style}` : key;
@@ -72,7 +77,7 @@ export function dated(focus, end, decade) {
 }
 
 /** @param {Focus} a @param {Focus} b */
-export const same = (a, b) => a.from === b.from && a.to === b.to &&
+export const same = (a, b) => a.from === b.from && a.to === b.to && (a.saved || 0) === (b.saved || 0) &&
   sorted(a.with) === sorted(b.with) && sorted(a.without) === sorted(b.without);
 
 /** @param {string[]} tokens */
@@ -88,14 +93,17 @@ function yearsInWords({ from, to }) {
 export function inWords(focus, genres) {
   const name = (/** @type {string} */ t) =>
     t.includes(":") ? t.slice(t.indexOf(":") + 1) : genres.find((g) => g.key === t)?.title || t;
-  return [...focus.with.map(name), ...focus.without.map((t) => "no " + name(t)), yearsInWords(focus)]
+  const saved = SAVED.find(([days]) => days === focus.saved);
+  return [...focus.with.map(name), ...focus.without.map((t) => "no " + name(t)), yearsInWords(focus),
+    saved && `saved in the last ${saved[1]}`]
     .filter(Boolean).join(", ");
 }
 
-/** What to ask the server for records with. @param {Focus} focus */
+/** What to ask the server with. @param {Focus} focus */
 export function asQuery(focus) {
   const asked = {
-    with: focus.with.join(","), without: focus.without.join(","), from: focus.from || "", to: focus.to || ""
+    with: focus.with.join(","), without: focus.without.join(","), from: focus.from || "", to: focus.to || "",
+    saved: focus.saved || ""
   };
   return Object.entries(asked).filter(([, value]) => value)
     .map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&");

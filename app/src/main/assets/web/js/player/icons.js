@@ -1,5 +1,5 @@
 // @ts-check
-/* The pictures on Spotify's buttons, and the buttons that have nothing else on them. */
+/* The pictures on buttons, and the buttons that have nothing else on them. */
 
 const FILLED = 'fill="currentColor"';
 const DRAWN = 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"';
@@ -11,7 +11,8 @@ const ICONS = {
   next: [FILLED, '<path d="M15 5h2v14h-2zM4 5v14l10-7z"/>'],
   speaker: [DRAWN, '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>'],
   heart: [DRAWN, '<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/>'],
-  more: [DRAWN, '<path d="M7 10l5 5 5-5"/>']
+  more: [DRAWN, '<path d="M7 10l5 5 5-5"/>'],
+  ribbon: [DRAWN, '<path d="M7 4h10v16l-5-4-5 4z"/>']
 };
 
 /** @typedef {keyof typeof ICONS} Icon */

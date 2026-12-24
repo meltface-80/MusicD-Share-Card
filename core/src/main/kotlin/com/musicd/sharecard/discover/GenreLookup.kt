@@ -179,30 +179,30 @@ class GenreLookup(
     private fun actId(row: JSONObject): String? =
         row.optJSONArray("artist-credit")?.optJSONObject(0)?.optJSONObject("artist")?.strOrNull("id")
 
-    private companion object {
-        const val TTL_MS = 3L * 24 * 60 * 60_000L
-        const val KEPT = 1024
-        const val MAX_NOTES = 20
+    companion object {
+        private const val TTL_MS = 3L * 24 * 60 * 60_000L
+        private const val KEPT = 1024
+        private const val MAX_NOTES = 20
 
         /** How many records go in one question: half as long an address as is taken, and room for all in the answer. */
-        const val AT_ONCE = 40
+        internal const val AT_ONCE = 40
 
         /** The most rows MusicBrainz gives in one answer. */
-        const val ROWS = 100
+        private const val ROWS = 100
 
-        const val STUDIO_ALBUM = "primarytype:album AND status:official AND NOT secondarytype:" +
+        private const val STUDIO_ALBUM = "primarytype:album AND status:official AND NOT secondarytype:" +
             "(live OR compilation OR demo OR remix OR interview OR spokenword OR audiobook)"
 
         /** What a compilation is credited to. It is no act to discover. */
-        const val NOBODY = "Various Artists"
+        private const val NOBODY = "Various Artists"
 
-        fun encode(known: Known): String = JSONObject()
+        private fun encode(known: Known): String = JSONObject()
             .put("tags", JSONArray(known.tags)).put("title", known.title ?: JSONObject.NULL)
             .put("date", known.released ?: JSONObject.NULL).put("album", known.isAlbum)
             .toString()
 
         /** Null for the bare list of tags an older version wrote. */
-        fun decode(text: String): Known? {
+        private fun decode(text: String): Known? {
             val json = runCatching { JSONObject(text) }.getOrNull() ?: return null
             val tags = json.optJSONArray("tags") ?: return null
             return Known(

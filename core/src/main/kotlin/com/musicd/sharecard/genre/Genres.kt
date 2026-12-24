@@ -1,6 +1,7 @@
 package com.musicd.sharecard.genre
 
 import com.musicd.sharecard.library.Normalize
+import java.util.concurrent.ConcurrentHashMap
 
 /** One broad kind of music, with the styles it opens to. [key] is its name between the page and here. */
 data class Genre(val key: String, val title: String, val styles: List<String>)
@@ -41,12 +42,33 @@ object Genres {
      * it has, and there to the longest style it contains: "melodic techno" is Techno.
      */
     fun place(tag: String): Place? {
+        placed[tag]?.let { return it.place }
+        if (placed.size > MOST_PLACED) placed.clear()
+        return find(tag).also { placed[tag] = Found(it) }
+    }
+
+    /** A library has a few hundred tags, each on hundreds of its albums. */
+    private class Found(val place: Place?)
+    private val placed = ConcurrentHashMap<String, Found>()
+    private const val MOST_PLACED = 5000
+
+    private fun find(tag: String): Place? {
         val words = fold(tag)
         byName[words]?.let { return it }
         val genre = GENRE_WORDS.firstOrNull { it.second.containsMatchIn(words) }?.let { byKey[it.first] }
             ?: return null
         val style = genre.styles.filter { " $words ".contains(" ${fold(it)} ") }.maxByOrNull { it.length }
         return Place(genre, style)
+    }
+
+    /**
+     * Everywhere a record with these [tags] belongs. "Rock" beside "hard rock" says nothing more,
+     * so a genre is dropped where a style of it is.
+     */
+    fun places(tags: List<String>): List<Place> {
+        val places = tags.mapNotNull(::place).distinct()
+        val styled = places.filter { it.style != null }.map { it.genre }.toSet()
+        return places.filter { it.style != null || it.genre !in styled }
     }
 
     /**

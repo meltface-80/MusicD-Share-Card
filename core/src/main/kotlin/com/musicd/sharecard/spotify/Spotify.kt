@@ -2,7 +2,9 @@ package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.discover.GenreLookup
 import okhttp3.OkHttpClient
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -13,6 +15,10 @@ class Spotify(
     /** The address on this phone that Spotify sends the browser back to. */
     val returnTo: () -> String,
     songs: SongWatch = SongWatch.NONE,
+    /** Tells what kind of music somebody's own albums are. By default nobody is asked. */
+    libraryGenres: GenreLookup = GenreLookup({ null }),
+    /** Where the library is written down, or null to keep it in memory. */
+    libraryDir: File? = null,
     accounts: String = "https://accounts.spotify.com",
     api: String = "https://api.spotify.com/v1",
     pause: (Long) -> Unit = Thread::sleep
@@ -26,7 +32,7 @@ class Spotify(
         SpotifyApi(http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0)
     internal val player = SpotifyPlayer(quick)
 
-    internal val library = SpotifyLibrary(web, quick, signIn)
+    internal val library = Library(SpotifyLibrary(web, quick, signIn), libraryGenres, libraryDir, pause = pause)
 
     private val albums = SpotifyAlbums(web)
 
@@ -75,6 +81,7 @@ class Spotify(
 
     internal fun disconnect() {
         signIn.disconnect()
+        library.forget()
         lastSong.stop()
     }
 
