@@ -1,40 +1,22 @@
 package com.musicd.sharecard
 
-import com.musicd.sharecard.upnp.UpnpSource
+import com.musicd.sharecard.upnp.Description
+import com.musicd.sharecard.upnp.QueueServices
+import com.musicd.sharecard.upnp.Renderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * WHAT A RENDERER CAN BE ASKED TO DO, READ OFF ITS OWN DESCRIPTION.
- *
- * Asked for as "explore ways I can add suggestions to other zones… the likes of
- * Spotify, Qobuz and Tidal which are all detected on UPnP zones". The honest
- * answer is that it depends entirely on the box, and it CANNOT BE SETTLED FROM
- * HERE: base UPnP has no queue at all, every real one is a vendor extension,
- * and a device description is the only place it is written down.
- *
- * So this change reports and decides nothing — the repo's own rule, that the
- * report comes before the theory. Three rounds of the Roon queue were spent
- * reasoning about a protocol nobody here could reach; the round that fixed it
- * printed what the Core actually sent and read the answer off the first two
- * lines.
- *
- * The fixtures are the documented shapes: base UPnP, OpenHome (Linn, WiiM,
- * Volumio, BubbleUPnP), Sonos and LinkPlay. NONE HAS BEEN SEEN ON THE WIRE
- * FROM HERE — treat the first real /api/debug as the verification.
+ * What a renderer says it can do, read off its own description. Base UPnP has no
+ * queue; each real one is a maker's own extension: OpenHome (Linn, Volumio,
+ * BubbleUPnP), Sonos or LinkPlay (WiiM).
  */
 class UpnpServicesTest {
 
-    private val source = UpnpSource(
-        soap = com.musicd.sharecard.sonos.SoapClient(okhttp3.OkHttpClient()),
-        http = okhttp3.OkHttpClient(),
-        discover = { emptyList() }
-    )
-
-    private fun describe(services: String, name: String = "A Box"): UpnpSource.Renderer? =
-        source.parseDescription(
+    private fun describe(services: String, name: String = "A Box"): Renderer? =
+        Description.parse(
             """
             <root><device>
               <friendlyName>$name</friendlyName>
@@ -73,10 +55,7 @@ class UpnpServicesTest {
 
     @Test
     fun `a service listed after AVTransport is still reported`() {
-        // The walk used to stop at AVTransport, which was right while its
-        // control URL was the only thing wanted. Left alone it would have made
-        // this report depend on a manufacturer's ordering — and the service
-        // that matters most here, OpenHome's Playlist, is commonly listed last.
+        // OpenHome's Playlist is commonly listed last.
         val r = describe(service(avTransport, "/avt") + service("urn:av-openhome-org:service:Playlist:1"))
         assertTrue(
             "a queue service listed after AVTransport was dropped",
@@ -86,7 +65,6 @@ class UpnpServicesTest {
 
     @Test
     fun `the AVTransport control URL is still the first one, and still resolved`() {
-        // The behaviour this change must not disturb.
         val r = describe(
             service("urn:schemas-upnp-org:service:ConnectionManager:1", "/cm") +
                 service(avTransport, "/upnp/control/rendertransport1")
@@ -103,39 +81,31 @@ class UpnpServicesTest {
 
     @Test
     fun `a service URN is shortened to vendor and name`() {
-        assertEquals("upnp/AVTransport", UpnpSource.shortService(avTransport))
-        assertEquals("openhome/Playlist", UpnpSource.shortService("urn:av-openhome-org:service:Playlist:1"))
-        assertEquals("sonos/Queue", UpnpSource.shortService("urn:schemas-sonos-com:service:Queue:1"))
-        assertEquals("wiimu/PlayQueue", UpnpSource.shortService("urn:schemas-wiimu-com:service:PlayQueue:1"))
+        assertEquals("upnp/AVTransport", QueueServices.shortName(avTransport))
+        assertEquals("openhome/Playlist", QueueServices.shortName("urn:av-openhome-org:service:Playlist:1"))
+        assertEquals("sonos/Queue", QueueServices.shortName("urn:schemas-sonos-com:service:Queue:1"))
+        assertEquals("wiimu/PlayQueue", QueueServices.shortName("urn:schemas-wiimu-com:service:PlayQueue:1"))
     }
 
     @Test
     fun `anything that is not a service URN is printed as it arrived`() {
-        // A report that quietly rewrites what it was given is worse than none.
-        assertEquals("nonsense", UpnpSource.shortService("nonsense"))
-        assertEquals("urn:x:y", UpnpSource.shortService("urn:x:y"))
+        assertEquals("nonsense", QueueServices.shortName("nonsense"))
+        assertEquals("urn:x:y", QueueServices.shortName("urn:x:y"))
     }
 
     // --------------------------------------------------- what it can be asked
 
     @Test
     fun `AVTransport ALONE is reported as no queue, and says what it does instead`() {
-        /*
-         * THE DISTINCTION THIS WHOLE LINE EXISTS FOR. Base UPnP AVTransport
-         * holds ONE uri plus one "next" slot, so sending to it REPLACES what is
-         * playing. "Queue" and "play" are one word apart and a very long way
-         * apart in what they do to a room somebody is listening to — which is
-         * the same rule `RoonBrowse.pickQueueAction` is built from, where
-         * reaching for "the first action" would have hit Play Now.
-         */
-        val verdict = UpnpSource.queueability(listOf(avTransport))
+        // AVTransport holds one address, so sending to it stops what is playing.
+        val verdict = QueueServices.describe(listOf(avTransport))
         assertTrue(verdict, verdict.startsWith("nothing"))
         assertTrue("it must say what AVTransport does instead", verdict.contains("replaces"))
     }
 
     @Test
     fun `OpenHome Playlist is named as a real queue`() {
-        val verdict = UpnpSource.queueability(
+        val verdict = QueueServices.describe(
             listOf(avTransport, "urn:av-openhome-org:service:Playlist:1")
         )
         assertTrue(verdict, verdict.contains("OpenHome Playlist"))
@@ -144,18 +114,18 @@ class UpnpServicesTest {
     @Test
     fun `Sonos and LinkPlay each name their own`() {
         assertTrue(
-            UpnpSource.queueability(listOf("urn:schemas-sonos-com:service:Queue:1"))
+            QueueServices.describe(listOf("urn:schemas-sonos-com:service:Queue:1"))
                 .contains("Sonos Queue")
         )
         assertTrue(
-            UpnpSource.queueability(listOf("urn:schemas-wiimu-com:service:PlayQueue:1"))
+            QueueServices.describe(listOf("urn:schemas-wiimu-com:service:PlayQueue:1"))
                 .contains("LinkPlay")
         )
     }
 
     @Test
     fun `a box listing nothing at all says so rather than guessing`() {
-        val verdict = UpnpSource.queueability(emptyList())
+        val verdict = QueueServices.describe(emptyList())
         assertTrue(verdict, verdict.contains("no AVTransport"))
     }
 
@@ -163,14 +133,8 @@ class UpnpServicesTest {
 
     @Test
     fun `a service carries where its verbs are written down, resolved like any URL`() {
-        /*
-         * THE FIRST PROBE ANSWERED ONE STEP SHORT OF USEFUL. Off a real
-         * network it said "this box advertises wiimu/PlayQueue" and no more —
-         * and a service NAME does not say whether it can append, only replace,
-         * or anything at all. Every UPnP service publishes an SCPD listing its
-         * actions, FROM THE DEVICE, so the next question has an authoritative
-         * answer rather than a reverse-engineered one.
-         */
+        // A service's name does not say whether it can append or only replace.
+        // Its SCPD lists every action it takes.
         val r = describe(
             service(avTransport, "/avt", "/AVTransport/scpd.xml") +
                 service("urn:schemas-wiimu-com:service:PlayQueue:1", "/pq", "PlayQueue1.xml")
@@ -182,16 +146,13 @@ class UpnpServicesTest {
 
     @Test
     fun `only a service that holds a queue is asked for its verbs`() {
-        // A description lists half a dozen and the other four hold no queue,
-        // so a report that fetched every SCPD would cost six GETs to answer a
-        // question about one. The list that decides what is REPORTED and the
-        // list that decides what is ASKED are the same list.
-        assertTrue(UpnpSource.isQueueService("urn:schemas-wiimu-com:service:PlayQueue:1"))
-        assertTrue(UpnpSource.isQueueService("urn:av-openhome-org:service:Playlist:1"))
-        assertTrue(UpnpSource.isQueueService("urn:schemas-sonos-com:service:Queue:1"))
-        assertFalse(UpnpSource.isQueueService(avTransport))
-        assertFalse(UpnpSource.isQueueService("urn:schemas-upnp-org:service:RenderingControl:1"))
-        assertFalse(UpnpSource.isQueueService("urn:schemas-tencent-com:service:QPlay:1"))
+        // Each one asked costs a request.
+        assertTrue(QueueServices.isQueue("urn:schemas-wiimu-com:service:PlayQueue:1"))
+        assertTrue(QueueServices.isQueue("urn:av-openhome-org:service:Playlist:1"))
+        assertTrue(QueueServices.isQueue("urn:schemas-sonos-com:service:Queue:1"))
+        assertFalse(QueueServices.isQueue(avTransport))
+        assertFalse(QueueServices.isQueue("urn:schemas-upnp-org:service:RenderingControl:1"))
+        assertFalse(QueueServices.isQueue("urn:schemas-tencent-com:service:QPlay:1"))
     }
 
     @Test
@@ -212,28 +173,20 @@ class UpnpServicesTest {
         """.trimIndent()
         assertEquals(
             listOf("CreateQueue", "AppendQueue", "PlayQueueWithIndex"),
-            UpnpSource.parseActions(scpd)
+            QueueServices.actions(scpd)
         )
     }
 
     @Test
     fun `an SCPD that is not readable is an empty list, never a throw`() {
-        // A box that will not answer costs its own line and nothing else.
-        assertEquals(emptyList<String>(), UpnpSource.parseActions(""))
-        assertEquals(emptyList<String>(), UpnpSource.parseActions("not xml at all"))
-        assertEquals(emptyList<String>(), UpnpSource.parseActions("<scpd></scpd>"))
+        assertEquals(emptyList<String>(), QueueServices.actions(""))
+        assertEquals(emptyList<String>(), QueueServices.actions("not xml at all"))
+        assertEquals(emptyList<String>(), QueueServices.actions("<scpd></scpd>"))
     }
 
     // ------------------------------------------------- and what to put in it
 
-    /*
-     * A WiiM Pro Plus published all thirty-four of these off a real network.
-     * The two that matter are AppendQueue and AppendTracksInQueue: a queue
-     * that can be APPENDED to is one a suggestion can join without stopping
-     * what somebody is listening to, which is the distinction this whole
-     * feature turns on. ReplaceQueue sitting beside them is the proof the
-     * device draws it too.
-     */
+    /** A few of the actions a WiiM Pro Plus publishes. */
     private val playQueueScpd = """
         <scpd xmlns="urn:schemas-upnp-org:service-1-0">
           <actionList>
@@ -270,7 +223,7 @@ class UpnpServicesTest {
 
     @Test
     fun `the verbs that ADD a record are the ones signed`() {
-        val signed = UpnpSource.parseSignatures(playQueueScpd)
+        val signed = QueueServices.signatures(playQueueScpd)
         assertEquals(
             listOf(
                 "AppendQueue(in QueueContext)",
@@ -282,15 +235,8 @@ class UpnpServicesTest {
 
     @Test
     fun `setting a loop mode is not one of them, and neither is replacing`() {
-        /*
-         * A service can publish thirty-four actions and printing every
-         * argument of every one buries the answer rather than giving it. And
-         * REPLACE is deliberately not here: it is the verb that stops what
-         * somebody is listening to, so it must never be the one this app
-         * reaches for by accident — the rule RoonBrowse.pickQueueAction exists
-         * for, one protocol over.
-         */
-        val signed = UpnpSource.parseSignatures(playQueueScpd)
+        // Replacing stops what is playing, so it is never offered as an answer.
+        val signed = QueueServices.signatures(playQueueScpd)
         assertTrue(signed.none { it.startsWith("SetQueueLoopMode") })
         assertTrue(signed.none { it.startsWith("ReplaceQueue") })
         assertTrue(signed.none { it.startsWith("CreateQueue") })
@@ -298,30 +244,28 @@ class UpnpServicesTest {
 
     @Test
     fun `it is a rule rather than a list, because the next box names them differently`() {
-        assertTrue(UpnpSource.worthSigning("AppendTracksInQueueEx"))
-        assertTrue(UpnpSource.worthSigning("Insert"))
-        assertTrue(UpnpSource.worthSigning("AddURIToQueue"))
-        assertTrue(UpnpSource.worthSigning("GetQueueOnline"))
-        assertFalse(UpnpSource.worthSigning("UserLogin"))
-        assertFalse(UpnpSource.worthSigning("SetRating"))
-        assertFalse(UpnpSource.worthSigning("TakePlayControl"))
+        assertTrue(QueueServices.worthSigning("AppendTracksInQueueEx"))
+        assertTrue(QueueServices.worthSigning("Insert"))
+        assertTrue(QueueServices.worthSigning("AddURIToQueue"))
+        assertTrue(QueueServices.worthSigning("GetQueueOnline"))
+        assertFalse(QueueServices.worthSigning("UserLogin"))
+        assertFalse(QueueServices.worthSigning("SetRating"))
+        assertFalse(QueueServices.worthSigning("TakePlayControl"))
     }
 
     @Test
     fun `an argument with no direction is still named`() {
-        // Lenient like every other parser here: a field missing costs its own
-        // detail and never the line it is on.
         val scpd = """
             <scpd><actionList><action><name>AppendQueue</name>
               <argumentList><argument><name>QueueContext</name></argument></argumentList>
             </action></actionList></scpd>
         """.trimIndent()
-        assertEquals(listOf("AppendQueue(QueueContext)"), UpnpSource.parseSignatures(scpd))
+        assertEquals(listOf("AppendQueue(QueueContext)"), QueueServices.signatures(scpd))
     }
 
     @Test
     fun `an action with no arguments at all reads as taking none`() {
         val scpd = "<scpd><actionList><action><name>BrowseQueue</name></action></actionList></scpd>"
-        assertEquals(listOf("BrowseQueue()"), UpnpSource.parseSignatures(scpd))
+        assertEquals(listOf("BrowseQueue()"), QueueServices.signatures(scpd))
     }
 }

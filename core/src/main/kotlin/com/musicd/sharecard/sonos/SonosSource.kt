@@ -7,27 +7,21 @@ import com.musicd.sharecard.source.Source
 import com.musicd.sharecard.source.ZoneRef
 
 /**
- * Sonos, behind the common source interface.
+ * Sonos as a [Source], over [Household].
  *
- * [Household] does the work and is unchanged — this is the adapter that lets a
- * speaker sit alongside a Roon Core and a DLNA renderer as peers rather than as
- * the thing the whole app is shaped around.
- *
- * Sonos is the right source for anything the SPEAKERS are streaming themselves:
- * Spotify Connect, Apple Music through the Sonos app, a Sonos playlist, radio.
- * It is the wrong one for Roon, which hands it a session id and keeps the
- * record to itself.
+ * Right for anything the speakers stream themselves: Spotify Connect, a Sonos
+ * playlist, radio. When Roon is playing to a speaker, Roon knows the record and
+ * the speaker has only a session id.
  */
 class SonosSource(private val household: Household) : Source {
 
-    /** Whoever is streaming into these speakers, so their covers can be drawn. */
+    /** Whoever is streaming into these speakers may serve the cover too. */
     private val streamHosts = StreamHosts()
 
     override val name: String = NAME
 
     override fun start() {
-        // Discovery is on demand: the first question asked does it. Doing it at
-        // startup would mean a scan every boot for an answer nobody wanted yet.
+        // Discovery waits for the first question, so nothing is scanned at boot.
     }
 
     override fun refresh() {
@@ -48,13 +42,7 @@ class SonosSource(private val household: Household) : Source {
 
     override fun nowPlaying(zoneId: String?): Playing? {
         household.refresh()
-        // zoneId arrives already stripped of its "sonos:" prefix, which is
-        // exactly the uid Household knows this group by.
-        //
-        // NAMED MEANS NAMED. household.nowPlaying is a ladder that ends at any
-        // room with anything in it, and handed a uid it still walked it — so a
-        // silent room answered with the neighbours' music. Roon and UPnP have
-        // always treated a named zone as a lock; this is Sonos catching up.
+        // A named group is a lock; only an unnamed question walks the ladder.
         val state = if (zoneId != null) household.inGroup(zoneId)
         else household.nowPlaying(null)
         return playingOf(state ?: return null)
@@ -62,11 +50,10 @@ class SonosSource(private val household: Household) : Source {
 
     internal fun playingOf(state: ZoneState): Playing? {
         val np = state.nowPlaying
-        // Noted from the TRANSPORT, before anything looks at the art URL: the
-        // host has to be seen carrying the audio to earn its picture.
+        // From the transport and never from the art URL: a host has to be seen
+        // carrying the audio before it may serve a picture.
         streamHosts.remember(np.uri)
-        // A station announcing "Artist - Title" is the only metadata some
-        // streams ever send.
+        // The only metadata some radio streams ever send.
         val announced = if (np.artist.isEmpty() && np.streamContent.isNotEmpty()) {
             Didl.splitStreamContent(np.streamContent)
         } else {
@@ -82,8 +69,7 @@ class SonosSource(private val household: Household) : Source {
             zoneName = state.group.displayName,
             album = album,
             artist = artist,
-            // A title that is an opaque session id is not a track name — see
-            // Didl.looksLikeStreamId. Roon streaming here is exactly that case.
+            // Roon streaming here reports a session id as the title.
             track = if (Didl.looksLikeStreamId(track)) "" else track,
             state = when (state.state) {
                 TransportState.PLAYING -> PlayState.PLAYING
@@ -97,14 +83,8 @@ class SonosSource(private val household: Household) : Source {
     }
 
     /**
-     * The speakers, which serve their own `/getaa` art — and whoever is
-     * streaming INTO them, which is how a LAN music server's cover gets drawn.
-     *
-     * A server on the network puts an absolute art URL on its own address into
-     * the DIDL, and that address is not a speaker and not public https, so the
-     * proxy refused it and the card came out with a blank sleeve. See
-     * [StreamHosts]: a machine already sending audio to a speaker here is not a
-     * new trust decision.
+     * The speakers, which serve their own `/getaa` art, and any server streaming
+     * into them. See [StreamHosts].
      */
     override fun artHosts(): Collection<String> = household.knownHosts + streamHosts.hosts()
 

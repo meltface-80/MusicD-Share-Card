@@ -1,21 +1,14 @@
 package com.musicd.sharecard
 
-import com.musicd.sharecard.api.ArtProxy
-import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.api.CardApi
 import com.musicd.sharecard.device.DeviceAudio
 import com.musicd.sharecard.device.DeviceAudio.Access
 import com.musicd.sharecard.device.DeviceAudio.Report
 import com.musicd.sharecard.device.DeviceAudio.Session
 import com.musicd.sharecard.device.DeviceSource
-import com.musicd.sharecard.http.Request
-import com.musicd.sharecard.meta.Metadata
-import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
-import com.musicd.sharecard.meta.metadataHttpClient
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
-import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
 import com.musicd.sharecard.source.Sources
@@ -24,7 +17,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,13 +24,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * "If the music is being played from an app on this phone it must detect it and
- * generate the share card regardless of what's detected on the local network."
- *
- * Asked for in those words, by somebody with Spotify playing on their phone and
- * an app telling them nothing was. So these run the real [DeviceSource] beside
- * a house that is ALSO playing, and assert what the house was asked as well as
- * what came back.
+ * Music playing on the phone is the phone's card, whatever the house is doing.
+ * These run the real [DeviceSource] beside a house that is also playing, and
+ * assert what the house was asked as well as what came back.
  */
 class PhoneFirstTest {
 
@@ -59,10 +47,7 @@ class PhoneFirstTest {
         override fun artHosts() = emptyList<String>()
     }
 
-    private fun room(zone: String, album: String) = Playing(
-        source = "Sonos", zoneId = ZoneRef.idFor("Sonos", zone), zoneName = zone,
-        album = album, artist = "Slint", state = PlayState.PLAYING
-    )
+    private fun room(zone: String, album: String) = playing("Sonos", zone, album, "Slint")
 
     private val spotify = Session(
         packageName = "com.spotify.music", label = "Spotify", state = "PLAYING",
@@ -82,30 +67,14 @@ class PhoneFirstTest {
         qobuz: QobuzAlbum? = null
     ): CardApi {
         val store = SettingsStore.inMemory(Settings(enabledZones = on, enabledServices = services))
-        // The same wiring ShareCardApp uses: the notice reads the setting.
+        // Wired as ShareCardApp wires it: the notice reads the setting.
         val phone = DeviceSource(DeviceAudio { report }) { store.read().zoneEnabled(DEVICE) }
         sources = Sources(listOf(house, phone))
-        val http = metadataHttpClient()
-        return CardApi(
-            sources, Metadata(http, "test"), Pitchfork(http, "test"), ArtProxy(http),
-            Assets { null }, "1.0.0", settingsStore = store, qobuz = qobuz
-        )
+        return cardApi(sources, store, qobuz = qobuz)
     }
 
-    private fun get(
-        api: CardApi,
-        path: String,
-        query: Map<String, String> = emptyMap(),
-        from: String = PHONE
-    ) = JSONObject(
-        String(
-            api.handle(Request("GET", path, query, emptyMap(), ByteArray(0), false, from)).body,
-            Charsets.UTF_8
-        )
-    )
-
-    private fun playing(api: CardApi, query: Map<String, String> = emptyMap(), from: String = PHONE) =
-        get(api, "/api/now-playing", query, from)
+    private fun playing(api: CardApi, query: Map<String, String> = emptyMap(), from: String = ON_DEVICE) =
+        api.get("/api/now-playing", query, from).json
 
     private val granted = Report(Access.GRANTED, listOf(spotify))
 
@@ -128,10 +97,9 @@ class PhoneFirstTest {
 
     @Test
     fun `a browser across the house still gets the house`() {
-        // From there the phone is one room of three.
         val api = api(granted)
-        assertTrue(playing(api, from = LAPTOP).getBoolean("choose"))
-        val here = playing(api, mapOf("here" to "1"), LAPTOP)
+        assertTrue(playing(api, from = ON_LAN).getBoolean("choose"))
+        val here = playing(api, mapOf("here" to "1"), ON_LAN)
         assertFalse(here.has("album"))
     }
 
@@ -139,8 +107,7 @@ class PhoneFirstTest {
     fun `a room picked by name is still that room`() {
         val api = api(granted)
         assertEquals("Spiderland", playing(api, mapOf("zone" to kitchen.zoneId)).optString("album"))
-        // And the quick question neither answers over it nor forgets it, or a
-        // reloaded page would lose the room somebody chose.
+        // The quick question neither answers over it nor forgets it.
         assertFalse(playing(api, mapOf("here" to "1")).has("album"))
         assertEquals(kitchen.zoneId, sources.preferredZoneId)
     }
@@ -167,7 +134,6 @@ class PhoneFirstTest {
 
         val full = playing(api)
         assertTrue(full.getBoolean("grant"))
-        // "Nothing is playing" was said to somebody listening to Spotify.
         assertTrue(full.getString("reason"), full.getString("reason").contains("Android"))
         assertEquals("the button says it, so the paragraph need not",
             0, full.getJSONArray("notices").length())
@@ -192,7 +158,7 @@ class PhoneFirstTest {
 
     @Test
     fun `only a hand on the phone can turn it on, so only the phone is offered it`() {
-        val far = playing(api(Report.DENIED), from = LAPTOP)
+        val far = playing(api(Report.DENIED), from = ON_LAN)
         assertFalse(far.getBoolean("grant"))
         assertTrue(
             "from elsewhere the sentence is all there is",
@@ -209,11 +175,11 @@ class PhoneFirstTest {
 
     // ------------------------------------------- the app Discover opens
 
-    private fun extras(api: CardApi, service: String?) = get(
-        api, "/api/extras",
+    private fun extras(api: CardApi, service: String?) = api.get(
+        "/api/extras",
         mapOf("fast" to "1", "artist" to "The The", "album" to "Ensoulment") +
             (service?.let { mapOf("service" to it) } ?: emptyMap())
-    )
+    ).json
 
     @Test
     fun `the service this device chose is linked whether or not it has a chip`() {
@@ -233,7 +199,6 @@ class PhoneFirstTest {
     fun `nothing chosen, or a name nobody knows, is nobody's button`() {
         val api = api(granted)
         assertTrue(extras(api, null).isNull("preferred"))
-        // Never somebody else's service under the name that was asked for.
         assertTrue(extras(api, "napster").isNull("preferred"))
     }
 
@@ -248,12 +213,12 @@ class PhoneFirstTest {
         val api = api(granted, qobuz = QobuzAlbum(http, "test"))
         val record = mapOf("album" to "Ensoulment", "artist" to "The The")
 
-        // Switched off means not looked up, as it always has.
-        assertTrue(get(api, "/api/qobuz", record).isNull("url"))
+        // Switched off means not looked up.
+        assertTrue(api.get("/api/qobuz", record).json.isNull("url"))
         assertEquals(emptyList<String>(), looked)
 
-        // Chosen by hand, a search link would land on the download store.
-        get(api, "/api/qobuz", record + ("picked" to "1"))
+        // Chosen by hand, it needs the album: a search link opens a shop.
+        api.get("/api/qobuz", record + ("picked" to "1"))
         assertEquals(1, looked.size)
     }
 
@@ -277,8 +242,6 @@ class PhoneFirstTest {
     }
 
     private companion object {
-        const val PHONE = "127.0.0.1"
-        const val LAPTOP = "192.168.0.42"
         const val DEVICE = "android:this"
     }
 }

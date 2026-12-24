@@ -17,13 +17,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Webhooks, and the credential they are.
- *
- * A Discord webhook URL lets whoever holds it post to that channel from
- * anywhere on the internet, for as long as it exists. Until now this app held
- * no secrets at all, which is the entire reason it could answer the whole LAN
- * without a password — so the rules around this one are the point, not
- * decoration.
+ * Webhooks, and the credential they are: whoever holds the URL can post to that
+ * channel from anywhere, for as long as it exists.
  */
 class WebhookTest {
 
@@ -45,11 +40,7 @@ class WebhookTest {
         assertEquals(real, WebhookUrls.validate("  $real\n"))
     }
 
-    /**
-     * Accepting any URL would make this a general-purpose poster that anyone on
-     * the LAN could aim at a host of their choosing — an SSRF with a file
-     * attached.
-     */
+    /** Any other URL would let the LAN aim this app at a host of its choosing. */
     @Test
     fun `anything that is not a Discord webhook is refused`() {
         for (bad in listOf(
@@ -73,7 +64,6 @@ class WebhookTest {
 
     @Test
     fun `the refusal says what is actually wrong`() {
-        // "Invalid" tells somebody nothing about which half they got wrong.
         val plainHttp = runCatching {
             WebhookUrls.validate("http://discord.com/api/webhooks/1/abcdefghij")
         }.exceptionOrNull()
@@ -97,7 +87,7 @@ class WebhookTest {
         val masked = Webhook("id", "Vinyl chat", real).masked
         assertFalse("the token must not survive masking", masked.contains("abcdefghijklmnop"))
         assertFalse(masked.contains("efghijklmnop"))
-        // Enough to tell two webhooks apart, and no more.
+        // Enough to tell two webhooks apart.
         assertTrue(masked.contains("1234567890"))
         assertTrue(masked.contains("abcd"))
     }
@@ -119,8 +109,6 @@ class WebhookTest {
 
     @Test
     fun `the device itself needs no PIN`() {
-        // Standing in front of the device is a stronger claim than a PIN typed
-        // from across the house.
         val access = Access(pin = { "123456" })
         assertTrue(access.mayConfigure(request("127.0.0.1")))
         assertTrue(access.mayConfigure(request("::1")))
@@ -138,7 +126,7 @@ class WebhookTest {
 
     @Test
     fun `an empty PIN on the server does not open the gate`() {
-        // A store that has not minted one yet must not accept "" as a match.
+        // A store that has made no PIN yet must not match an empty one.
         val access = Access(pin = { "" })
         assertFalse(access.mayConfigure(request("192.168.0.50", pin = "")))
         assertFalse(access.mayConfigure(request("192.168.0.50", pin = "000000")))
@@ -161,13 +149,7 @@ class WebhookTest {
 
     private fun hook() = Webhook("id", "Vinyl chat", server.url("/api/webhooks/1/token").toString())
 
-    /**
-     * THE CARD AND NOTHING ELSE.
-     *
-     * This used to put "**Album** by Artist" in the message's content, so
-     * Discord drew a line of text above the picture saying exactly what the
-     * picture says, in worse type. The card is the message.
-     */
+    /** The card says everything, so there is no text above it. */
     @Test
     fun `the card is sent as a file, with no text above it and no pings`() {
         server.enqueue(MockResponse().setResponseCode(204))
@@ -181,23 +163,13 @@ class WebhookTest {
         assertTrue("must be multipart", sent.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
         assertTrue("the picture is a file part", body.contains("files[0]"))
         assertFalse("nothing may be written above the card", body.contains("\"content\""))
-        // Nothing here may notify a server, with or without text to ping from.
         assertTrue("pings must be suppressed", body.contains("\"allowed_mentions\""))
         assertTrue(body.contains("\"parse\":[]"))
-        // And the payload is still valid JSON with the content field gone.
         val payload = Regex("\\{\"[\\s\\S]*?}}").find(body)!!.value
         assertEquals("[parse]", org.json.JSONObject(payload).getJSONObject("allowed_mentions").keySet().toString())
     }
 
-    /**
-     * As close to "posted by me" as a webhook is allowed to get.
-     *
-     * Discord lets a webhook set a display name and avatar per message. It does
-     * NOT let it drop the APP tag — that is deliberate, so a reader can always
-     * tell a person from an integration, and no field turns it off. Posting as
-     * the account itself would mean driving a user token, which is self-botting
-     * and against Discord's terms.
-     */
+    /** Discord lets a webhook choose both, but keeps the APP tag regardless. */
     @Test
     fun `a display name and avatar ride along when set`() {
         server.enqueue(MockResponse().setResponseCode(204))
@@ -239,8 +211,7 @@ class WebhookTest {
 
     @Test
     fun `an avatar Discord could never fetch is refused with the reason`() {
-        // Discord fetches the avatar itself, so a LAN address is invisible to
-        // it and would silently fall back to the default picture.
+        // Discord fetches the avatar itself, so it cannot see a LAN address.
         val local = runCatching { WebhookUrls.validateAvatar("https://192.168.0.5/me.png") }
             .exceptionOrNull()
         assertTrue(local!!.message!!.contains("public"))
@@ -256,14 +227,7 @@ class WebhookTest {
         assertEquals("", WebhookUrls.validateAvatar(""))
     }
 
-    /**
-     * A photo, not a URL.
-     *
-     * Discord fetches an `avatar_url` from its own servers, so a picture this
-     * app served from a home network would be invisible to it — and a photo on
-     * a phone has no URL at all. Editing the webhook hands Discord the bytes
-     * instead, and it keeps them.
-     */
+    /** A photo on a phone has no URL, so Discord is sent the bytes to keep. */
     @Test
     fun `an uploaded picture is PATCHed onto the webhook itself`() {
         server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
@@ -288,8 +252,7 @@ class WebhookTest {
 
     @Test
     fun `an unscaled phone photo is caught here, not as an opaque 400`() {
-        // A camera photo is several thousand pixels wide; the page scales it to
-        // 128 before sending. One that skipped that is refused with a reason.
+        // The page scales a photo to 128 pixels before sending it.
         val huge = "data:image/png;base64," + "A".repeat(500_000)
         val outcome = DiscordPoster(OkHttpClient()).setAvatar(hook(), huge)
         assertFalse(outcome.ok)

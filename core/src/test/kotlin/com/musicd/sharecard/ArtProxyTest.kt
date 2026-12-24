@@ -8,16 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What the art proxy will and will not fetch.
- *
- * The URL arrives as a query parameter on a route served to the whole LAN, so
- * without this check anybody on the network could hand the app any URL and
- * have it fetched on their behalf — including one naming a host only the app
- * can reach.
+ * What the art proxy will and will not fetch. The URL arrives as a parameter on
+ * a route open to the whole LAN, so a loose rule would let anybody have this app
+ * fetch a host that only it can reach.
  */
 class ArtProxyTest {
 
-    /** A household with two discovered players, as topology would report. */
+    /** A household with two discovered players. */
     private val proxy = ArtProxy(metadataHttpClient()) {
         listOf("192.168.0.93", "192.168.0.192")
     }
@@ -30,20 +27,12 @@ class ArtProxyTest {
 
     @Test
     fun `a LAN address that is NOT one of our players is refused`() {
-        // The old rule allowed anything that looked private, which made this
-        // app a fetcher for every other box on the network.
         assertFalse(proxy.isAllowed("http://192.168.0.50:1400/getaa"))
         assertFalse(proxy.isAllowed("http://10.0.0.5:8080/secret"))
         assertFalse(proxy.isAllowed("http://172.16.4.1/x"))
     }
 
-    /**
-     * The bug that left a Spotify Connect card with a blank sleeve.
-     *
-     * Spotify reports its art as an absolute CDN link rather than a player
-     * path, and the proxy refused it because it was not a private address —
-     * while the Sonos app showed the cover perfectly.
-     */
+    /** Spotify reports its art as a link to its own CDN, not a player path. */
     @Test
     fun `a music service CDN over https is allowed`() {
         assertTrue(proxy.isAllowed("https://i.scdn.co/image/ab67616d0000b273abcdef"))
@@ -51,10 +40,7 @@ class ArtProxyTest {
         assertTrue(proxy.isAllowed("https://resources.tidal.com/images/x/640x640.jpg"))
     }
 
-    /**
-     * The half the old rule had backwards. These are the addresses an SSRF
-     * guard exists to protect, and it was letting every one of them through.
-     */
+    /** The addresses a guard like this exists to protect. */
     @Test
     fun `loopback and the metadata endpoint are refused`() {
         assertFalse(proxy.isAllowed("http://127.0.0.1:8747/api/debug"))
@@ -66,8 +52,7 @@ class ArtProxyTest {
 
     @Test
     fun `plain http to the public internet is refused`() {
-        // A known player is reached over http because Sonos offers nothing
-        // else. Everything beyond the LAN has no such excuse.
+        // A player is reached over http because Sonos offers nothing else.
         assertFalse(proxy.isAllowed("http://i.scdn.co/image/x"))
     }
 
@@ -81,8 +66,8 @@ class ArtProxyTest {
 
     @Test
     fun `other numeric forms of loopback are refused`() {
-        // 0177.0.0.1 is octal for 127.0.0.1 and 2130706433 is its decimal
-        // form. Neither may pass as "not recognised as private, so public".
+        // Octal and decimal for 127.0.0.1. Not being recognised as private must
+        // not make a host public.
         assertFalse(proxy.isAllowed("https://2130706433/x"))
         assertFalse(proxy.isAllowed("https://192.168.0.93.1/x"))
         assertFalse(proxy.isAllowed("https://1.2.3/x"))
@@ -105,9 +90,7 @@ class ArtProxyTest {
 
     @Test
     fun `an octal-looking address is not mistaken for a public host`() {
-        // Some resolvers read a leading zero as octal and some as decimal, so
-        // "0177.0.0.1" can mean two different hosts. It is not a known player,
-        // so it must not pass as "public" either.
+        // Some resolvers read a leading zero as octal and some as decimal.
         assertFalse(proxy.isAllowed("https://0177.0.0.1/x"))
         assertFalse(proxy.isAllowed("https://010.0.0.1/x"))
     }
@@ -128,8 +111,6 @@ class ArtProxyTest {
         assertNull(proxy.fetch("http://192.168.0.57:3400/art/abc"))
         val notes = proxy.attempts()
         assertTrue(notes.toString(), notes.any { it.contains("192.168.0.57") })
-        // Named, not just logged: "no cover" has four causes that look the
-        // same on a card, and only /api/debug can tell them apart.
         assertTrue(notes.toString(), notes.any { it.contains("REFUSED") })
     }
 
@@ -137,8 +118,7 @@ class ArtProxyTest {
     fun `the note says WHICH failure it was`() {
         val proxy = ArtProxy(metadataHttpClient()) { emptySet() }
         proxy.fetch("http://10.1.2.3/art.jpg")
-        // A refusal and a 404 want different fixes, so they must not share a
-        // line. This one never reached the network at all.
+        // A refusal never reached the network, so it must not read as a 404.
         assertTrue(proxy.attempts().none { it.contains("HTTP ") })
     }
 

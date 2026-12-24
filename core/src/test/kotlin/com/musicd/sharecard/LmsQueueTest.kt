@@ -16,18 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Queueing a suggestion into a Lyrion player.
- *
- * DRIVEN THROUGH A REAL HTTP SERVER, like [LmsSourceTest] and for its reason:
- * the JSON-RPC envelope this app builds is the most likely thing to be wrong
- * against real hardware, and a stubbed client would never look at it. What the
- * wire carries is asserted directly — above all that the verb is `cmd:add` and
- * never `cmd:load`, because those two words are one letter apart and a very
- * long way apart in what they do to a room somebody is listening to.
- *
- * The decisions that can be wrong on their own — which string to search for,
- * which row is the record, whether the server actually added anything — are
- * pure functions and are tested as such.
+ * Queueing a suggestion into a Lyrion player, against a real HTTP server so that
+ * what the wire carries can be asserted. Above all the verb is `cmd:add` and
+ * never `cmd:load`, which would stop what is playing.
  */
 class LmsQueueTest {
 
@@ -36,7 +27,7 @@ class LmsQueueTest {
     /** Every request body, so the envelope can be asserted. */
     private val asked = mutableListOf<String>()
 
-    /** Search term (as it appears in the body) -> the rows to answer with. */
+    /** The rows to answer a search with, given its request body. */
     private var library: (String) -> String = { """{"result":{"albums_loop":[]}}""" }
 
     /** What playlistcontrol answers. */
@@ -83,11 +74,11 @@ class LmsQueueTest {
         assertTrue(outcome.detail, outcome.queued)
 
         val control = asked.single { it.contains("playlistcontrol") }
-        // cmd:add appends. cmd:load replaces and plays; cmd:insert plays next.
+        // load replaces and plays; insert plays next.
         assertTrue(control, control.contains("cmd:add"))
         assertFalse(control, control.contains("cmd:load"))
         assertFalse(control, control.contains("cmd:insert"))
-        // The album, by id, and the player in the slot LMS reads it from.
+        // The album by id, and the player in its own slot.
         assertTrue(control, control.contains("album_id:42"))
         assertTrue(control, control.contains("\"params\":[\"00:04:20:aa:bb:cc\""))
         assertTrue(control, control.contains("\"method\":\"slim.request\""))
@@ -100,9 +91,8 @@ class LmsQueueTest {
         val search = searches.first()
         assertTrue(search, search.contains("\"albums\",0,"))
         assertTrue(search, search.contains("search:Slint Spiderland"))
-        // WITHOUT THE ARTIST TAG THE ROWS NAME NOBODY, which reads exactly like
-        // a library that files everything anonymously — and those are matched on
-        // title alone. The tag string is what decides that.
+        // Without the artist tag every row names nobody, and a row naming nobody
+        // is matched on its title alone.
         assertTrue(search, search.contains("tags:la"))
     }
 
@@ -115,7 +105,6 @@ class LmsQueueTest {
 
     @Test
     fun `the ladder tries the album alone when act plus album finds nothing`() {
-        // A library that files it under a name the suggestion does not carry.
         library = { body ->
             if (body.contains("search:Spiderland\"")) rows(Triple("7", "Spiderland", "Slint"))
             else rows()
@@ -128,7 +117,7 @@ class LmsQueueTest {
 
     @Test
     fun `a record spelled Deezer's way is searched for plainly`() {
-        // Deezer sells "Ignition (2008 Remaster)"; the library calls it "Ignition".
+        // The suggestion is spelled by a shop and the library by its owner.
         library = { rows(Triple("9", "Ignition", "The Offspring")) }
         val outcome = queue().queueAlbum("Ignition (2008 Remaster)", "The Offspring", "p1")
         assertTrue(outcome.detail, outcome.queued)
@@ -142,8 +131,6 @@ class LmsQueueTest {
         library = { rows(Triple("42", "Spiderland", "Slint")) }
         added = """{"result":{"count":0}}"""
         val outcome = queue().queueAlbum("Spiderland", "Slint", "p1")
-        // THE ROON BUG THIS EXISTS TO NOT REPEAT: the final call was never read,
-        // so a refusal reached the page as "Added to the end of the queue".
         assertFalse(outcome.detail, outcome.queued)
         assertTrue(outcome.detail, outcome.detail.contains("added nothing"))
     }
@@ -186,8 +173,7 @@ class LmsQueueTest {
         val q = queue()
         q.queueAlbum("Cult", "To-Die-For", "p1")
         val notes = q.attempts().joinToString("\n")
-        // "Not in your library" and "it is right there and the match refused it"
-        // are the same sentence from outside, so the rows Lyrion sent are in it.
+        // The rows themselves, so a wrong match can be told from a missing record.
         assertTrue(notes, notes.contains("Static-X"))
         assertTrue(notes, notes.contains("no match"))
     }
@@ -199,8 +185,7 @@ class LmsQueueTest {
         val terms = LmsQueue.searchTerms("Ignition (2008 Remaster)", "The Offspring / Noodles")
         assertEquals("The Offspring Ignition", terms[0])
         assertEquals("Ignition", terms[1])
-        // And the suggestion exactly as it was spelled, last, in case the
-        // library is the one carrying the edition.
+        // Last, exactly as it was spelled, in case the library has the edition.
         assertEquals("The Offspring / Noodles Ignition (2008 Remaster)", terms[2])
     }
 
@@ -212,10 +197,7 @@ class LmsQueueTest {
 
     @Test
     fun `identical rungs are not asked twice`() {
-        // Nothing to strip and nothing to cut, so the third rung — the pair
-        // exactly as the suggestion spelled it — IS the first, and is dropped.
-        // The album alone stays: an artist is extra words to fail on, which is
-        // the whole reason that rung exists.
+        // Unedited, the pair as spelled is the same search as the first.
         assertEquals(listOf("Slint Spiderland", "Spiderland"), LmsQueue.searchTerms("Spiderland", "Slint"))
     }
 
@@ -235,14 +217,13 @@ class LmsQueueTest {
 
     @Test
     fun `a row naming somebody else is refused outright`() {
-        // The pair this repo has already been burned by, one lookup over.
         val rows = listOf(row("1", "Cult", "Static-X"))
         assertNull(LmsQueue.pickAlbum(rows, "Cult", "To/Die/For"))
     }
 
     @Test
     fun `a row naming nobody is matched on its title alone`() {
-        // A box set, a soundtrack, something filed under no artist at all.
+        // A box set or a soundtrack may be filed under no artist.
         val rows = listOf(row("1", "Spiderland", null))
         assertEquals("1", LmsQueue.pickAlbum(rows, "Spiderland", "Slint"))
     }
@@ -286,8 +267,6 @@ class LmsQueueTest {
 
     @Test
     fun `a count written as a string is still a count`() {
-        // LMS writes its numbers as strings as often as not — the same family
-        // as LmsClient.truthy, which exists because optBoolean reads 1 as false.
         assertEquals(11, LmsQueue.count(JSONObject("""{"count":"11"}""")))
         assertEquals(11, LmsQueue.count(JSONObject("""{"count":11}""")))
     }

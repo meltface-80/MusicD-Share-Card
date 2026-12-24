@@ -10,16 +10,8 @@ import org.junit.Test
 
 /**
  * A music server on the LAN may serve the picture for the music it is playing.
- *
- * REPORTED FROM THE FIELD. A MusicD Server on a DietPi box at
- * 192.168.0.57:3400 streamed "Heaven or Las Vegas" to a Sonos, and the card
- * drew the album, the artist and the Wikipedia blurb with a blank sleeve —
- * while the Sonos app showed the cover, because it fetches that URL directly.
- * /api/debug named it in one line:
- *
- *   "art":"http://192.168.0.57:3400/art/YTpDb2N0ZWF1IFR3aW5z…"
- *
- * .57 is not a speaker and not public https, so the art proxy refused it.
+ * Its address is neither a speaker nor public https, so the art proxy would
+ * otherwise refuse it.
  */
 class StreamHostsTest {
 
@@ -33,8 +25,8 @@ class StreamHostsTest {
 
     @Test
     fun `a speaker's own scheme names no web host`() {
-        // x-rincon: is one Sonos following another; x-sonos-htastream: is a TV
-        // input. Neither serves pictures over HTTP.
+        // One Sonos following another, a TV input and a file share: none of
+        // them serves pictures over http.
         hosts.remember("x-rincon:RINCON_949F3EC13E4801400")
         hosts.remember("x-sonos-htastream:RINCON_542A1B8B58A401400:spdif")
         hosts.remember("x-file-cifs://nas/music/track.flac")
@@ -58,7 +50,7 @@ class StreamHostsTest {
         small.remember("http://b.example/1")
         small.remember("http://a.example/2")
         small.remember("http://c.example/1")
-        // a was re-played, so b is the stalest and goes.
+        // a was played again, so b is the stalest.
         assertEquals(setOf("a.example", "c.example"), small.hosts())
     }
 
@@ -68,10 +60,9 @@ class StreamHostsTest {
         val proxy = ArtProxy(metadataHttpClient()) { known }
         val art = "http://192.168.0.57:3400/art/YTpDb2N0ZWF1IFR3aW5z"
 
-        // Before: .57 is not a speaker and not public https.
         assertFalse("this is the bug", proxy.isAllowed(art))
 
-        // The transport says .57 is the machine playing the music.
+        // The transport names .57 as the machine playing the music.
         hosts.remember("http://192.168.0.57:3400/stream/track/1234.flac")
         known += hosts.hosts()
         assertTrue("and this is the fix", proxy.isAllowed(art))
@@ -81,8 +72,7 @@ class StreamHostsTest {
     fun `an art host that never streamed anything is still refused`() {
         val proxy = ArtProxy(metadataHttpClient()) { hosts.hosts() }
         hosts.remember("http://192.168.0.57:3400/stream/track/1234.flac")
-        // Nothing about .57 streaming makes a DIFFERENT private address safe,
-        // which is the whole point of not trusting "looks local".
+        // One server streaming does not make another private address safe.
         assertFalse(proxy.isAllowed("http://192.168.0.99:3400/art/x"))
         assertFalse(proxy.isAllowed("http://127.0.0.1/art/x"))
         assertFalse(proxy.isAllowed("http://169.254.169.254/latest/meta-data/"))

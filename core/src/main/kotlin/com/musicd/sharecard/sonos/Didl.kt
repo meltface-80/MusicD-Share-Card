@@ -3,14 +3,10 @@ package com.musicd.sharecard.sonos
 import java.net.URI
 
 /**
- * What a Sonos player says is on its transport right now.
+ * What a player says is on its transport, as read out of DIDL-Lite.
  *
- * This is the one piece of Sonos that decides whether the app works at all,
- * and it is deliberately the most heavily tested thing in the repository —
- * because the answer arrives in a different shape for every source the user
- * asked this to cover. Roon, Spotify Connect, Apple Music through the Sonos
- * app, a line-in, a radio stream and the Sonos queue itself all populate
- * DIDL-Lite differently, and the card has to come out the same.
+ * Every service fills these fields in differently, so the choosing between
+ * them happens here and in [Didl], once, rather than in each caller.
  */
 data class NowPlaying(
     /** Track title — `dc:title`. */
@@ -21,66 +17,39 @@ data class NowPlaying(
     val artist: String = "",
     /** `upnp:albumArtist`, when the source bothers to send one. */
     val albumArtist: String = "",
-    /**
-     * `upnp:albumArtURI`, resolved to an absolute URL against the player that
-     * reported it. Sonos sends a player-relative `/getaa?...` for anything it
-     * is transcoding or proxying, which is meaningless to a browser on another
-     * device — see [absoluteArt].
-     */
+    /** `upnp:albumArtURI` as sent, often player-relative. See [Didl.absoluteArt]. */
     val artUri: String = "",
-    /** The transport URI. Its scheme is how a stream is told from a track. */
+    /** The transport URI. Its scheme tells a stream from a track. */
     val uri: String = "",
-    /**
-     * `r:streamContent` — what a radio station is announcing over the top of
-     * the stream, usually "Artist - Title". The only metadata some stations
-     * ever send.
-     */
+    /** `r:streamContent`: what a radio station announces, usually "Artist - Title". */
     val streamContent: String = ""
 ) {
     val isEmpty: Boolean
         get() = track.isEmpty() && album.isEmpty() && artist.isEmpty()
 
     /**
-     * The artist to print on the card.
-     *
-     * The album artist wins when there is one: a compilation names a different
-     * performer on every track, and a card headed with whoever happens to be
-     * singing when you pressed the button is wrong about the record.
+     * The artist to print on the card. The album artist wins, because on a
+     * compilation the track's performer is not who the record is by.
      */
     val displayArtist: String get() = albumArtist.ifEmpty { artist }
 
     /**
-     * What the card calls the record.
-     *
-     * Falling back to the track title is not a nicety: radio and line-in carry
-     * no album at all, and a card headed with the only name the source gave us
-     * beats an empty one.
-     *
-     * But NOT when that name is an opaque identifier. Roon streaming to Sonos
-     * reports a title of "Roon" followed by 32 hex characters — its session id —
-     * and a card headed "Roon698eb0332b8c432d98294f5a377f3" is worse than a card
-     * that admits it knows nothing, because it looks like the app working.
+     * What the card calls the record. Radio and line-in carry no album, so the
+     * track title stands in, unless it is only a session id.
      */
     val displayAlbum: String
         get() = album.ifEmpty { if (Didl.looksLikeStreamId(track)) "" else track }
 }
 
 /**
- * DIDL-Lite as Sonos sends it.
+ * DIDL-Lite, the metadata format UPnP players send.
  *
- * The document arrives XML-escaped inside a SOAP element, so it has been
- * unescaped exactly once by the time it gets here — pulling the text content of
- * `<TrackMetaData>` does that. Escaped twice and it would parse as one long
- * text node with no elements at all, which is why [parse] answering an empty
- * [NowPlaying] must stay distinguishable from it answering a populated one.
+ * It arrives XML-escaped inside a SOAP element, and has been unescaped exactly
+ * once by the time it gets here.
  */
 object Didl {
 
-    /**
-     * Sonos's sentinel for "nothing is loaded". It appears as the whole of
-     * TrackMetaData between tracks and while a group is regrouping, and parsing
-     * it yields an item with every field empty — correct, but worth naming.
-     */
+    /** Sonos's word for "nothing is loaded", sent between tracks and while regrouping. */
     const val NOT_IMPLEMENTED = "NOT_IMPLEMENTED"
 
     fun parse(xml: String): NowPlaying {
@@ -88,9 +57,8 @@ object Didl {
         if (trimmed.isEmpty() || trimmed == NOT_IMPLEMENTED) return NowPlaying()
         val root = Xml.parse(trimmed) ?: return NowPlaying()
 
-        // The first <item> in the document. A Sonos TrackMetaData carries
-        // exactly one; a container (which is what CurrentURIMetaData holds for
-        // a radio station) carries none, so the root itself is read instead.
+        // A track has one <item>; a radio station's metadata may have none, so
+        // the root itself is read instead.
         val item = Xml.descendants(root)
             .firstOrNull { Xml.localName(it) == "item" || Xml.localName(it) == "container" }
             ?: root
@@ -104,9 +72,8 @@ object Didl {
         var res = ""
         var stream = ""
 
-        // Read the item's OWN children only. Descending would let a nested
-        // <desc> or a service's own <item> inside the DIDL overwrite the
-        // fields of the track actually playing.
+        // The item's own children only: a nested <desc> or a second <item>
+        // must not overwrite the track that is playing.
         for (field in Xml.children(item)) {
             val value = Xml.text(field)
             if (value.isEmpty()) continue
@@ -114,12 +81,9 @@ object Didl {
                 "title" -> if (track.isEmpty()) track = value
                 "album" -> if (album.isEmpty()) album = value
                 "artist" -> if (artist.isEmpty()) artist = value
-                // Kept apart from upnp:artist rather than folded into it,
-                // because DOCUMENT ORDER would otherwise decide which wins.
-                // Spotify writes <dc:creator> first and it is the broader
-                // credit ("Frank Ocean, John Mayer") where <upnp:artist> is
-                // the primary act — so a single field, filled by whichever
-                // element came first, put the whole billing on the card.
+                // Kept apart from upnp:artist, or document order would decide
+                // which wins. dc:creator is the broader credit ("Frank Ocean,
+                // John Mayer") and upnp:artist the primary act.
                 "creator" -> if (creator.isEmpty()) creator = value
                 "albumArtist" -> if (albumArtist.isEmpty()) albumArtist = value
                 "albumArtURI" -> if (art.isEmpty()) art = value
@@ -131,8 +95,6 @@ object Didl {
         return NowPlaying(
             track = track,
             album = album,
-            // creator is the fallback, consulted only when the source sent no
-            // upnp:artist at all.
             artist = artist.ifEmpty { creator },
             albumArtist = albumArtist,
             artUri = art,
@@ -142,18 +104,9 @@ object Didl {
     }
 
     /**
-     * Fill the gaps in a track's metadata from the transport's.
-     *
-     * Field by field rather than "use one or the other": a radio stream sends
-     * a title per song and a station name on the transport, and the card wants
-     * the song with the station as its context — not one of the two.
-     *
-     * IT LIVES HERE, BESIDE THE PARSER, BECAUSE IT HAS A SECOND CALLER. It was
-     * private to `Household` while Sonos was the only source making the second
-     * call; [com.musicd.sharecard.upnp.UpnpSource] makes it too now. Same move
-     * `Normalize.namesOverlap`, `Normalize.stripEdition` and `quality` each
-     * made on their second caller, and for the same reason: two copies is how
-     * one source learns a station's name and the next does not.
+     * Fills the gaps in a track's metadata from the transport's, field by field:
+     * a radio stream sends a title per song and puts its own name on the
+     * transport, and the card wants both.
      */
     fun merge(track: NowPlaying, media: NowPlaying): NowPlaying {
         if (media.isEmpty && media.artUri.isEmpty()) return track
@@ -169,14 +122,9 @@ object Didl {
     }
 
     /**
-     * Resolve an album-art URI against the player that reported it.
-     *
-     * Sonos answers with a player-relative path — `/getaa?s=1&u=...` — for
-     * anything it proxies, which is most streaming services. That path means
-     * nothing to a browser on a phone across the room, and nothing to the
-     * canvas that has to draw it, so it is made absolute against the player's
-     * own address here. An already-absolute URI (some services hand over a
-     * public CDN link) is returned untouched.
+     * An art URI made absolute against the player that sent it. Most services
+     * are proxied through a relative `/getaa?...`; a public CDN link is returned
+     * untouched.
      */
     fun absoluteArt(artUri: String, playerBaseUrl: String): String {
         val raw = artUri.trim()
@@ -185,22 +133,15 @@ object Didl {
         return try {
             URI(playerBaseUrl.trimEnd('/') + "/").resolve(raw).toString()
         } catch (e: Exception) {
-            // A path Sonos sent that java.net.URI will not take is far more
-            // likely to be an unescaped character in the query than an attack;
-            // either way the card draws without a cover rather than throwing.
+            // Usually an unescaped character. The card draws without a cover.
             ""
         }
     }
 
     /**
-     * An opaque machine identifier rather than something a person named.
-     *
-     * Roon hands Sonos a title of "Roon" + 32 hex characters, which is its
-     * session id and not a record. The test is deliberately narrow — one
-     * unbroken token whose tail is a long run of hex — because the cost of
-     * getting it wrong is discarding a real album title. No record is called
-     * "698eb0332b8c432d98294f5a377f3a11", and every real one either contains a
-     * space or is not sixteen-plus hex characters long.
+     * An opaque machine id rather than a name: Roon streaming to a speaker sends
+     * "Roon" plus 32 hex characters as the title. Kept narrow (one unbroken token
+     * ending in a long run of hex) because a false match discards a real album.
      */
     fun looksLikeStreamId(text: String): Boolean {
         val t = text.trim()
@@ -210,18 +151,13 @@ object Didl {
     }
 
     /**
-     * Split a radio station's "Artist - Title" announcement.
-     *
-     * Returns null when the string carries no separator, because a station
-     * that announces only a track name must not have half of it read as an
-     * artist. The first separator wins: "Bruce Springsteen - Born to Run -
-     * Live" is one artist and a title that contains a dash.
+     * Splits a station's "Artist - Title" at the first separator, or null when
+     * there is none: a bare track name must not have half of it read as an artist.
      */
     fun splitStreamContent(raw: String): Pair<String, String>? {
         val text = raw.trim()
         if (text.isEmpty()) return null
-        // The three dashes a station might use, each surrounded by whitespace.
-        // An unspaced hyphen is far more often part of a name ("Jay-Z").
+        // Only a spaced dash separates. An unspaced one is part of a name ("Jay-Z").
         val match = Regex("\\s+[-–—]\\s+").find(text) ?: return null
         val artist = text.substring(0, match.range.first).trim()
         val title = text.substring(match.range.last + 1).trim()

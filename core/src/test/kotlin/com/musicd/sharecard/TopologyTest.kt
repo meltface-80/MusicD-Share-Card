@@ -112,15 +112,9 @@ class TopologyTest {
     }
 
     /**
-     * An undeclared prefix must not take the whole document with it.
-     *
-     * THIS IS THE BUG THAT MADE A REAL HOUSEHOLD UNREACHABLE. Three players
-     * answered on port 1400 and every one of them "would not describe the
-     * household", because the parser was namespace-aware and a namespace-aware
-     * parser rejects the ENTIRE document over one unbound prefix. Sonos replies
-     * are assembled by several services and music providers and are full of
-     * prefixes; nothing here reads a namespace URI, so strictness bought
-     * nothing and cost everything.
+     * A namespace-aware parser refuses a whole document over one unbound prefix,
+     * and Sonos replies are full of them. That would make every player look
+     * unreachable.
      */
     @Test
     fun `an undeclared namespace prefix does not throw the whole reply away`() {
@@ -140,9 +134,8 @@ class TopologyTest {
     }
 
     /**
-     * A DOCTYPE naming an external entity must not be resolved. The parser is
-     * handed XML by any device on the LAN, and on the Android host that would
-     * be a file read out of the app's own sandbox.
+     * This XML comes from any device on the LAN, and expanding the entity would
+     * read a file out of the app's own storage.
      */
     @Test
     fun `an external entity is refused rather than expanded`() {
@@ -155,8 +148,7 @@ class TopologyTest {
               </ZoneGroup>
             </ZoneGroups></ZoneGroupState>
         """.trimIndent()
-        // Refusing the DOCTYPE outright means the whole document fails to
-        // parse, which is the correct outcome: no zones, and nothing read.
+        // The DOCTYPE is refused outright, so the document does not parse.
         assertTrue(parseZoneGroupState(attack).isEmpty())
     }
 }

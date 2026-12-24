@@ -5,43 +5,24 @@ import java.net.URI
 /**
  * One place a card can be posted to.
  *
- * THE URL IS A CREDENTIAL AND NEVER LEAVES THIS PROCESS. Anyone holding a
- * Discord webhook URL can post to that channel from anywhere, forever, until it
- * is deleted in Discord — so no route returns it, and every listing carries
- * [masked] instead. The page shows the mask, the server does the posting, and
- * the secret stays on the device it was typed into.
+ * The URL is a credential and never leaves this process: anyone holding it can
+ * post to the channel until it is deleted in Discord. Listings carry [masked].
  */
 data class Webhook(
     val id: String,
     val name: String,
     val url: String,
     /**
-     * The name Discord shows on the message, overriding the webhook's own.
-     *
-     * HOW CLOSE THIS CAN GET, AND WHERE IT STOPS. Discord lets a webhook choose
-     * a display name and an avatar per message, so a card can arrive as
-     * "Menzies" with Menzies' picture instead of the webhook's. What it CANNOT
-     * do is drop the APP tag beside the name: Discord marks every webhook
-     * message that way on purpose, so a reader can always tell a person from an
-     * integration, and no field turns it off.
-     *
-     * Posting as the account itself would mean driving a user token, which is
-     * self-botting — against Discord's terms and a good way to lose the
-     * account. Not something to build.
-     *
-     * Empty means "leave it to the webhook's own settings in Discord".
+     * The name Discord shows on the message; empty leaves it to the webhook's own
+     * settings. The APP tag beside it is Discord's and cannot be removed.
      */
     val username: String = "",
     /** A public https image. Discord fetches it; this app never does. */
     val avatarUrl: String = ""
 ) {
     /**
-     * Enough to recognise which webhook this is, and not enough to use it.
-     *
-     * A Discord URL ends `/api/webhooks/<id>/<token>`, and the token is the
-     * whole secret. The id is not sensitive on its own, so it is shown; the
-     * token is reduced to its first few characters, which distinguishes two
-     * webhooks in the same channel without handing either over.
+     * Enough to recognise the webhook and not enough to use it: the id, which is
+     * not a secret, and the first characters of the token, which is.
      */
     val masked: String
         get() {
@@ -55,23 +36,20 @@ data class Webhook(
     val kind: String get() = "Discord"
 }
 
-/** Where webhooks live between runs. The Android module supplies a real one. */
+/** Where webhooks live between runs. */
 interface WebhookStore {
     fun all(): List<Webhook>
     fun add(webhook: Webhook)
     fun remove(id: String): Boolean
 
     /**
-     * The PIN a device across the house must supply to add or remove one.
-     *
-     * Generated once and kept; shown on the device's own screen, which is the
-     * one place it can be shown without also showing it to whoever else is on
-     * the network.
+     * What a device across the house must supply to change one. Shown only on the
+     * device's own screen.
      */
     fun pin(): String
 
     companion object {
-        /** Remembers nothing. Used by the tests and by a build with no storage. */
+        /** Remembers nothing beyond this process. */
         fun inMemory(pin: String = "000000"): WebhookStore = object : WebhookStore {
             private val items = LinkedHashMap<String, Webhook>()
             override fun all(): List<Webhook> = items.values.toList()
@@ -82,32 +60,21 @@ interface WebhookStore {
     }
 }
 
-/** What went wrong with a URL somebody typed in. */
+/** Why a value somebody typed in was refused, in words for them. */
 class WebhookRejected(message: String) : Exception(message)
 
 object WebhookUrls {
 
     /**
-     * Discord's own hosts, and nothing else.
-     *
-     * Accepting any URL would turn this into a general-purpose poster that
-     * anyone on the LAN could aim at a host of their choosing — which is an
-     * SSRF with a file attached. The app claims to post to Discord, so Discord
-     * is what it accepts; another service is a deliberate change, not a
-     * side effect of a loose check.
+     * Discord's own hosts and nothing else. Any URL would let anyone on the LAN
+     * aim this app at a host of their choosing.
      */
     private val HOSTS = setOf(
         "discord.com", "discordapp.com", "www.discord.com", "canary.discord.com",
         "ptb.discord.com"
     )
 
-    /**
-     * Check a webhook URL, or say precisely why not.
-     *
-     * The messages matter: somebody pasting a URL that Discord gave them and
-     * being told only "invalid" has no idea whether they copied half of it,
-     * used the wrong menu, or pasted a channel link instead.
-     */
+    /** The URL if it is a Discord webhook, or a refusal that says what is wrong. */
     fun validate(raw: String): String {
         val url = raw.trim()
         if (url.isEmpty()) throw WebhookRejected("Paste the webhook URL from Discord.")
@@ -138,13 +105,7 @@ object WebhookUrls {
         return url
     }
 
-    /**
-     * A display name Discord will accept.
-     *
-     * Discord rejects a few names outright ("clyde", "discord") and caps the
-     * length. Silently sending one that will be refused turns a working post
-     * into a 400 nobody can explain.
-     */
+    /** A display name Discord will accept: it refuses some words and long ones. */
     fun validateUsername(raw: String): String {
         val name = raw.trim()
         if (name.isEmpty()) return ""
@@ -157,11 +118,8 @@ object WebhookUrls {
     }
 
     /**
-     * An avatar URL Discord can fetch.
-     *
-     * Discord does the fetching, not this app, so this is not an SSRF check —
-     * it is a check that the thing will work at all. A LAN address is invisible
-     * to Discord's servers and would silently fall back to the default avatar.
+     * An avatar URL Discord can fetch. Discord does the fetching, so an address on
+     * the home network would silently fall back to the default picture.
      */
     fun validateAvatar(raw: String): String {
         val url = raw.trim()
@@ -184,11 +142,10 @@ object WebhookUrls {
         return url
     }
 
-    /** A short, stable id for a webhook, so the page can name one without the URL. */
+    /** A short, stable id, so the page can name a webhook without its URL. */
     fun idFor(url: String): String {
         val token = url.trimEnd('/').substringAfterLast('/')
-        // A hash rather than the token itself: an id ends up in a URL path, a
-        // log line and the page, and none of those should carry the secret.
+        // A hash: an id ends up in paths and log lines, where the token must not.
         var hash = 0x811c9dc5.toInt()
         for (c in url) {
             hash = hash xor c.code

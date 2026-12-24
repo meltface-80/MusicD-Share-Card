@@ -7,30 +7,18 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 
 /**
- * Finding a Lyrion server the way its own players do.
- *
- * Lyrion listens on UDP 3483 and answers a broadcast with a handful of
- * tag/value pairs. The request is the byte `e` followed by the tags being
- * asked for, each a four-character name and a length of zero; the reply is `E`
- * followed by the same names, each with a real length and value.
+ * Finds a Lyrion server the way its own players do: a UDP broadcast on 3483,
+ * answered with tag/value pairs.
  *
  *     ->  'e' "NAME" 00 "JSON" 00 "VERS" 00
  *     <-  'E' "NAME" 07 "attic" … "JSON" 04 "9000" …
  *
- * `JSON` is the one that matters: it carries the port the web interface and the
- * JSON-RPC endpoint are on, so a server moved off 9000 is still found. The rest
- * is for the diagnostics line.
+ * `JSON` carries the web port, so a server moved off 9000 is still found. A
+ * broadcast is the first thing a mesh network or guest VLAN drops, which is why
+ * [LmsSource] also tries addresses typed in by hand.
  *
- * THIS IS A BROADCAST, so it is the first thing to fail on a mesh network, a
- * guest VLAN, or a switch with client isolation — exactly the cases
- * [com.musicd.sharecard.SeedHosts] exists for. A configured address skips
- * all of this, and [LmsSource] tries both.
- *
- * UNVERIFIED ON THE WIRE. The network here reaches no Lyrion server, so the
- * framing above is written from the documented protocol and not from a captured
- * packet. [parseReply] is therefore separated out and tested against bytes
- * assembled by hand: if the real framing differs, that is one function to
- * correct rather than a socket to debug at a distance.
+ * The framing comes from the documentation, so [parseReply] is kept apart from
+ * the socket and tested on its own.
  */
 object LmsDiscovery {
 
@@ -39,13 +27,7 @@ object LmsDiscovery {
 
     const val PORT = 3483
 
-    /**
-     * Broadcast, and collect whatever answers before the timeout.
-     *
-     * Every answer is kept rather than the first, because a house can run more
-     * than one server and picking whichever replied fastest would make the
-     * choice depend on the weather.
-     */
+    /** Broadcasts, and collects every answer until the timeout. */
     fun discover(timeoutMs: Int = 1200): List<Server> {
         val found = LinkedHashMap<String, Server>()
         try {
@@ -79,8 +61,7 @@ object LmsDiscovery {
                 }
             }
         } catch (e: Throwable) {
-            // A device with no network, a blocked socket, a VPN that refuses
-            // broadcast — none of those may end the request that asked.
+            // No network, or a VPN that refuses broadcast: not worth failing over.
             Log.w(TAG, "broadcast failed: ${e.message}")
         }
         return found.values.toList()
@@ -98,12 +79,8 @@ object LmsDiscovery {
     }
 
     /**
-     * The tag/value pairs out of a reply, or empty if it is not one.
-     *
-     * Deliberately forgiving: a tag whose declared length runs off the end of
-     * the packet ends the walk and keeps what was read, rather than throwing
-     * away the fields that did parse. A truncated NAME is worth less than the
-     * JSON port beside it, and losing both to be strict helps nobody.
+     * The tag/value pairs of a reply, or empty if it is not one. A length that
+     * runs off the end stops the walk and keeps what was read.
      */
     internal fun parseReply(packet: ByteArray): Map<String, String> {
         if (packet.isEmpty() || packet[0] != 'E'.code.toByte()) return emptyMap()
@@ -124,6 +101,6 @@ object LmsDiscovery {
     private const val TAG = "Lms"
     private const val TAG_LENGTH = 4
 
-    /** NAME for the diagnostics line, JSON for the port, VERS to prove it is Lyrion. */
+    /** NAME for the diagnostics, JSON for the port, VERS to prove it is Lyrion. */
     private val WANTED = listOf("NAME", "JSON", "VERS")
 }
