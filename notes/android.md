@@ -12,6 +12,8 @@ mistakes below.
   the field for good. Cancelling and failing answer it too.
 - The log is left out of Android's backup: it says what has been played.
 - The page is loaded once. Coming back does not reload it.
+- The screen is kept upright by `screenOrientation` in the manifest. From Android 16 that counts
+  for nothing on a tablet or an unfolded phone, where the page has to do as it is.
 
 ## Copying the card
 

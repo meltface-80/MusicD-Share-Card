@@ -13,6 +13,7 @@ What changed in each version, newest first. Versions before 1.0.30 are in the
 - **Now playing** opens from the bar at the foot of every other screen, and its arrow goes back to
   where you were. Press **Home** to have the app look again at what is on.
 - An album you save or take out says so when you open it a second time.
+- **The screen stays upright** when you turn the phone.
 - Without Spotify, the card is the first screen, as it was.
 
 ## 1.0.51
