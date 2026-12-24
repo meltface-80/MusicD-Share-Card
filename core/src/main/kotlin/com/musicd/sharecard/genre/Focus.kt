@@ -1,5 +1,7 @@
 package com.musicd.sharecard.genre
 
+import com.musicd.sharecard.library.interleave
+
 /**
  * What somebody wants Discover narrowed to. Each choice is a genre ("jazz") or one style of
  * it ("alt:Shoegaze"), to have or to leave out.
@@ -51,6 +53,18 @@ data class Focus(val with: Set<String> = emptySet(), val without: Set<String> = 
         if (':' in token) listOf(Genres.fold(token.substringAfter(':'))) else Genres.searchTerms(genre)
     }.distinct()
 
+    /**
+     * The styles asked for, by name, one from each choice in turn. A whole genre is all of its
+     * styles but the ones left out, and [turn] is where among them to begin.
+     */
+    fun styles(turn: Int = 0): List<String> = interleave(
+        with.sorted().rotated(turn).mapNotNull { token ->
+            val genre = Genres.genre(token.substringBefore(':')) ?: return@mapNotNull null
+            if (':' in token) listOf(token.substringAfter(':'))
+            else genre.styles.filter { chosen(genre.key + ":" + it) != Choice.WITHOUT }.rotated(turn * STRIDE)
+        }
+    ).distinct()
+
     /** The same for the same choices, whatever order they were made in. */
     val key: String get() = with.sorted().joinToString(",") + "/" + without.sorted().joinToString(",")
 
@@ -65,6 +79,12 @@ data class Focus(val with: Set<String> = emptySet(), val without: Set<String> = 
 
     companion object {
         val NONE = Focus()
+
+        /** Seven goes into the size of no genre, so every style of it gets a turn. */
+        private const val STRIDE = 7
+
+        private fun <T> List<T>.rotated(by: Int): List<T> =
+            if (isEmpty()) this else by.mod(size).let { drop(it) + take(it) }
 
         /** From the page's two lists. A name this version does not know is passed over. */
         fun parse(with: String?, without: String?) = Focus(tokens(with), tokens(without))

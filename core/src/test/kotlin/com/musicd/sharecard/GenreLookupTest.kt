@@ -14,11 +14,10 @@ import java.net.URLDecoder
 class GenreLookupTest {
 
     private val asked = ArrayList<String>()
-    private val notes = ArrayList<String>()
 
     private fun lookup(store: CacheStore = CacheStore.NONE, answer: (String) -> String?) = GenreLookup(
         { path -> asked += URLDecoder.decode(path, "UTF-8"); answer(path)?.let(::JSONObject) }, store
-    ) { notes += it }
+    )
 
     private fun row(title: String, act: String, tags: String, date: String = "2026-11-20", type: String = "Album",
         also: String = "null") = """
@@ -41,8 +40,8 @@ class GenreLookupTest {
             .of(listOf("Armand Hammer" to "Snakes & Ladders", "DIIV" to "ZIRP!"))
         assertEquals(1, asked.size)
         val inOrder = listOf("hip hop", "experimental hip hop", "abstract hip hop")
-        assertEquals(inOrder, known["armand hammer|snakes ladders"])
-        assertEquals(listOf("shoegaze"), known["diiv|zirp"])
+        assertEquals(inOrder, known["armand hammer|snakes ladders"]?.tags)
+        assertEquals(listOf("shoegaze"), known["diiv|zirp"]?.tags)
     }
 
     @Test
@@ -52,7 +51,7 @@ class GenreLookupTest {
             if ("/artist?" in path) """{"artists":[{"id":"a-Slint","tags":[$tags]}]}"""
             else groups(row("New One", "Slint", ""))
         }.of(listOf("Slint" to "New One"))
-        assertEquals("one lone vote beside nine is noise", listOf("math rock"), known["slint|new one"])
+        assertEquals("one lone vote beside nine is noise", listOf("math rock"), known["slint|new one"]?.tags)
         assertTrue(asked.last().contains("arid:(a-Slint)"))
     }
 
@@ -60,7 +59,7 @@ class GenreLookupTest {
     fun `another act's record of the same name is not the one`() {
         val theirs = groups(row("Cult", "Static-X", tag("industrial metal")))
         val known = lookup { theirs }.of(listOf("To Die For" to "Cult"))
-        assertEquals(emptyList<String>(), known["to die for|cult"])
+        assertEquals(GenreLookup.Known.NOTHING, known["to die for|cult"])
     }
 
     @Test
@@ -74,7 +73,17 @@ class GenreLookupTest {
         asked.clear()
         lookup.of(record)
         assertTrue("known already", asked.isEmpty())
-        assertTrue(notes.any { "HTTP 503" in it })
+        assertTrue(lookup.attempts().any { "HTTP 503" in it })
+    }
+
+    @Test
+    fun `a host that does not answer is not asked about the rest`() {
+        val many = (1..50).map { "Act $it" to "Album $it" }
+        assertTrue(lookup { throw java.io.IOException("HTTP 503") }.of(many).isEmpty())
+        assertEquals(1, asked.size)
+        asked.clear()
+        assertEquals("nobody has them on file, which is an answer", 50, lookup { groups() }.of(many).size)
+        assertEquals(3, asked.size)
     }
 
     @Test
@@ -110,6 +119,68 @@ class GenreLookupTest {
         val known = lookup { groups(row("÷", "Ed Sheeran", tag("pop")), row("δρόνια", "Nadja", tag("drone metal"))) }
             .of(listOf("Ed Sheeran" to "÷", "Ed Sheeran" to "×", "Nadja" to "δρόνια"))
         assertEquals(setOf("ed sheeran|÷", "ed sheeran|×", "nadja|δρονια"), known.keys)
-        assertEquals(listOf("drone metal"), known["nadja|δρονια"])
+        assertEquals(listOf("drone metal"), known["nadja|δρονια"]?.tags)
+    }
+
+    // ---------------------------------------------------- what else is known of it
+
+    @Test
+    fun `a record is known by its own name, its first day and whether it is an album`() {
+        val rows = groups(
+            row("Bark at the Moon", "Ozzy Osbourne", tag("heavy metal"), "1983-11-15"),
+            row("Bark at the Moon", "Ozzy Osbourne", tag("heavy metal"), "1983-10-01", type = "Single"),
+            row("Bark at the Moon", "Ozzy Osbourne", tag("heavy metal"), "1984", also = """["Live"]"""),
+            row("Goldmine", "chokecherry", tag("shoegaze"), type = "Single"),
+            row("The Peel Sessions", "Slint", tag("math rock"), also = """["Live"]""")
+        )
+        val known = lookup { rows }.of(listOf(
+            "Ozzy Osbourne" to "Bark At The Moon (Expanded Edition)",
+            "chokecherry" to "Goldmine", "Slint" to "The Peel Sessions"
+        ))
+        val bark = known["ozzy osbourne|bark at the moon expanded edition"]
+        assertEquals("Bark at the Moon" to "1983-11-15", bark?.title to bark?.released)
+        assertEquals(listOf(true, false, false), known.values.map { it.isAlbum })
+    }
+
+    @Test
+    fun `what an older version kept is asked for again, and what this one keeps is not`() {
+        val kept = PitchforkFixtures.MemoryStore()
+        kept.put("genre", "armand hammer|snakes ladders", "${System.currentTimeMillis()}|[\"hip hop\"]")
+        val record = listOf("Armand Hammer" to "Snakes & Ladders")
+        val first = lookup(kept) { groups(snakes) }.of(record)
+        assertEquals("Snakes & Ladders", first.values.single().title)
+        asked.clear()
+        assertEquals(first, lookup(kept) { null }.of(record))
+        assertTrue(asked.isEmpty())
+    }
+
+    // ------------------------------------------------------- albums by some acts
+
+    @Test
+    fun `albums by some acts are theirs alone, made in a studio and from any year`() {
+        val found = lookup {
+            groups(
+                row("Painkiller", "Judas Priest", tag("heavy metal", 12), "1990-09-03"),
+                row("Priest...Live!", "Judas Priest", tag("heavy metal", 6), also = """["Live"]"""),
+                row("Metalogy", "Judas Priest", tag("heavy metal", 4), also = """["Compilation"]"""),
+                row("Holy Diver", "Dio Brando", tag("heavy metal", 9))
+            )
+        }.albumsBy(listOf("Judas Priest", "Dio"), listOf("heavy metal", "nwobhm"))
+        assertEquals(listOf("Painkiller"), found.map { it.album })
+        assertEquals("1990-09-03" to 12, found.single().released to found.single().agreedOn(setOf("heavy metal")))
+        val query = asked.single()
+        for (part in listOf(
+            "artist:(\"Judas Priest\" OR \"Dio\")", "tag:(\"heavy metal\" OR \"nwobhm\")",
+            "status:official", "NOT secondarytype:(live OR compilation"
+        )) assertTrue(part, part in query)
+    }
+
+    @Test
+    fun `with no style to go by the acts are enough, and with no act nobody is asked`() {
+        val lookup = lookup { groups(snakes) }
+        assertEquals(1, lookup.albumsBy(listOf("Armand Hammer"), emptyList()).size)
+        assertFalse("tag:" in asked.single())
+        assertTrue(lookup.albumsBy(emptyList(), listOf("jazz")).isEmpty())
+        assertEquals(1, asked.size)
     }
 }

@@ -5,7 +5,9 @@ import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.api.CardApi
 import com.musicd.sharecard.device.DeviceAudio
 import com.musicd.sharecard.device.DeviceSource
+import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.Editorial
+import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.discover.PlayHistory
 import com.musicd.sharecard.http.HttpServer
@@ -120,7 +122,9 @@ class ShareCardApp(
     private val metadata = Metadata(metaHttp, agent, cacheStore)
 
     /** Shared with Discover, so an act looked up for one is already known to the other. */
-    private val similar = Similar(metaHttp, agent, store = cacheStore, originalYears = { metadata.originalYears(it) })
+    private val similar = Similar(metaHttp, agent, store = cacheStore)
+    private val genres = GenreLookup(metadata::askMusicBrainz, cacheStore)
+    private val alike = Alike(similar, genres, cacheStore)
     private val editorial = Editorial(metaHttp, agent)
 
     private val api = CardApi(
@@ -137,6 +141,7 @@ class ShareCardApp(
         updater = updater,
         qobuz = QobuzAlbum(metaHttp, agent, cacheStore),
         similar = similar,
+        alike = alike,
         settingsStore = settingsStore,
         roonBrowse = RoonBrowse { roon.browseSocket() },
         lmsQueue = LmsQueue(lmsClient) { lms.serverBase() },
@@ -144,7 +149,8 @@ class ShareCardApp(
         history = history,
         newMusic = NewMusic(
             metaHttp, agent, history, editorial,
-            similar = similar, musicBrainz = metadata::askMusicBrainz, store = cacheStore
+            similar = similar, genres = genres, alike = alike,
+            actId = { metadata.cachedExtras(it.album, it.artist)?.artistMbid }, store = cacheStore
         ),
         editorial = editorial,
         events = events

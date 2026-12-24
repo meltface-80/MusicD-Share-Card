@@ -1,5 +1,5 @@
 // @ts-check
-/* Records by acts like this one, opened in the preferred app or queued in the room. */
+/* Three records like this one, opened in the preferred app or queued in the room. */
 import { errEl, link, relabel, simEl } from "./dom.js";
 import { state } from "./state.js";
 import { errorText, getJson, send } from "./net.js";
@@ -48,7 +48,7 @@ async function lookUp(url) {
 function draw(acts) {
   const label = document.createElement("p");
   label.className = "links-label";
-  label.textContent = "If you like this, try these";
+  label.textContent = "Similar to this record";
   simEl.replaceChildren(label);
   const chips = acts.map((act) => /** @type {[Act, HTMLAnchorElement]} */ (
     [act, link(act.url, actLabel(act), "sim-main")]));

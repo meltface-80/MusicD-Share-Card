@@ -7,8 +7,6 @@ import org.json.JSONObject
 /** Reads the album rows of Deezer's API: its new-release list and its search. */
 internal object DeezerAlbums {
 
-    const val HOST = "https://api.deezer.com"
-
     /** Deezer's list of new releases, the same for everybody, albums only. */
     fun parseReleases(
         body: String,

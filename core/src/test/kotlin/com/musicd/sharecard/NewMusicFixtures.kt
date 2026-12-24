@@ -1,8 +1,12 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.Editorial
+import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.discover.PlayHistory
+import com.musicd.sharecard.meta.CacheStore
+import com.musicd.sharecard.meta.Similar
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 
@@ -73,19 +77,28 @@ internal object NewMusicFixtures {
         answers: Map<String, String>,
         press: Editorial? = null,
         asked: MutableList<String>? = null,
-        musicBrainz: ((String) -> JSONObject?)? = null
+        musicBrainz: ((String) -> JSONObject?)? = null,
+        alike: Alike? = null
     ) = NewMusic(
         http = OkHttpClient(),
         userAgent = "test",
         history = history,
         editorial = press,
-        musicBrainz = musicBrainz,
+        genres = musicBrainz?.let { GenreLookup(it) },
+        alike = alike,
         fetchText = { url ->
-            asked?.add(url)
+            asked?.let { synchronized(it) { it.add(url) } }
             answerFor(url, answers)
         },
         today = { "2026-09-14" }
     )
+
+    /** Records like a record, with nobody to ask but what is on [shelf]. */
+    fun alike(shelf: CacheStore) =
+        Alike(Similar(OkHttpClient(), "test", NOWHERE, NOWHERE), GenreLookup({ null }), shelf)
+
+    /** An address nothing listens at. */
+    private const val NOWHERE = "http://127.0.0.1:1"
 
     /** The review feeds, answered from [answers] in the same way. */
     fun press(answers: Map<String, String>) = Editorial(

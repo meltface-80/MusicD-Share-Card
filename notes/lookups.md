@@ -51,15 +51,23 @@ named after its band got the page of the band, which names the act as well as an
   review with a number in its address cannot be found.
 - The reason the listing was empty is kept with it, because it is shared for an hour.
 
-## Similar acts
+## Similar records
 
-- They are acts, not records, and the heading says so. Each comes with one album; a single
-  is not an album, so `record_type` is checked against a list of one.
-- Seen: Deezer dates the edition it sells, and gave a 1983 record as 1992. The years come from
-  MusicBrainz, all in one question, and are left out when it does not know.
-- ListenBrainz first, Deezer behind it. ListenBrainz has answered 400 so far: the name in
-  `Similar.ALGORITHM` is wrong, and the list of right ones is in the body of its refusal.
+- `Similar` says who is like an act: ListenBrainz and Deezer together, those both name first.
+  `Alike` turns that into records: of each act, the album most people tagged with the styles
+  of the record playing. The votes say how alike it is and how well known, both at once.
+- Seen: a dozen acts' albums do not fit in MusicBrainz's hundred rows. Judas Priest alone has
+  forty with the concerts and collections, so those are left out by the question and the acts
+  are asked about eight at a time.
+- Seen: a sleeve may credit "Smashing Pumpkins", and a search for the words with "The" in
+  front finds only their B-sides. `ReleaseGroups.by` leaves it out, for every search.
+- When MusicBrainz does not answer, the album most people keep on Deezer stands in, without a
+  year: Deezer dates the edition it sells. That is not remembered.
+- ListenBrainz answered 400 to the first dataset name. `Similar.ALGORITHM` is the one on
+  MetaBrainz's blog, not yet seen to work. The body of a refusal lists the right ones.
   Without a MusicBrainz id it is not asked.
+- Deezer refuses with a 200 and an error in it, "Quota limit exceeded". Everything that asks
+  it shares `Deezer.gate`, which spaces out the starts and lets the answers overlap.
 - The first row of a search is not the answer. Rows that carry the name are tried with the
   most followed first, and a namesake with no related acts is not the end.
 

@@ -3,6 +3,7 @@ package com.musicd.sharecard.api
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.describe
 import com.musicd.sharecard.device.DeviceAudio
+import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.Editorial
 import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.discover.PlayHistory
@@ -51,6 +52,7 @@ class CardApi(
     qobuz: QobuzAlbum? = null,
     /** Null where suggestions are switched off. */
     private val similar: Similar? = null,
+    private val alike: Alike? = null,
     settingsStore: SettingsStore = SettingsStore.inMemory(),
     /** Null where Roon is not in play. */
     private val roonBrowse: RoonBrowse? = null,
@@ -69,7 +71,7 @@ class CardApi(
     private val access = Access { webhooks.pin() }
     private val queue = QueueRoutes(roonBrowse, lmsQueue)
     private val card = CardRoutes(sources, settingsStore, queue, history, access)
-    private val lookups = LookupRoutes(metadata, pitchfork, qobuz, similar, settingsStore)
+    private val lookups = LookupRoutes(metadata, pitchfork, qobuz, alike, settingsStore)
     private val discover = DiscoverRoutes(newMusic)
     private val settings = SettingsRoutes(settingsStore, sources, webhooks, access, version)
     private val webhook = WebhookRoutes(webhooks, discord, access)
@@ -154,7 +156,7 @@ class CardApi(
         sources,
         hostNotes = hostNotes,
         reviewNotes = { metadata.attempts() + pitchfork.attempts().map { "pitchfork: $it" } },
-        similarNotes = { similar?.attempts().orEmpty() },
+        similarNotes = { similar?.attempts().orEmpty() + alike?.attempts().orEmpty() },
         artNotes = art::attempts,
         queueNotes = {
             roonBrowse?.attempts().orEmpty().map { "Roon: $it" } +

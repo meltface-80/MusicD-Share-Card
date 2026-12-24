@@ -38,7 +38,7 @@ internal object FreshReleases {
         val rows = rowsOf(JSONObject(body))
         for (i in 0 until rows.length()) {
             val pick = rows.optJSONObject(i)?.let { pickFrom(it, wanted, refused) } ?: continue
-            if (!seen.add(Normalize.text(pick.artist))) continue
+            if (!seen.add(Normalize.act(pick.artist))) continue
             if (pick.heard) played += pick else like += pick
         }
         return played.take(NewMusic.MAX_SAME_ACT) + like + played.drop(NewMusic.MAX_SAME_ACT)

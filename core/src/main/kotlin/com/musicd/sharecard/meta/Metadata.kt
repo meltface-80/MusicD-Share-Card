@@ -112,9 +112,6 @@ class Metadata(
      */
     fun askMusicBrainz(path: String): JSONObject? = musicBrainzHost.get(path)
 
-    /** The years some records, an album and its act each, first came out. Throws when it cannot ask. */
-    fun originalYears(records: List<Pair<String, String>>): List<Int?> = musicBrainz.originalYears(records)
-
     /** The last few lookups and how each ended, for the diagnostics. */
     fun attempts(): List<String> = notes.all()
 
@@ -159,8 +156,9 @@ class Metadata(
         /**
          * Raised when what is already on disk should be looked up again: 2 for
          * dates that were a pressing's, 3 for whole dates, 4 for genres, 5 for one genre,
-         * 6 for the record's own date and never another's.
+         * 6 for the record's own date and never another's, 7 for sleeves that leave the
+         * act's "The" out, which had been found nowhere.
          */
-        const val SHAPE = 6
+        const val SHAPE = 7
     }
 }

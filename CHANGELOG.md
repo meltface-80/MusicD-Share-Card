@@ -3,6 +3,20 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.37
+
+- The three suggestions under the card are records like the one playing: three different
+  artists close to this one, each with an album of the same styles. It used to be whatever
+  album each of them made first.
+- Discover carries on from those three. It has records from any year now, and not only new
+  ones: some like what you have played lately, and with a **Focus** on, records people file
+  under the genres and styles you chose. New albums and reviews are still mixed in.
+- It fills eighteen places instead of twelve, and an artist gets one of them.
+- **Refresh** brings records you have not just been shown.
+- A focus still finds music when MusicBrainz is too busy to answer.
+- Records by some bands with "The" in their name had no date or genre, "Siamese Dream" by
+  The Smashing Pumpkins for one. They are looked up again.
+
 ## 1.0.36
 
 - An album goes by its own name. "(2015 Remaster)", "(Limited Edition)", "[Deluxe]" and

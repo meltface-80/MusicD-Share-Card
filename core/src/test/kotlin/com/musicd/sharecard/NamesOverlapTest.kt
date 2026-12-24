@@ -84,4 +84,20 @@ class NamesOverlapTest {
         assertFalse(Normalize.namesOverlap("Slint", ""))
         assertFalse(Normalize.namesOverlap("!!!", "???"))
     }
+
+    @Test
+    fun `an act is the same one with its The and without it`() {
+        assertEquals(Normalize.act("Smashing Pumpkins"), Normalize.act("The Smashing Pumpkins"))
+        assertEquals("the", Normalize.act("The The"))
+    }
+
+    @Test
+    fun `a concert or a collection is known by its name, and an album is not taken for one`() {
+        for (title in listOf("OX4_The Best Of", "The End (Live)", "Greatest Hits", "The Complete Recordings")) {
+            assertTrue(title, Normalize.isCollection(title))
+        }
+        for (title in listOf("Alive", "Best Coast", "Hats", "Completely", "Heaven or Las Vegas")) {
+            assertFalse(title, Normalize.isCollection(title))
+        }
+    }
 }

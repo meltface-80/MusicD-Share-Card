@@ -18,15 +18,11 @@ class OriginalDateTest {
 
     private val server = MockWebServer()
     private var rows = ""
-    private val asked = ArrayList<String>()
 
     init {
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val url = request.requestUrl
-                if (url?.encodedPath == "/ws/2/release-group/") asked += url.queryParameter("query").orEmpty()
-                return MockResponse().setBody("""{"release-groups":[$rows]}""")
-            }
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setBody("""{"release-groups":[$rows]}""")
         }
         server.start()
     }
@@ -98,22 +94,11 @@ class OriginalDateTest {
     }
 
     @Test
-    fun `the years of several records are one question`() {
-        rows = listOf(
-            row("a", "1983-11-15", "Bark at the Moon", "Ozzy Osbourne"),
-            row("b", "2002-01-01", "Bark at the Moon", "Ozzy Osbourne", also = "\"Live\""),
-            row("c", "1988-05-17", "Ram It Down", "Judas Priest")
-        ).joinToString(",").replace("\"score\":100", "\"score\":41")
-        val years = metadata.originalYears(listOf(
-            "Bark At The Moon" to "Ozzy Osbourne", "Ram It Down" to "Judas Priest", "Sacred Heart" to "Dio"
-        ))
-        assertEquals(listOf(1983, 1988, null), years)
-        assertEquals(1, asked.size)
-        assertEquals(
-            """(releasegroup:"Bark At The Moon" AND artist:"Ozzy Osbourne") OR """ +
-                """(releasegroup:"Ram It Down" AND artist:"Judas Priest") OR """ +
-                """(releasegroup:"Sacred Heart" AND artist:"Dio")""",
-            asked.single()
-        )
+    fun `an act is found on a sleeve that leaves its The out`() {
+        val answer = released("Siamese Dream", "The Smashing Pumpkins",
+            row("their", "1993-07-26", title = "Siamese Dream", act = "Smashing Pumpkins"))
+        assertEquals("1993-07-26" to "their", answer)
+        val asked = server.takeRequest().requestUrl?.queryParameter("query")
+        assertEquals("""releasegroup:"Siamese Dream" AND artist:("Smashing Pumpkins")""", asked)
     }
 }
