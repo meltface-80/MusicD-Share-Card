@@ -155,6 +155,10 @@ shell around it. Run whichever suits the machine you already leave switched on.
 and sideload it on an Android device running 8.0 or newer. Open it and the card
 is there. That's the whole thing — nothing else to run, no server, no account.
 
+From 1.0.30 on, every version is also a
+[release](https://github.com/meltface-80/MusicD-Share-Card/releases) with its own
+tag, its files, and what changed in it.
+
 ### Docker
 
 For a machine that is already always on — a NAS, a Pi, the box Lyrion is on. No
