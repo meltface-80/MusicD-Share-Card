@@ -122,7 +122,9 @@ class NewMusic(
             notes.note("editorial -> $added reviewed lately")
         }
         for (days in GENRE_WINDOWS) {
-            if (out.size < limit) fill(out, fromGenres(look, days), limit)
+            if (out.size >= limit) break
+            val shown = out.values.map { Normalize.text(it.artist) }.toSet()
+            fill(out, fromGenres(look, days).filter { Normalize.text(it.artist) !in shown }, limit)
         }
         if (out.size < limit) {
             val added = fill(out, inFocus(fromDeezer(), look), limit)

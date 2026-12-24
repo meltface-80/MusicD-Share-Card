@@ -86,4 +86,14 @@ class NewMusicFocusTest {
         assertTrue(engine.screen(Focus.parse("jazz", null)).whole)
         assertEquals(2, engine.screen(Focus.parse("jazz", null)).picks.size)
     }
+
+    @Test
+    fun `looking further back does not give an act a second sleeve`() {
+        val searches = ArrayDeque(listOf(bebop, row("Early Set", "The Quartet", "bebop")))
+        val engine = newMusic(PlayHistory.inMemory(), emptyMap(), musicBrainz = {
+            JSONObject("""{"release-groups":[${searches.removeFirst()}]}""")
+        })
+        assertEquals(listOf("Late Set"), engine.screen(Focus.parse("jazz", null)).picks.map { it.album })
+        assertTrue("both were asked for", searches.isEmpty())
+    }
 }
