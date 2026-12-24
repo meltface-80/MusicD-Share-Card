@@ -15,14 +15,14 @@
  * @property {string} [reviewName] whose review it is, where that is known
  * @property {Link[]} reading
  * @property {Link[]} links
- * @property {Link | null} preferred
+ * @property {Link[]} preferred the services this device chose, asked for by name
  * @property {boolean} whole nothing more is to be found by asking again
  */
 
 /** @type {Extras} */
 export const EMPTY = {
   release: "", bio: "", bioSource: "", bioUrl: "", genre: "", score: null,
-  isBestNewMusic: false, reviewUrl: "", reading: [], links: [], preferred: null, whole: false
+  isBestNewMusic: false, reviewUrl: "", reading: [], links: [], preferred: [], whole: false
 };
 
 /** @param {any} j @returns {Extras} */
@@ -40,7 +40,7 @@ export function extrasOf(j) {
     reviewUrl: answer.reviewUrl || "",
     reading: list(answer.reading).filter((r) => r && r.url && r.name),
     links: list(answer.links).filter((l) => l && l.url && l.name),
-    preferred: answer.preferred || null,
+    preferred: list(answer.preferred).filter((l) => l && l.url && l.name),
     whole: !!answer.whole
   };
 }
@@ -62,7 +62,7 @@ export function merge(a, b) {
     reviewUrl: b.reviewUrl || a.reviewUrl,
     reading: b.reading.length ? b.reading : a.reading,
     links: b.links.length ? b.links : a.links,
-    preferred: b.preferred || a.preferred,
+    preferred: b.preferred.length ? b.preferred : a.preferred,
     whole: b.whole || a.whole
   };
 }

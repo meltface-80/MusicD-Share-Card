@@ -1,12 +1,12 @@
 // @ts-check
-/* One record from Discover: its sleeve, the app to open it in, and where to read about it. */
+/* One record from Discover: its sleeve, the apps to open it in, and where to read about it. */
 import { actions, button, errEl, escapeHtml, hintEl, link } from "./dom.js";
 import { state } from "./state.js";
 import { getJson } from "./net.js";
 import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
 import { EMPTY, extrasOf, merge } from "./extras.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
-import { discoverApp } from "./prefer.js";
+import { musicApps } from "./prefer.js";
 import { shell } from "./shell.js";
 import { showNewMusic } from "./discover.js";
 import { showServicePicker } from "./settings/music-app.js";
@@ -22,9 +22,8 @@ export async function showNewRecord(pick) {
   clearCardRows();
   spinner("Looking it up…");
   const params = new URLSearchParams({ album: pick.album, artist: pick.artist });
-  const app = discoverApp();
   // Asked for by name, or a service switched off for the cards has no link here.
-  if (app && app !== "roon") params.set("service", app);
+  params.set("service", musicApps().join(","));
 
   // The links need no lookup, so the screen is drawn with those and the words
   // join it when they arrive.
@@ -40,7 +39,7 @@ export async function showNewRecord(pick) {
   if (mine !== state.token || !state.record) return;
   state.record.extras = withReview(pick, merge(known, full));
   buildLinks(state.record.extras);
-  upgradeQobuz(mine, pick.album, pick.artist, discoverApp() === "qobuz");
+  upgradeQobuz(mine, pick.album, pick.artist, musicApps().includes("qobuz"));
 }
 
 /** @param {string} url */
@@ -80,33 +79,39 @@ function withReview(pick, found) {
   };
 }
 
-/** The buttons: open it in the chosen app, choose another, go back. */
+/** The buttons: open it in a chosen app, choose others, go back. */
 export function drawRecordActions() {
   if (!state.record) return;
   const { pick, extras } = state.record;
-  const app = discoverApp();
-  const target = [extras.preferred, ...extras.links].find((l) => l && l.url && l.service === app);
+  const apps = musicApps();
+  const openers = apps.map((app) => opener(app, pick, extras)).filter((b) => b !== null);
   const change = () => showServicePicker(() => showNewRecord(pick));
 
-  actions.replaceChildren();
-  if (app === "roon") {
-    addButton("primary", "Open Roon", () => openRoon(pick));
-  } else if (target) {
-    const a = link(target.url, "Find on " + target.name, "primary");
-    a.dataset.service = target.service;
-    actions.appendChild(a);
-  }
-  if (app === "roon" || target) addButton("", "Change app", change);
-  else addButton("primary", "Choose your music app", change);
-  addButton("", "Back to Discover", () => showNewMusic(false));
-  upgradeQobuz(state.token, pick.album, pick.artist, app === "qobuz");
+  actions.replaceChildren(
+    ...openers,
+    openers.length ? tapped("", "Change apps", change) : tapped("primary", "Choose your music app", change),
+    tapped("", "Back to Discover", () => showNewMusic(false))
+  );
+  // Four in one row are too narrow for "Find on Amazon Music".
+  for (const b of actions.children) b.classList.toggle("half", openers.length > 1);
+  upgradeQobuz(state.token, pick.album, pick.artist, apps.includes("qobuz"));
 }
 
-/** @param {string} className @param {string} label @param {() => void} tapped */
-function addButton(className, label, tapped) {
+/** What opens the record in one app, or null when there is no link to it. @param {string} app @param {Pick} pick @param {Extras} extras */
+function opener(app, pick, extras) {
+  if (app === "roon") return tapped("primary", "Open Roon", () => openRoon(pick));
+  const target = [...extras.preferred, ...extras.links].find((l) => l.service === app);
+  if (!target) return null;
+  const a = link(target.url, "Find on " + target.name, "primary");
+  a.dataset.service = app;
+  return a;
+}
+
+/** @param {string} className @param {string} label @param {() => void} does */
+function tapped(className, label, does) {
   const b = button(className, label);
-  b.onclick = () => tapped();
-  actions.appendChild(b);
+  b.onclick = () => does();
+  return b;
 }
 
 /** Roon has no address for an album, so its app is opened with the name on the clipboard. @param {Pick} pick */

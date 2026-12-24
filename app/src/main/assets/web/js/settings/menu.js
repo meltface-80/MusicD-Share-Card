@@ -16,7 +16,7 @@ export function showSettings() {
   panel(
     '<h2 class="set-title">Settings</h2>',
     menuRow("settings-services", "Services", "Which streaming links appear under the card"),
-    menuRow("settings-app", "Music app", "Which app Discover opens a record in"),
+    menuRow("settings-app", "Music apps", "The one or two apps Discover opens a record in"),
     menuRow("settings-reviews", "Reviews", "Album reviews and scores"),
     menuRow("settings-zones", "Zones", "Which rooms this app may show"),
     menuRow("settings-webhooks", "Webhooks", "Post the card to a Discord channel"),

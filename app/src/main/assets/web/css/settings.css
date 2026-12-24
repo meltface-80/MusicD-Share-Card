@@ -60,7 +60,9 @@ button.set-row:active,
   overflow-wrap: break-word;
 }
 .set-chev,
-.set-tick { flex: none; color: var(--accent); font-size: 18px; }
+.set-tick { flex: none; color: var(--accent); font-size: 18px; line-height: 1; }
+/* Out of sight and still in its place, so a row does not change size when it is chosen. */
+.set-row[aria-pressed="false"] .set-tick { visibility: hidden; }
 
 /* Clipped and not display: none, so the switch is still reached by keyboard. */
 .set-toggle input {
