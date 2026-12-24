@@ -107,6 +107,27 @@ class PrimaryArtistTest {
     }
 
     @Test
+    fun `every way of selling a record again comes off`() {
+        for (edition in listOf(
+            "(2015 Remaster)", "(Limited Edition)", "[Remastered]", "(Remastered 2009)", "(Digitally Re-Mastered)",
+            "(Deluxe)", "(Super Deluxe)", "(Expanded Edition)", "(Bonus Track Version)", "(40th Anniversary)",
+            "(Collector's Edition)", "(Reissue)", "(Re-Issue)", "(2011 Re-Release)", "(Édition Deluxe)",
+            "(Edición Especial)", "(2019 Mix)", "(2018 Remix)", "(Mono)", "[Box Set]",
+            "(Legacy Edition) [2015 Remaster]", "(Limited)"
+        )) assertEquals(edition, "Aja", Normalize.albumName("Aja $edition"))
+        assertEquals("Aja", Normalize.albumName("Aja [24/96] (Remastered) • FLAC"))
+    }
+
+    @Test
+    fun `another recording is another record`() {
+        for (name in listOf(
+            "Aja (Live)", "Aja (Demos)", "Aja (Remixes)", "Aja (Acoustic)", "Aja (Original Motion Picture Soundtrack)",
+            "Aja (Vol. 2)", "Aja (Unlimited)", "Aja (Monologue)", "Aja (Come Clean)", "Aja (Repression)",
+            "Fearless (Taylor's Version)", "Weezer (Blue Album)", "Special Edition"
+        )) assertEquals(name, Normalize.albumName(name))
+    }
+
+    @Test
     fun `a bracket that is part of the name stays`() {
         assertEquals(
             "(What's the Story) Morning Glory?",

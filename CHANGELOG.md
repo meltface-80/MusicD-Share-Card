@@ -3,6 +3,16 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.36
+
+- An album goes by its own name. "(2015 Remaster)", "(Limited Edition)", "[Deluxe]" and
+  the like are not shown, on the card or anywhere else. "(Live)" and "(Taylor's Version)"
+  stay, because those are other recordings.
+- The release date is the day the record first came out, whichever edition is playing. Iron
+  Maiden's first album said 2004, the year of a collection with the same name.
+- The suggestions under the card give the original year too, or none when it is not known.
+- An album named after its band no longer gets the words Wikipedia has about the band.
+
 ## 1.0.35
 
 - **Settings → Updates** has its button again. It said a newer version was there, and

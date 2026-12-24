@@ -56,7 +56,7 @@ class SimilarAnswersTest {
 
     @Test
     fun `a Deezer single is never offered as an album`() {
-        val (title, year) = SimilarAnswers.deezerAlbum(
+        val title = SimilarAnswers.deezerAlbum(
             JSONObject(
                 """{"data": [
                      {"title": "Passion", "release_date": "1992-03-01", "record_type": "single"},
@@ -69,12 +69,11 @@ class SimilarAnswersTest {
             )
         )
         assertEquals("A Real Album", title)
-        assertEquals(1996, year)
     }
 
     @Test
     fun `an act with no album keeps its name and loses the record`() {
-        val (title, year) = SimilarAnswers.deezerAlbum(
+        val title = SimilarAnswers.deezerAlbum(
             JSONObject(
                 """{"data": [
                      {"title": "Passion", "release_date": "1992-03-01", "record_type": "single"},
@@ -83,12 +82,11 @@ class SimilarAnswersTest {
             )
         )
         assertNull(title)
-        assertNull(year)
     }
 
     @Test
     fun `a release type nobody has seen before is not suggested`() {
-        val (title, _) = SimilarAnswers.deezerAlbum(
+        val title = SimilarAnswers.deezerAlbum(
             JSONObject(
                 """{"data": [{"title": "Something New", "release_date": "2030-01-01",
                               "record_type": "mixtape"}]}"""

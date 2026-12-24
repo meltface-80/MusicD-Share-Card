@@ -28,7 +28,7 @@ internal class Wikipedia(
             if (summary == null) {
                 note("\"$page\" has no readable summary")
             } else if (!albumArticleFits(page, summary.extract, title, artist)) {
-                note("\"$page\" never names ${artist.ifBlank { "the artist" }}")
+                note("\"$page\" is not about a record by ${artist.ifBlank { "the artist" }}")
             } else {
                 note("\"$title\" -> $page")
                 return bio(page, summary)
@@ -90,5 +90,14 @@ internal class Wikipedia(
  * the write-up, and a missing one is better than one about another record.
  */
 internal fun albumArticleFits(page: String, extract: String, title: String, artist: String): Boolean =
-    Normalize.namesOverlap(page, title) &&
+    Normalize.namesOverlap(page, title) && !isAboutTheAct(page, artist) &&
         (artist.isBlank() || Normalize.mentions(extract, artist) || Normalize.mentions(page, artist))
+
+/**
+ * The page of the act and not of the record named after it: "Iron Maiden" is the band and
+ * "Iron Maiden (album)" the album.
+ */
+private fun isAboutTheAct(page: String, artist: String): Boolean =
+    ACT_PAGE.containsMatchIn(page) || (artist.isNotBlank() && Normalize.text(page) == Normalize.text(artist))
+
+private val ACT_PAGE = Regex("""\((?:[^()]* )?(?:band|group|duo|musician|singer|rapper)\)$""")

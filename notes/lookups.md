@@ -14,14 +14,19 @@ ListenBrainz and Deezer.
   arrangers and writers too. The card still shows them all. The split is narrow: a spaced
   slash, "feat." and a semicolon separate; a comma, an ampersand and "AC/DC" do not.
 - `stripEdition` takes off a trailing bracket whose words are an edition.
-  "(What's the Story)" and "(Taylor's Version)" stay.
+  "(What's the Story)" and "(Taylor's Version)" stay. The owner wants none of it seen, so
+  `Normalize.albumName` is what every album is shown by, and `Sources` applies it.
 
 ## The date
 
 - It is the release group's `first-release-date`, not a pressing's. Asking for releases
   dated a 1972 album 2003.
-- The album is preferred to the single of the same name, and an exact name to a longer one.
-- The fallback to pressings gives a year only: its day is when a reissue came out.
+- An act has several records of one name. Seen: "Iron Maiden" is answered with a promotional
+  collection of 2004, then one of 1998, then the album of 1980. `MusicBrainz.original` is
+  the order they are chosen in, and the date, the genre and the act come from that one row.
+- Two studio albums of exactly one name (Seal, Peter Gabriel) cannot be told apart, and the
+  first is taken.
+- A pressing only says which record it is of. The date is still that record's.
 - Stored answers carry a version. Raise it when old ones would be wrong, or the fix looks
   as if it did nothing for a week.
 
@@ -33,7 +38,8 @@ ListenBrainz and Deezer.
 ## The write-up
 
 Wikipedia's ranking does not choose the record. `albumArticleFits` wants the act named in the
-article itself, or "Cult" by To/Die/For gets the words for "Cult of Static".
+article itself, or "Cult" by To/Die/For gets the words for "Cult of Static". Seen: an album
+named after its band got the page of the band, which names the act as well as any.
 
 ## The score
 
@@ -49,6 +55,8 @@ article itself, or "Cult" by To/Die/For gets the words for "Cult of Static".
 
 - They are acts, not records, and the heading says so. Each comes with one album; a single
   is not an album, so `record_type` is checked against a list of one.
+- Seen: Deezer dates the edition it sells, and gave a 1983 record as 1992. The years come from
+  MusicBrainz, all in one question, and are left out when it does not know.
 - ListenBrainz first, Deezer behind it. ListenBrainz has answered 400 so far: the name in
   `Similar.ALGORITHM` is wrong, and the list of right ones is in the body of its refusal.
   Without a MusicBrainz id it is not asked.

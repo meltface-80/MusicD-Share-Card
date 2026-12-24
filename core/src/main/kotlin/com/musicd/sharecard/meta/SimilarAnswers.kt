@@ -53,12 +53,13 @@ internal object SimilarAnswers {
 
     /**
      * The earliest album in Deezer's list for an artist. The list holds every release,
-     * so a row must say it is an album; an act with none keeps only its name.
+     * so a row must say it is an album; an act with none keeps only its name. Its dates
+     * are the edition's, good enough to choose by and not to show.
      */
-    fun deezerAlbum(json: JSONObject?): Pair<String?, Int?> =
+    fun deezerAlbum(json: JSONObject?): String? =
         earliest(json?.optJSONArray("data"), "release_date") { row ->
             row.str("record_type").equals("album", ignoreCase = true)
-        }
+        }.first
 
     private fun earliest(
         rows: JSONArray?,
@@ -71,7 +72,8 @@ internal object SimilarAnswers {
             val year = row?.let { yearOf(it.str(dateKey)) }
             if (title == null || year == null) null else title to year
         }
-        return albums.minByOrNull { it.second } ?: (null to null)
+        val first = albums.minByOrNull { it.second } ?: return null to null
+        return Normalize.albumName(first.first) to first.second
     }
 
     private fun yearOf(date: String): Int? = date.take(4).toIntOrNull()?.takeIf { it in 1880..2100 }

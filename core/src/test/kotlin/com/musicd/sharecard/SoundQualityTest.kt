@@ -32,6 +32,13 @@ class SoundQualityTest {
     }
 
     @Test
+    fun `an edition is not on a card either, and stays on nothing but an album`() {
+        val study = playing("Roon", "Study", album = "Iron Maiden (2015 Remaster)", artist = "Mono (Limited)")
+        val answer = Sources(listOf(FakeSource("Roon", mapOf("Study" to study)))).nowPlaying(null)
+        assertEquals("Iron Maiden" to "Mono (Limited)", answer?.album to answer?.artist)
+    }
+
+    @Test
     fun `no service gets it on to a card, however it was asked`() {
         val study = playing(
             "Roon", "Study",

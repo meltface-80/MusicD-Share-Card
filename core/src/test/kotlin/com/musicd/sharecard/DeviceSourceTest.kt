@@ -249,7 +249,7 @@ class DeviceSourceTest {
         val playing = spotify.copy(artist = "Iron Maiden • Lossless", album = "Iron Maiden (2015 Remaster)")
         val here = Sources(listOf(source(granted(playing)))).here()
         assertEquals("Iron Maiden", here?.artist)
-        assertEquals("Iron Maiden (2015 Remaster)", here?.album)
+        assertEquals("nor that it is a reissue", "Iron Maiden", here?.album)
     }
 
     @Test

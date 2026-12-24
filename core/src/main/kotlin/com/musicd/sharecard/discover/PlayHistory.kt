@@ -100,9 +100,9 @@ class FilePlayHistory(private val file: File) : PlayHistory {
                     val row = rows.optJSONObject(i) ?: continue
                     val artist = row.str("artist")
                     if (artist.isBlank()) continue
-                    // Written before the sound quality was taken off a name.
+                    // Written before anything was taken off a name.
                     val act = SoundQuality.strip(artist)
-                    PlayHistory.fold(out, act, SoundQuality.strip(row.str("album")), row.optLong("seenAt"))
+                    PlayHistory.fold(out, act, Normalize.albumName(row.str("album")), row.optLong("seenAt"))
                 }
                 out
             }

@@ -130,7 +130,13 @@ class NewMusic(
             val added = fill(out, inFocus(fromDeezer(), look), limit)
             notes.note("deezer -> $added new this week")
         }
-        return sleeves.on(out.values.take(limit))
+        return sleeves.on(out.values.take(limit).map(::plainlyNamed))
+    }
+
+    /** Named as the record itself. The day an edition of it came out is not its date. */
+    private fun plainlyNamed(pick: Pick): Pick {
+        val name = Normalize.albumName(pick.album)
+        return if (name == pick.album.trim()) pick else pick.copy(album = name, released = "")
     }
 
     /** The [picks] whose genre the focus lets in. */
