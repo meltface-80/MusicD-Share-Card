@@ -1,5 +1,6 @@
 package com.musicd.sharecard.api
 
+import com.musicd.sharecard.Log
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 
@@ -25,10 +26,12 @@ class Access(private val pin: () -> String) {
 
     /** Makes the [change] if this request may, and asks for the PIN if not. */
     internal inline fun guard(request: Request, change: () -> Response): Response =
-        if (mayConfigure(request)) change()
-        else Json.error(
-            401, "Enter the PIN shown on the device running Share Card to change settings."
-        )
+        if (mayConfigure(request)) change() else refused(request)
+
+    internal fun refused(request: Request): Response {
+        Log.w(API_TAG, "refused ${request.method} ${request.path} from ${request.remoteAddress}: no PIN, or the wrong one")
+        return Json.error(401, "Enter the PIN shown on the device running Share Card.")
+    }
 
     /**
      * The request came from this device. [Request.remoteAddress] is the socket's,

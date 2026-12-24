@@ -32,7 +32,9 @@ class Diagnostics(
     /** What the device itself is playing, as its media sessions tell it. */
     private val deviceNotes: () -> List<String> = { emptyList() },
     /** What the last update check or install did. */
-    private val updateNotes: () -> List<String> = { emptyList() }
+    private val updateNotes: () -> List<String> = { emptyList() },
+    private val searchBySsdp: () -> Ssdp.Result = { Ssdp.sweep() },
+    private val searchSubnet: () -> SonosScan.Result = { SonosScan.scan() }
 ) {
 
     fun run(): JSONObject {
@@ -63,7 +65,7 @@ class Diagnostics(
             Json.strings(subnets.map { it.describe() + " (${it.addresses().size} scannable)" })
         )
 
-        val sweep = runCatching { Ssdp.sweep() }
+        val sweep = runCatching(searchBySsdp)
             .onFailure { Log.w(TAG, "diagnostic SSDP failed: ${it.message}", it) }
             .getOrNull()
         report.put(
@@ -74,7 +76,7 @@ class Diagnostics(
         )
 
         // Run whatever multicast said: the question here is what can be reached.
-        val scan = runCatching { SonosScan.scan() }
+        val scan = runCatching(searchSubnet)
             .onFailure { Log.w(TAG, "diagnostic scan failed: ${it.message}", it) }
             .getOrNull()
         report.put(

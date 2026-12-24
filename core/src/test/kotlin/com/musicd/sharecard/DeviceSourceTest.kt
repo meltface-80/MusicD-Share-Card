@@ -75,6 +75,15 @@ class DeviceSourceTest {
         assertEquals("android", zoneSource(source(granted(spotify)).zones()[0].id))
     }
 
+    @Test
+    fun `an app whose mark the card carries is named, and no other`() {
+        val apps = listOf("com.qobuz.music", "com.aspiro.tidal", "com.spotify.music")
+        assertEquals(
+            listOf("qobuz", "tidal", ""),
+            apps.map { source(granted(qobuz.copy(packageName = it))).nowPlaying(null)!!.service }
+        )
+    }
+
     private fun zoneSource(id: String) = id.substringBefore(':')
 
     // -------------------------------------------- which app wins, and why

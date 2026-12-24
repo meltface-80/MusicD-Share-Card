@@ -81,6 +81,7 @@ internal class WebhookRoutes(
         return when {
             request.method == "DELETE" -> access.guard(request) {
                 webhooks.remove(id)
+                Log.i(API_TAG, "removed webhook ${webhook.name}")
                 Json.obj(JSONObject().put("ok", true))
             }
             request.method == "POST" && action == "post" -> postCard(request, webhook)

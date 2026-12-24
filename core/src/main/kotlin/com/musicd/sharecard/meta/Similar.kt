@@ -45,7 +45,7 @@ class Similar(
         TtlCache.Persist(store, "similar", ::encode, ::decode)
     )
 
-    private val notes = AttemptLog(MAX_NOTES)
+    private val notes = AttemptLog(MAX_NOTES, TAG)
     private val lbGate = RateGate(LB_INTERVAL_MS)
     private val mbGate = RateGate(MB_INTERVAL_MS)
     private val dzGate = RateGate(DZ_INTERVAL_MS)

@@ -1,5 +1,6 @@
 package com.musicd.sharecard.device
 
+import com.musicd.sharecard.Log
 import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
@@ -51,6 +52,7 @@ class DeviceSource(
      */
     override fun here(): Playing? {
         val report = read()
+        Log.d(NAME, DeviceAudio.summary(report))
         if (report.access != DeviceAudio.Access.GRANTED) return null
         return best(report.sessions.filterNot { it.remote })
             ?.takeIf { it.state.isPlaying && quality(it) >= 1 }
@@ -146,8 +148,12 @@ class DeviceSource(
             artist = session.artist.trim(),
             track = session.title.trim(),
             state = state(session.state),
-            artUrl = artUrl(session.artUri.trim())
+            artUrl = artUrl(session.artUri.trim()),
+            service = SERVICES[session.packageName].orEmpty()
         )
+
+        /** The music apps whose own mark the card carries, by what Android calls them. */
+        private val SERVICES = mapOf("com.qobuz.music" to "qobuz", "com.aspiro.tidal" to "tidal")
 
         /**
          * A cover the proxy can fetch, or nothing.

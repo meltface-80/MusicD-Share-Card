@@ -76,12 +76,14 @@ class LookupApiTest {
         val body = remembered(
             "Laughing Stock", "Talk Talk",
             JSONObject()
-                .put("v", 3)
+                .put("v", 4)
                 .put("date", "1991-09-16")
                 .put("bio", "The fifth and final studio album by Talk Talk.")
                 .put("src", "Wikipedia")
                 .put("url", article)
+                .put("genres", JSONArray(listOf("Post-Rock", "Art Rock")))
         )
+        assertEquals("""["Post-Rock","Art Rock"]""", body.getJSONArray("genres").toString())
         assertEquals("Wikipedia", body.getString("bioSource"))
         assertEquals(article, body.getString("bioUrl"))
         assertEquals("1991-09-16", body.getString("release"))

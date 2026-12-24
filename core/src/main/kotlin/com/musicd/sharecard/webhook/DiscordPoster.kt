@@ -1,12 +1,13 @@
 package com.musicd.sharecard.webhook
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.log.HttpTrace
+import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
  * Posts a card to a Discord webhook.
@@ -165,4 +166,5 @@ fun webhookHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .writeTimeout(30, TimeUnit.SECONDS)
     .readTimeout(20, TimeUnit.SECONDS)
     .callTimeout(60, TimeUnit.SECONDS)
+    .addInterceptor(HttpTrace("Discord"))
     .build()

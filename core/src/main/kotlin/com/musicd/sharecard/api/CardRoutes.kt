@@ -198,6 +198,7 @@ internal class CardRoutes(
         .putOrNull("artist", playing.artist)
         .putOrNull("track", playing.track)
         .putOrNull("art", artPath(playing))
+        .putOrNull("service", playing.service)
 
     /** Where the page asks for the cover, or null when the source has none. */
     private fun artPath(playing: Playing): String? =

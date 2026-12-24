@@ -112,6 +112,13 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
             }
         }
 
+        /** The report in one entry of the log, which is written on every look. */
+        internal fun summary(report: Report): String = when (report.access) {
+            Access.GRANTED -> "${report.sessions.size} session(s)" +
+                report.sessions.take(MAX_SESSIONS).joinToString("") { "\n" + line(it).trim() }
+            else -> "access ${report.access}\n${report.detail}".trim()
+        }
+
         private fun detailLines(report: Report): List<String> =
             report.detail.split("\n").filter { it.isNotBlank() }.map { "  $it" }
 

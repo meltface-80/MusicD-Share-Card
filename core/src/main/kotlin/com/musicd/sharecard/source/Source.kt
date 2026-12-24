@@ -106,7 +106,9 @@ data class Playing(
     /** Live radio rather than a record: there is no album to look up. */
     val isStream: Boolean = false,
     /** An absolute URL for the art proxy, or empty when there is no cover. */
-    val artUrl: String = ""
+    val artUrl: String = "",
+    /** The streaming service's id, as in `StreamingLinks`, or empty when nothing says. */
+    val service: String = ""
 ) {
     /** Nothing worth drawing a card about. */
     val isEmpty: Boolean get() = album.isEmpty() && artist.isEmpty() && track.isEmpty()

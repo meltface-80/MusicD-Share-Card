@@ -49,6 +49,7 @@ internal class SettingsRoutes(
             }
         }
         store.write(settings)
+        Log.i(API_TAG, "settings changed: $body")
         // Without the rooms: flipping a switch must not start a discovery sweep.
         return everything(withZones = false)
     }

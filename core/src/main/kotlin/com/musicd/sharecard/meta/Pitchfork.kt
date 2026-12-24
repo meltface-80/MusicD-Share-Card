@@ -33,7 +33,7 @@ class Pitchfork(
     )
 
     private val gate = RateGate(INTERVAL_MS)
-    private val notes = AttemptLog(MAX_NOTES)
+    private val notes = AttemptLog(MAX_NOTES, "Pitchfork")
 
     /** Keeps the misses too, as an empty list: finding out costs as much either way. */
     private val cache = TtlCache<String, List<Review>>(

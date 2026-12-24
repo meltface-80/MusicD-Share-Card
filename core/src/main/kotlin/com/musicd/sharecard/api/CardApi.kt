@@ -10,6 +10,7 @@ import com.musicd.sharecard.http.HttpServer
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.lms.LmsQueue
+import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.Metadata
 import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
@@ -60,7 +61,9 @@ class CardApi(
     /** What a card has been drawn for, which Discover is based on. */
     history: PlayHistory = PlayHistory.inMemory(),
     private val newMusic: NewMusic? = null,
-    private val editorial: Editorial? = null
+    private val editorial: Editorial? = null,
+    /** Null where no log is kept on disk. */
+    events: EventLog? = null
 ) : HttpServer.Handler {
 
     private val access = Access { webhooks.pin() }
@@ -73,6 +76,7 @@ class CardApi(
     private val update = UpdateRoutes(updater, version, access)
     private val pictures = ArtRoute(art)
     private val page = PageFiles(assets)
+    private val log = LogRoutes(diagnostics(), events, version, access)
 
     private val routes: Map<String, Route> = mapOf(
         "/api/health" to read { health() },
@@ -90,7 +94,8 @@ class CardApi(
         "/api/update/status" to read(update::status),
         "/api/update/check" to update.ifSupported(write(POST_ONLY, update::check)),
         "/api/update/apply" to update.ifSupported(write(POST_ONLY, update::install)),
-        "/api/debug" to read { Json.obj(diagnostics().run()) }
+        "/api/debug" to read(log::report),
+        "/api/log" to readOrWrite(log::save, log::note)
     )
 
     init {

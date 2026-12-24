@@ -1,11 +1,12 @@
 package com.musicd.sharecard.sonos
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.log.HttpTrace
+import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
  * A player answered, but not with what was asked for. [detail] is shown on the
@@ -180,4 +181,5 @@ fun soapHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .readTimeout(10, TimeUnit.SECONDS)
     .callTimeout(12, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false)
+    .addInterceptor(HttpTrace("Players"))
     .build()

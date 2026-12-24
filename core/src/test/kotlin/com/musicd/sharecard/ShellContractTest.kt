@@ -61,7 +61,9 @@ class ShellContractTest {
             assertTrue("$part has gone", shell.contains(part))
         }
         assertTrue(SourceText.function(shell, "onActivityResult").contains("chrome.answer("))
-        assertTrue(SourceText.function(shell, "onDestroy").contains("chrome.answer(null)"))
+        // The window's own, and not the service's.
+        val window = shell.substringAfter("class MainActivity")
+        assertTrue(SourceText.function(window, "onDestroy").contains("chrome.answer(null)"))
     }
 
     /** The bar of colour before the page arrives is the page's own. */

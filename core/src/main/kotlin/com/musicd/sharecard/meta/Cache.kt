@@ -1,11 +1,13 @@
 package com.musicd.sharecard.meta
 
 import com.musicd.sharecard.Log
-import okhttp3.OkHttpClient
+import com.musicd.sharecard.log.HttpTrace
 import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
 
 /** Serialises calls to one host and spaces them out. */
-class RateGate(private val intervalMs: Long) {
+class RateGate(intervalMs: Long, paced: Boolean = PACED) {
+    private val intervalMs = if (paced) intervalMs else 0
     private var last = 0L
 
     @Synchronized
@@ -23,6 +25,11 @@ class RateGate(private val intervalMs: Long) {
         } finally {
             last = System.currentTimeMillis()
         }
+    }
+
+    private companion object {
+        /** The tests ask a server on this machine, which needs no manners. */
+        val PACED = System.getProperty("sharecard.unpaced") == null
     }
 }
 
@@ -173,4 +180,5 @@ fun metadataHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(6, TimeUnit.SECONDS)
     .readTimeout(12, TimeUnit.SECONDS)
     .callTimeout(20, TimeUnit.SECONDS)
+    .addInterceptor(HttpTrace("Web"))
     .build()

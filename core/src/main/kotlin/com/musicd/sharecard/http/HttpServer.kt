@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.LockSupport
 
 /**
  * A small HTTP/1.1 server. It serves the card to the app's own WebView and to any
@@ -66,7 +67,10 @@ class HttpServer(
                 val client = try {
                     server.accept()
                 } catch (e: IOException) {
-                    if (running.get()) Log.w(TAG, "accept failed: ${e.message}")
+                    if (!running.get()) return@execute
+                    Log.w(TAG, "accept failed: ${e.message}")
+                    // A socket that has died fails at once, every time.
+                    LockSupport.parkNanos(ACCEPT_AGAIN_NS)
                     continue
                 }
                 workers.execute { serve(client) }
@@ -122,7 +126,21 @@ class HttpServer(
      * Catches Throwable, because a class that fails to initialise is an Error. Let
      * through, it would end this thread and the app with it.
      */
-    private fun answer(request: Request): Response = try {
+    private fun answer(request: Request): Response {
+        val started = System.nanoTime()
+        val response = handled(request)
+        val took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        Log.d(
+            TAG, "${request.method} ${request.path}${asked(request)} from ${request.remoteAddress} -> " +
+                "${response.status}, ${response.body.size} bytes in $took ms"
+        )
+        return response
+    }
+
+    private fun asked(request: Request): String =
+        if (request.query.isEmpty()) "" else request.query.entries.joinToString("&", "?") { "${it.key}=${it.value}" }
+
+    private fun handled(request: Request): Response = try {
         handler.handle(request)
     } catch (e: Throwable) {
         Log.w(TAG, "handler threw for ${request.path}: ${e.message}", e)
@@ -138,6 +156,8 @@ class HttpServer(
         const val ANY = "0.0.0.0"
 
         private const val READ_TIMEOUT_MS = 30_000
+
+        private const val ACCEPT_AGAIN_NS = 250_000_000L
 
         /** How long to keep trying for the port we asked for. */
         private const val BIND_TRIES = 20

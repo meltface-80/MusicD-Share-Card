@@ -105,11 +105,22 @@ class Sources(private val sources: List<Source>) {
      * a caller that knows the person asking is holding the device: to anybody else
      * it is one more room.
      */
-    fun here(): Playing? = sources.firstNotNullOfOrNull { source ->
-        runCatching { source.here() }
-            .onFailure { Log.w(TAG, "${source.name} would not answer for this device: ${it.message}") }
-            .getOrNull()
-    }?.takeIf { zoneFilter(it.zoneId) }
+    fun here(): Playing? {
+        val playing = sources.firstNotNullOfOrNull { source ->
+            runCatching { source.here() }
+                .onFailure { Log.w(TAG, "${source.name} would not answer for this device: ${it.message}") }
+                .getOrNull()
+        }
+        val shown = playing?.takeIf { zoneFilter(it.zoneId) }
+        Log.d(
+            TAG, "this device: " + when {
+                shown != null -> "${shown.artist} / ${shown.album}"
+                playing != null -> "playing, but its room is switched off"
+                else -> "nothing to draw a card from"
+            }
+        )
+        return shown
+    }
 
     /**
      * Is a missing permission the reason [zoneId] cannot answer? A named room is
@@ -176,6 +187,7 @@ class Sources(private val sources: List<Source>) {
                 "${best.source} describes ${best.zoneName} better than ${chosen.source} did"
             )
         }
+        Log.d(TAG, "chose ${best.source}, ${best.zoneName}: ${best.artist} / ${best.album}")
         return best
     }
 
@@ -194,6 +206,9 @@ class Sources(private val sources: List<Source>) {
             .groupBy { Normalize.text(it.zone.name) }
             .map { (_, sharing) -> sharing.minWith(bestFirst) }
             .sortedBy { Normalize.text(it.zone.name) }
+            .also { rooms ->
+                Log.d(TAG, "rooms: " + rooms.joinToString { "${it.zone.name} ${it.playing?.state ?: "silent"}" })
+            }
     }
 
     /** The order [nowPlaying] prefers answers in, over rooms. Lowest wins. */

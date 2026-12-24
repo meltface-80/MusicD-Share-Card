@@ -6,6 +6,7 @@ import com.musicd.sharecard.api.CardApi
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.lms.LmsQueue
+import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Metadata
 import com.musicd.sharecard.meta.Pitchfork
@@ -44,7 +45,8 @@ internal fun cardApi(
     qobuz: QobuzAlbum? = null,
     similar: Similar? = null,
     roonBrowse: RoonBrowse? = null,
-    lmsQueue: LmsQueue? = null
+    lmsQueue: LmsQueue? = null,
+    events: EventLog? = null
 ): CardApi {
     val http = metadataHttpClient()
     return CardApi(
@@ -52,7 +54,7 @@ internal fun cardApi(
         assets, "1.0.0",
         hostNotes = hostNotes, webhooks = webhooks, updater = updater, qobuz = qobuz,
         similar = similar, settingsStore = settings, roonBrowse = roonBrowse,
-        lmsQueue = lmsQueue
+        lmsQueue = lmsQueue, events = events
     )
 }
 
