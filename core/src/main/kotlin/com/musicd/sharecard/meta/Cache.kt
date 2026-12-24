@@ -29,15 +29,8 @@ class RateGate(private val intervalMs: Long) {
 /**
  * Somewhere a cache can survive a restart.
  *
- * The device this runs on is never switched off, but the SERVICE is: a reboot,
- * an update, Android reclaiming memory. Every one of those threw away every
- * album ever looked up, so the next play of a record the app already knew about
- * paid for MusicBrainz, Wikipedia, Pitchfork and Qobuz all over again.
- *
- * Deliberately dumb. It moves opaque strings for a namespace and knows nothing
- * about what is in them; expiry, eviction and encoding all stay in [TtlCache],
- * where they are tested. The Android shell supplies the file; everything else
- * gets [NONE] and behaves exactly as it did before this existed.
+ * It only holds strings under a namespace and knows nothing about what is in them:
+ * expiry, eviction and encoding belong to [TtlCache].
  */
 interface CacheStore {
 
@@ -48,7 +41,7 @@ interface CacheStore {
     fun remove(namespace: String, key: String)
 
     companion object {
-        /** Remembers nothing. The tests use it; so does any host with no disk. */
+        /** Remembers nothing: for the tests, and for a host with no disk. */
         val NONE: CacheStore = object : CacheStore {
             override fun load(namespace: String): Map<String, String> = emptyMap()
             override fun put(namespace: String, key: String, value: String) {}
@@ -58,26 +51,21 @@ interface CacheStore {
 }
 
 /**
- * A bounded cache whose entries expire. Nothing here is worth a dependency.
- *
- * With [persist] set it also survives a restart. WITHOUT IT, NOTHING HERE
- * BEHAVES DIFFERENTLY FROM BEFORE — every branch that touches disk is guarded
- * on it being non-null, and the caches that should not be written (the art
- * bytes, Pitchfork's hourly index) simply do not pass one.
+ * A bounded cache whose entries expire. With [persist] it survives a restart as well;
+ * what is large or must stay fresh, such as pictures and lists of recent reviews, is
+ * kept without it.
  */
 class TtlCache<K, V>(
     private val ttlMs: Long,
     private val max: Int,
-    /** How this cache's values are written down. Null keeps it in memory only. */
+    /** How the values are written down. Null keeps them in memory only. */
     private val persist: Persist<V>? = null
 ) {
     /**
-     * One cache's shelf in the store, and how to get its values on and off it.
+     * One cache's shelf in the store, and how its values get on and off it.
      *
-     * [encode] may return null for a value that is not worth keeping — a
-     * half-answer, something still in flight — and [decode] returns null for
-     * anything it cannot read back, which is how a format change from an older
-     * version is survived rather than crashed on.
+     * [encode] returns null for a value not worth keeping, and [decode] for one it
+     * cannot read, such as one written by an older version.
      */
     class Persist<V>(
         val store: CacheStore,
@@ -91,8 +79,7 @@ class TtlCache<K, V>(
     private val map = object : LinkedHashMap<K, Entry<V>>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, Entry<V>>?): Boolean {
             if (size <= max) return false
-            // Evicted here means evicted there: the file tracks what is in
-            // memory rather than growing for ever behind it.
+            // Dropped from the file as well, or that would grow for ever.
             val p = persist
             if (p != null && eldest != null) {
                 quietly { p.store.remove(p.namespace, eldest.key.toString()) }
@@ -104,12 +91,8 @@ class TtlCache<K, V>(
     @Volatile private var loaded = false
 
     /**
-     * Read the shelf back, once, on first use.
-     *
-     * Lazily rather than in the constructor: these are built while the service
-     * is starting, and startForeground() has about five seconds — see
-     * CardService. Reading a file there is exactly the kind of work that window
-     * has no room for.
+     * Reads the shelf back on first use, and not in the constructor: caches are built
+     * while the Android service starts, which has to finish within a few seconds.
      */
     private fun loadOnce() {
         val p = persist ?: return
@@ -151,9 +134,8 @@ class TtlCache<K, V>(
     }
 
     /**
-     * Note the deliberate absence of a lock around [compute]: a metadata fetch
-     * takes seconds over the network, and holding the cache lock across it
-     * would stall every other request. A duplicate fetch is cheaper than that.
+     * Not locked around [compute]: a lookup can take seconds, and holding the lock would
+     * stall every other request. Doing one twice is cheaper than that.
      */
     fun get(key: K, compute: () -> V): V {
         peek(key)?.let { return it }
@@ -174,13 +156,9 @@ class TtlCache<K, V>(
 }
 
 /**
- * Run something whose failure must not reach the caller.
- *
- * A CACHE MAY NEVER BREAK A LOOKUP. A full disk, a file written by a version
- * that shaped it differently, a permission that changed under the app — every
- * one of those has to end as "we did not remember that one", never as a failed
- * card. Throwable rather than Exception for the reason the rest of this app
- * catches Throwable: a class that fails to initialise throws an Error.
+ * Runs something whose failure must not reach the caller: a cache may never break a
+ * lookup, whatever is wrong with the disk. Throwable and not Exception, because a class
+ * that fails to load throws an Error.
  */
 private inline fun quietly(body: () -> Unit) {
     try {

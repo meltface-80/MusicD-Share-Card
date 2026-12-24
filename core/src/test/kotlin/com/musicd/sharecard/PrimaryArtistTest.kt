@@ -8,18 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A SEARCH BOX GETS THE FIRST CREDITED ACT, NOT THE WHOLE CREDIT.
+ * The first act of a long credit, and a title without its edition.
  *
- * A Roon card came back credited "Stan Getz / Cal Tjader / Alan Jay Lerner /
- * Frederick Loewe" — two performers and the two men who wrote the songs — and
- * every chip in the links row searched for all four names as one. AllMusic
- * answered in as many words: "No search results were found for Stan Getz Cal
- * Tjader Alan Jay Lerner Frederick Loewe". It is right; there is no such act.
- *
- * THE LIMITS MATTER AS MUCH AS THE SPLIT. Throwing away a real part of a name
- * leaves a search that finds nothing, which is the same failure from the other
- * side — so the cases that must NOT split are asserted here beside the ones
- * that must.
+ * Both are what a search box gets. Cutting too much finds nothing, or another record,
+ * so the names that must stay whole are here beside the ones that are cut.
  */
 class PrimaryArtistTest {
 
@@ -45,11 +37,8 @@ class PrimaryArtistTest {
 
     @Test
     fun `a name that is not a list comes back whole`() {
-        // AC/DC is the case StreamingLinks.searchQuery already has a rule and a
-        // test for, and a bare slash is what it is written with.
         assertEquals("AC/DC", Normalize.primaryArtist("AC/DC"))
-        // A conjunction is not a separator: each of these is one act, and two
-        // of them are the pairs Normalize.namesOverlap is written around.
+        // Each of these is one act.
         assertEquals("Nick Cave & the Bad Seeds", Normalize.primaryArtist("Nick Cave & the Bad Seeds"))
         assertEquals("Simon & Garfunkel", Normalize.primaryArtist("Simon & Garfunkel"))
         assertEquals("Earth, Wind & Fire", Normalize.primaryArtist("Earth, Wind & Fire"))
@@ -61,8 +50,7 @@ class PrimaryArtistTest {
     fun `nothing in means nothing out`() {
         assertEquals("", Normalize.primaryArtist(null))
         assertEquals("", Normalize.primaryArtist("   "))
-        // A credit that opens with a separator would otherwise leave an empty
-        // search box, which is worse than the whole string.
+        // The whole string is better than an empty search box.
         assertEquals("/ Cal Tjader", Normalize.primaryArtist("/ Cal Tjader"))
     }
 
@@ -100,9 +88,7 @@ class PrimaryArtistTest {
 
     @Test
     fun `AC-DC keeps both halves of its name in a search`() {
-        // The rule this whole thing must not break, and the one with a comment
-        // of its own in StreamingLinks: a slash is spent as a space, so the
-        // record is found — but only if the name survives this step first.
+        // The slash becomes a space, after the name has come through whole.
         val links = StreamingLinks.forAlbum("AC/DC", "Back in Black")
         assertTrue(
             "AC/DC lost half its name: ${links.first().url}",
@@ -112,53 +98,28 @@ class PrimaryArtistTest {
 
     // --------------------------------------------- the edition on the end
 
-    /*
-     * REPORTED WITH A PHOTOGRAPH OF THE APP: tapping "The Offspring · Ignition
-     * (2008 Remaster)" on a Roon card came back "Roon answered \"none\" where a
-     * list was expected", and the owner of the library named the cause without
-     * being asked — "could this be because the version I have isn't labelled as
-     * 2008 remaster in my Roon library".
-     *
-     * That is exactly it. A suggestion comes from Deezer, and Deezer's copy is
-     * whichever pressing it sells; the copy in a library is called "Ignition".
-     * So the search went out with words no record in the house is named.
-     *
-     * The fold already existed for Pitchfork, whose review is filed under the
-     * plain name. It lives in Normalize now because it has two callers — the
-     * same move namesOverlap made — and NOT a second copy, which is how one
-     * lookup strips an edition and the next does not.
-     */
-
     @Test
     fun `an edition on the end comes off`() {
         assertEquals("Ignition", Normalize.stripEdition("Ignition (2008 Remaster)"))
         assertEquals("Spiderland", Normalize.stripEdition("Spiderland (Remastered)"))
         assertEquals("Abbey Road", Normalize.stripEdition("Abbey Road [Super Deluxe Edition]"))
-        // More than one, peeled in turn.
         assertEquals("Dookie", Normalize.stripEdition("Dookie (Deluxe Edition) (Remastered)"))
     }
 
     @Test
     fun `a bracket that is part of the name stays`() {
-        // Bracketed at the FRONT, which is not where an edition is ever added.
         assertEquals(
             "(What's the Story) Morning Glory?",
             Normalize.stripEdition("(What's the Story) Morning Glory?")
         )
-        // A different record, not a dressed-up one — which is why "version" is
-        // not in the list of edition words.
         assertEquals("Red (Taylor's Version)", Normalize.stripEdition("Red (Taylor's Version)"))
-        // Stripping must never leave nothing behind.
         assertEquals("( )", Normalize.stripEdition("( )"))
         assertEquals("Hefty Fine", Normalize.stripEdition("Hefty Fine"))
     }
 
     @Test
     fun `the library's plain title still matches the suggestion's dressed-up one`() {
-        // The other half: having searched for "Ignition", the row Roon returns
-        // is matched against what the suggestion called it. namesOverlap
-        // accepts a name qualified on the right, so this holds either way
-        // round — and if it ever stops, the queue silently finds nothing.
+        // What Roon answers is compared with the title as the suggestion spells it.
         assertTrue(Normalize.namesOverlap("Ignition", "Ignition (2008 Remaster)"))
         assertTrue(Normalize.namesOverlap("Ignition (2008 Remaster)", "Ignition"))
     }

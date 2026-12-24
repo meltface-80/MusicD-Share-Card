@@ -1,101 +1,67 @@
 package com.musicd.sharecard.meta
 
-import com.musicd.sharecard.Log
 import com.musicd.sharecard.library.Normalize
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.util.Locale
 
 /**
- * The Qobuz album id for the record on the card, so the link can open the Qobuz
- * APP on the record instead of a browser on a shop page.
+ * The Qobuz album id for the record on the card, so the link opens the Qobuz app on it.
  *
- * Ported from MusicD Remote Lite. [StreamingLinks] alone was ported first, and
- * that shipped the search link on its own — which lands on the Qobuz download
- * store's search page and never opens the app. This is the half that makes it
- * open the app, and it is why the app this came from "almost always" does.
+ * Only an id can do that. The app takes every link to open.qobuz.com and to
+ * play.qobuz.com, and has a screen for an album, artist, track or playlist id but none
+ * for a search, so a search link there opens it on its home screen. [StreamingLinks]
+ * holds the search link that is used until an id is found.
  *
- * WHY AN ID IS THE ONLY THING THAT WORKS. open.qobuz.com is Qobuz's own "open
- * this in the app" host — its page is titled "Open Qobuz" — and both platforms
- * hand it every path, because Qobuz publishes an assetlinks.json and an
- * apple-app-site-association claiming all of them. Its router understands
- * exactly five shapes, and they are all ids:
- *
- *     /album/:id   /artist/:id   /track/:id   /playlist/:id   /:type/:id
- *
- * There is no search route, on that host or in the app behind it, which is why
- * an open.qobuz.com/search?q= link opens the app on Discover with the query
- * thrown away, and why no search URL anywhere will ever do better. Sending the
- * link to the web player instead does not help: play.qobuz.com is claimed by
- * the same app, so the app takes that link too and lands in the same place.
- *
- * WHERE THE ID COMES FROM. Qobuz's own public search page, read the way
- * [Pitchfork] reads pitchfork.com: no API, no key, no account, nothing but the
- * markup a browser is served. Their API is a different matter — it wants
- * credentials this project does not have and may not borrow — and this deals
- * only with a page anyone can open.
- *
- * A WRONG ALBUM IS WORSE THAN A SEARCH PAGE. Qobuz answers a query it cannot
- * place with its nearest guess rather than nothing, so the first hit is never
- * taken on trust: the slug it is filed under has to match the record that was
- * asked for, or this returns null and the page keeps the search link.
+ * The id is read off Qobuz's public search page, which needs no account.
  */
 class QobuzAlbum(
     private val http: OkHttpClient,
     private val userAgent: String,
-    /** Where an album id is written down; Qobuz's catalogue does not move. */
-    private val store: CacheStore = CacheStore.NONE
+    /** Where ids are kept across a restart. */
+    store: CacheStore = CacheStore.NONE
 ) {
 
-    /**
-     * `https://open.qobuz.com/album/<id>` for [album] by [artist], or null when
-     * Qobuz has nothing that is recognisably it.
-     *
-     * Cached including the misses — a record Qobuz does not carry is a fact
-     * about the record, and re-asking every time somebody opens the same card
-     * would spend a request to be told so again.
-     */
+    private val gate = RateGate(INTERVAL_MS)
+
+    /** Keeps the misses too, as the empty string. */
+    private val cache = TtlCache<String, String>(
+        TTL_MS, 200, TtlCache.Persist(store, "qobuz", { it }, { it })
+    )
+
+    /** The link to [album] by [artist], or null when Qobuz has nothing that is clearly it. */
     fun deepLink(artist: String?, album: String?, locale: Locale = Locale.getDefault()): String? {
         if (album.isNullOrBlank()) return null
-        val store = StreamingLinks.storefront(locale)
-        val key = "$store|${artist.orEmpty()}|$album"
-        val id = cache.get(key) { resolve(store, artist, album) ?: "" }
+        val storefront = StreamingLinks.storefront(locale)
+        val id = cache.get(key(storefront, artist, album)) { resolve(storefront, artist, album) ?: "" }
         return if (id.isEmpty()) null else OPEN + id
     }
 
     /** What has already been looked up, for a page that must not wait. */
     fun cachedDeepLink(artist: String?, album: String?, locale: Locale = Locale.getDefault()): String? {
         if (album.isNullOrBlank()) return null
-        val key = "${StreamingLinks.storefront(locale)}|${artist.orEmpty()}|$album"
-        return cache.peek(key)?.takeIf { it.isNotEmpty() }?.let { OPEN + it }
+        return cache.peek(key(StreamingLinks.storefront(locale), artist, album))
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { OPEN + it }
     }
 
-    private fun resolve(store: String, artist: String?, album: String): String? {
+    private fun key(storefront: String, artist: String?, album: String): String =
+        "$storefront|${artist.orEmpty()}|$album"
+
+    private fun resolve(storefront: String, artist: String?, album: String): String? {
         val query = StreamingLinks.searchQuery(artist, album) ?: return null
-        val html = gate.run { text("https://www.qobuz.com/$store/search/albums/$query") }
-            ?: return null
-        return pick(html, store, artist, album)
+        val url = "https://www.qobuz.com/$storefront/search/albums/$query"
+        val html = gate.run { fetchPage(http, userAgent, url, TAG) } ?: return null
+        return pick(html, storefront, artist, album)
     }
 
     /**
-     * The id of the result that is recognisably the record asked for.
+     * The id of the result that is clearly the record asked for, or null.
      *
-     * Qobuz files an album under `/<store>/album/<album-slug>-<artist-slug>/<id>`,
-     * so "album then artist" is the signal. It is compared on letters and
-     * digits alone, because Qobuz's slugging is not a rule that can be
-     * reproduced: an apostrophe and a full stop vanish ("Ol' Dirty Bastard" is
-     * ol-dirty-bastard, "good kid, m.A.A.d city" is good-kid-maad-city) while a
-     * slash becomes a separator ("AC/DC" is ac-dc). Dropping every separator
-     * from both sides makes all three agree, and [Normalize.text] is the app's
-     * one folding rule, so accents fold the same way here as everywhere else.
-     *
-     * An exact "album+artist" is taken wherever it appears in the results, not
-     * merely first: searching "Mezzanine" returns the remixes album too, and it
-     * often sorts above the record. Failing that, a result that STARTS with the
-     * album and mentions the artist will do — that catches a remaster or a
-     * deluxe edition, whose slug carries a suffix the speaker's title does not.
-     *
-     * Anything else is a guess, and a guess here opens the wrong record.
+     * Qobuz answers a search it cannot place with its nearest guess, so the first
+     * result is never taken on trust: a wrong album is worse than a search page. An
+     * address holds "<album>-<artist>", and a result with exactly that wins wherever it
+     * is in the list. Failing that, one that starts with the album and mentions the
+     * artist will do, which is how a remaster or a deluxe edition is filed.
      */
     internal fun pick(html: String, store: String, artist: String?, album: String): String? {
         val wantAlbum = canon(album)
@@ -116,77 +82,29 @@ class QobuzAlbum(
         return loose
     }
 
-    /** Letters and digits only, accents folded — see [pick]. */
+    /**
+     * Letters and digits only. Qobuz drops some punctuation and makes a separator of
+     * other, so the two sides agree only once every separator is gone.
+     */
     private fun canon(s: String): String = Normalize.text(s).replace(" ", "")
-
-    private fun text(url: String): String? {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", userAgent)
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .build()
-        return try {
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Log.d(TAG, "$url -> ${response.code}")
-                    null
-                } else {
-                    response.body?.string()
-                }
-            }
-        } catch (e: Exception) {
-            Log.d(TAG, "$url failed: ${e.message}")
-            null
-        }
-    }
-
-    private val gate = RateGate(INTERVAL_MS)
-    // The id is already a string and the miss is already the empty one, so
-    // this needs no encoding at all.
-    private val cache = TtlCache<String, String>(
-        TTL_MS, 200, TtlCache.Persist(store, "qobuz", { it }, { it })
-    )
 
     companion object {
         private const val TAG = "QobuzAlbum"
 
-        /** The host that opens the app — see the class KDoc for why only this one. */
+        /** The host whose links open the app. */
         const val OPEN = "https://open.qobuz.com/album/"
 
-        /**
-         * The Qobuz Android app, so the intent can be addressed to it rather
-         * than left to implicit resolution.
-         *
-         * open.qobuz.com's own page emits
-         * `intent://album/<id>#Intent;scheme=qobuzapp;package=com.qobuz.music;…`
-         * — the package is part of the shape Qobuz itself uses, and it is the
-         * difference between "whoever claims this scheme" and "that app".
-         */
+        /** The Qobuz app on Android, so an intent can be sent to it and nobody else. */
         const val APP_PACKAGE = "com.qobuz.music"
 
         /**
-         * The same album as a `qobuzapp://` link, which is the door the Qobuz
-         * app's own redirector uses — or null if [url] is not one of ours.
+         * The same album as a `qobuzapp://` link, or null if [url] is not one of ours.
          *
-         * Handing Android the https link lets it decide, and it gives it to the
-         * Qobuz app because Qobuz claims every path on that host. That works,
-         * but not from cold: the app comes up on its Home screen with the album
-         * dropped, and only a second tap — with the app now running — lands on
-         * the record. open.qobuz.com's own page does not use the https route at
-         * all when it detects a phone. It builds
+         * The https link opens an app that is not yet running on its home screen, with
+         * the album lost. This is the link Qobuz's own page uses on a phone.
          *
-         *     intent://album/<id>#Intent;scheme=qobuzapp;package=com.qobuz.music;…
-         *
-         * on Android and navigates to "qobuzapp://album/<id>" on iOS, so that
-         * scheme is the app's real front door and the https link is the web
-         * fallback around it. The Android shell tries this first and keeps the
-         * https link for when it fails, which is what happens on a phone with
-         * no Qobuz app installed.
-         *
-         * DELIBERATELY STRICT. This string is handed to startActivity, so it is
-         * built from an id this app resolved itself and nothing else: the host,
-         * the path and the id shape all have to match, and a query string or a
-         * fragment — anything that could carry a second instruction — means no.
+         * It is handed to startActivity, so it is strict: our host, our path and an id
+         * of plain letters and digits, with no room for a query or a fragment.
          */
         fun appUri(url: String?): String? {
             val id = url?.removePrefix(OPEN)?.takeIf { it != url } ?: return null
@@ -201,10 +119,9 @@ class QobuzAlbum(
         private val HREF =
             Regex("href=\"/([a-z]{2}-[a-z]{2})/album/([a-z0-9-]+)/([A-Za-z0-9]+)\"")
 
-        /** A catalogue does move, but not in a week. */
         private const val TTL_MS = 7L * 24 * 60 * 60 * 1000
 
-        /** One request at a time, spaced out — somebody else's server. */
+        /** One request at a time, spaced out: it is somebody else's server. */
         private const val INTERVAL_MS = 1500L
     }
 }

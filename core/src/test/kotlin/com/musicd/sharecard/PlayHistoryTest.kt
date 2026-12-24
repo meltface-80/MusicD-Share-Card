@@ -10,13 +10,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * The record of what this app has drawn a card for.
- *
- * It is the fourth thing here that writes to disk, and the one that holds
- * something about a person rather than about the app, so the rules it has to
- * keep are worth asserting rather than assuming: it folds on the ACT, it is
- * capped, it survives a restart, and a file it cannot read costs the history
- * and never the app.
+ * The acts this app has drawn a card for: each of them once, the latest first, a limited
+ * number of them, and kept across a restart.
  */
 class PlayHistoryTest {
 
@@ -36,8 +31,6 @@ class PlayHistoryTest {
                 "or one act crowds out everyone else",
             1, h.recent().size
         )
-        // The album is kept so the screen can say why the act is in the list,
-        // and the LAST one is the true one.
         assertEquals("Lodger", h.recent().first().album)
     }
 
@@ -93,7 +86,7 @@ class PlayHistoryTest {
         file.writeText("{ this is not the array it was }")
         val h = FilePlayHistory(file)
         assertEquals(emptyList<PlayHistory.Heard>(), h.recent())
-        // And it recovers: the next card written over the rubbish is kept.
+        // And the next card written over the rubbish is kept.
         h.remember("Aphex Twin", "Selected Ambient Works 85-92")
         assertEquals("Aphex Twin", FilePlayHistory(file).recent().first().artist)
     }
@@ -111,8 +104,6 @@ class PlayHistoryTest {
 
     @Test
     fun `the in-memory store behaves the same way`() {
-        // The two falling out of step is how a test passes against behaviour
-        // the app does not have, which is why they share one fold().
         val h = PlayHistory.inMemory()
         h.remember("Slint", "Spiderland")
         h.remember("Low", "Things We Lost in the Fire")

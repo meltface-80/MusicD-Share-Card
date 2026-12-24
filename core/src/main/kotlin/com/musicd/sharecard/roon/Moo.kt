@@ -3,8 +3,8 @@ package com.musicd.sharecard.roon
 import java.io.ByteArrayOutputStream
 
 /**
- * MOO is Roon's RPC framing. Each WebSocket binary frame carries one message
- * in an HTTP-like text format with LF line endings:
+ * Roon's message format. Each WebSocket frame carries one message, much like HTTP, with
+ * LF line endings:
  *
  *     MOO/1 REQUEST com.roonlabs.transport:2/change_volume
  *     Request-Id: 7
@@ -13,9 +13,9 @@ import java.io.ByteArrayOutputStream
  *
  *     {"output_id":"1701...","how":"relative_step","value":1}
  *
- * Verbs are REQUEST (either direction), COMPLETE (final response) and
- * CONTINUE (a further response on a still-open request, which is how
- * subscriptions push updates). Request-Id correlates the two directions.
+ * REQUEST goes either way, COMPLETE is the last answer to one, and CONTINUE is an answer
+ * with more to come, which is how subscriptions send updates. Request-Id ties an answer
+ * to its request.
  */
 object Moo {
 
@@ -27,7 +27,7 @@ object Moo {
         val verb: String,
         /** Only set for REQUEST, e.g. "com.roonlabs.ping:1". */
         val service: String?,
-        /** Method name for REQUEST, result name ("Success", "Changed", ...) otherwise. */
+        /** The method of a REQUEST, or the result ("Success", "Changed", ...). */
         val name: String,
         val requestId: String,
         val headers: Map<String, String>,
@@ -36,10 +36,7 @@ object Moo {
         val bodyText: String? get() = body?.toString(Charsets.UTF_8)
     }
 
-    /**
-     * @param line the part after "MOO/1 <VERB> ", i.e. "service/method" for a
-     *             request or a result name for a response.
-     */
+    /** [line] is "service/method" for a request, or the name of the result. */
     fun encode(
         verb: String,
         line: String,
@@ -100,7 +97,7 @@ object Moo {
                 }
                 inHeaders = true
             } else if (line.isEmpty()) {
-                // Blank line ends the headers; the body follows verbatim.
+                // A blank line ends the headers, and the body follows.
                 if (requestId == null) return null
                 val body = contentLength?.let { len ->
                     if (len <= 0) null

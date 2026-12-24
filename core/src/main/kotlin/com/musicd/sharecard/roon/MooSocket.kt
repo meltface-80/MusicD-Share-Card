@@ -18,40 +18,27 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * One MOO session over a WebSocket to `ws://<core>:<port>/api`.
+ * One session with a Core, over a WebSocket to `ws://<core>:<port>/api`.
  *
- * Roon correlates the two directions with Request-Id. A plain call gets one
- * COMPLETE and is done; a subscription gets a first reply and then a stream of
- * CONTINUE messages on the *same* id until it is unsubscribed, which is why
- * handlers are registered per id and only removed on COMPLETE.
- *
- * Callers are the HTTP request threads, so the surface here is blocking with a
- * deadline rather than callback-based: a stuck Core must fail a single request,
- * not wedge the app.
+ * Handlers are kept per request id and dropped on COMPLETE, because a subscription goes
+ * on answering under the id it began with. [call] blocks with a deadline, so that a
+ * Core that hangs fails one request and not the app.
  */
 class MooSocket(
     private val http: OkHttpClient,
     private val url: String,
     private val events: Events,
-    /**
-     * How long [call] waits. A seam for the tests, which cannot afford to sit
-     * out the real ninety seconds; nothing in the app passes it.
-     */
+    /** How long [call] waits. Only a test passes another. */
     private val callTimeoutMs: Long = DEFAULT_CALL_TIMEOUT_MS
 ) {
 
     interface Events {
         fun onOpen()
-        /** Terminal: the socket is gone and this object will not be reused. */
+        /** The socket is gone, and this object is not used again. */
         fun onClosed(reason: String)
         /**
-         * A REQUEST the Core made of us, other than ping (already answered).
-         *
-         * Returns what to answer, or null for a service we do not provide —
-         * which is then refused as InvalidRequest. Answering every one of these
-         * with InvalidRequest is what this used to do, and it is why the status
-         * and settings services could not be advertised: Roon asks the moment
-         * it sees them in `provided_services`.
+         * A request the Core made of this app, other than ping. Returns the answer, or
+         * null for a service that is not provided, which is then refused.
          */
         fun onCoreRequest(msg: Moo.Message): ExtensionServices.Reply? = null
     }
@@ -63,12 +50,8 @@ class MooSocket(
         private const val TAG = "Moo"
 
         /**
-         * A stuck-call backstop, not a performance budget: a slow-but-working
-         * Core must not be broken by it. MusicD-Remote uses the same 90s.
-         *
-         * NOTE that `register` is deliberately NOT a [call] — see the comment
-         * on RoonClient.register. Roon does not answer it until a human has
-         * enabled the extension, so no deadline is the right deadline.
+         * Long, because it is there for a Core that hangs and must not break one that is
+         * only slow. `register` waits for a person and is therefore never a [call].
          */
         const val DEFAULT_CALL_TIMEOUT_MS = 90_000L
     }
@@ -98,11 +81,8 @@ class MooSocket(
     // ------------------------------------------------------------------ send
 
     /**
-     * Fire a request and register [onReply] for every response on its id. The
-     * handler is called with null when the socket dies, so blocking callers
-     * always wake up.
-     *
-     * @return the Request-Id, for a later unsubscribe.
+     * Sends a request and returns its id. [onReply] gets every answer to it, and null
+     * when the socket dies, so that a caller who is waiting always wakes up.
      */
     fun send(
         service: String,
@@ -128,12 +108,8 @@ class MooSocket(
     }
 
     /**
-     * Send a request and block until the first response arrives.
-     *
-     * @param expect the Roon result name that means success ("Success",
-     *               "Registered", "Subscribed", ...). Anything else is an
-     *               error carrying Roon's own name, which is the most useful
-     *               thing we can tell the user.
+     * Sends a request and blocks until the first answer. [expect] is the result that
+     * means success; any other throws with Roon's own name for it. Null accepts all.
      */
     fun call(
         service: String,
@@ -160,7 +136,7 @@ class MooSocket(
         return msg
     }
 
-    /** Drop the handler for a request id (after unsubscribing). */
+    /** Drops the handler of a request, after unsubscribing. */
     fun forget(requestId: Int) {
         handlers.remove(requestId.toString())
     }
@@ -169,8 +145,7 @@ class MooSocket(
 
     private fun handle(msg: Moo.Message) {
         if (msg.verb == Moo.VERB_REQUEST) {
-            // The Core calls into the services we advertise. Ping is the one we
-            // must answer or the Core drops us as unresponsive.
+            // The Core disconnects an extension that does not answer a ping.
             if (msg.service == RoonServices.PING && msg.name == "ping") {
                 reply(Moo.VERB_COMPLETE, "Success", msg.requestId)
             } else {
@@ -194,8 +169,6 @@ class MooSocket(
             Log.d(TAG, "unmatched ${msg.verb} ${msg.name} id=${msg.requestId}")
             return
         }
-        // A COMPLETE is the last word on that id; a CONTINUE keeps it open,
-        // which is how every subscription streams.
         if (msg.verb == Moo.VERB_COMPLETE) handlers.remove(msg.requestId)
         try {
             handler(msg)
@@ -204,10 +177,7 @@ class MooSocket(
         }
     }
 
-    /**
-     * A CONTINUE on a request the CORE made of us — how a subscription it holds
-     * is updated. Distinct from [send], which opens a request of our own.
-     */
+    /** A further answer to a request the Core made, for a subscription it holds. */
     fun push(requestId: String, name: String, body: JSONObject?) {
         reply(Moo.VERB_CONTINUE, name, requestId, body)
     }
@@ -223,10 +193,7 @@ class MooSocket(
         }
     }
 
-    /**
-     * Wake every blocked caller with null. Without this a request in flight when
-     * the Core goes away would sit on its latch for the full 90s deadline.
-     */
+    /** Wakes every caller who is waiting, instead of leaving them to the deadline. */
     private fun failAllPending() {
         val snapshot = handlers.keys.toList()
         for (key in snapshot) {
@@ -275,7 +242,7 @@ class MooSocket(
     }
 }
 
-/** Service names, in one place so a typo can't be spelled two different ways. */
+/** The names of Roon's services. */
 object RoonServices {
     const val REGISTRY = "com.roonlabs.registry:1"
     const val TRANSPORT = "com.roonlabs.transport:2"
@@ -283,7 +250,7 @@ object RoonServices {
     const val IMAGE = "com.roonlabs.image:1"
     const val PING = "com.roonlabs.ping:1"
 
-    /** Provided, not consumed — see [ExtensionServices]. */
+    /** These two are provided by this app: see [ExtensionServices]. */
     const val STATUS = "com.roonlabs.status:1"
     const val SETTINGS = "com.roonlabs.settings:1"
 }
