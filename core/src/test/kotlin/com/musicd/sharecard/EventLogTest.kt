@@ -80,6 +80,24 @@ class EventLogTest {
         assertTrue(text, text.contains("/api/webhooks?pin=[hidden] -> 200"))
     }
 
+    @Test
+    fun `nothing of a sign-in to Spotify is written down`() {
+        val log = log()
+        for (line in listOf(
+            "GET /spotify?code=aaa-S1&state=aaa_S2 from 127.0.0.1 -> 200",
+            "https://accounts.spotify.com/authorize?client_id=aaaS3&response_type=code&state=aaaS4",
+            "&code_challenge=aaaS5",
+            """{"access_token":"aaaS6","expires_in":3600,"refresh_token": "aaaS7"}""",
+            "grant_type=refresh_token&refresh_token=aaaS8&code_verifier=aaaS9",
+            "Authorization: Bearer aaaS10"
+        )) log.write('D', "Web", line, null)
+        val text = log.text()
+        assertFalse(text, text.contains("aaa"))
+        for (kept in listOf("/spotify?code=[hidden]&state=[hidden] from", "response_type=code&", "3600")) {
+            assertTrue("$kept in $text", text.contains(kept))
+        }
+    }
+
     /** A disk that will not be written to must not stop the app doing what it was doing. */
     @Test
     fun `a log that cannot be written breaks nothing`() {

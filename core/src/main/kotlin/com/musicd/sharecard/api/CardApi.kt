@@ -20,6 +20,7 @@ import com.musicd.sharecard.meta.Updater
 import com.musicd.sharecard.roon.RoonBrowse
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.Sources
+import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.webhook.DiscordPoster
 import com.musicd.sharecard.webhook.WebhookStore
 import org.json.JSONObject
@@ -65,16 +66,19 @@ class CardApi(
     private val newMusic: NewMusic? = null,
     private val editorial: Editorial? = null,
     /** Null where no log is kept on disk. */
-    events: EventLog? = null
+    events: EventLog? = null,
+    /** Null where there is no phone to sign in on. */
+    private val spotify: Spotify? = null
 ) : HttpServer.Handler {
 
     private val access = Access { webhooks.pin() }
-    private val queue = QueueRoutes(roonBrowse, lmsQueue)
+    private val queue = QueueRoutes(roonBrowse, lmsQueue, spotify, access)
     private val card = CardRoutes(sources, settingsStore, queue, history, access)
-    private val lookups = LookupRoutes(metadata, pitchfork, qobuz, alike, settingsStore)
+    private val lookups = LookupRoutes(metadata, pitchfork, qobuz, alike, settingsStore, queue)
     private val discover = DiscoverRoutes(newMusic)
     private val settings = SettingsRoutes(settingsStore, sources, webhooks, access, version)
     private val webhook = WebhookRoutes(webhooks, discord, access)
+    private val account = SpotifyRoutes(spotify, access)
     private val update = UpdateRoutes(updater, version, access)
     private val pictures = ArtRoute(art)
     private val page = PageFiles(assets)
@@ -91,6 +95,9 @@ class CardApi(
         "/api/new" to read(discover::newMusicRoute),
         "/api/genres" to read { discover.genresRoute() },
         "/api/queue" to write(change = queue::add),
+        "/api/spotify" to readOrWrite(account::read, account::change),
+        "/api/spotify/sign-in" to write(change = account::signIn),
+        "/api/spotify/signed-in" to write(change = account::signedIn),
         "/api/setup" to read(settings::setup),
         "/api/settings" to readOrWrite(settings::read, settings::write),
         "/api/webhooks" to readOrWrite(webhook::list, webhook::add),
@@ -160,7 +167,8 @@ class CardApi(
         artNotes = art::attempts,
         queueNotes = {
             roonBrowse?.attempts().orEmpty().map { "Roon: $it" } +
-                lmsQueue?.attempts().orEmpty().map { "Lyrion: $it" }
+                lmsQueue?.attempts().orEmpty().map { "Lyrion: $it" } +
+                spotify?.attempts().orEmpty().map { "Spotify: $it" }
         },
         newMusicNotes = { newMusic?.attempts().orEmpty() + editorial?.attempts().orEmpty() },
         deviceNotes = { deviceAudio?.diagnostics().orEmpty() },

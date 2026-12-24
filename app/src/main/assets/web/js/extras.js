@@ -2,7 +2,7 @@
 /* What the lookups found about a record: its date, write-up, score and links. */
 
 /**
- * @typedef {{ service?: string, name: string, url: string }} Link
+ * @typedef {{ service?: string, name: string, url: string, queue?: string }} Link `queue` is where a tap adds the record
  * @typedef {object} Extras
  * @property {string} release
  * @property {string} bio

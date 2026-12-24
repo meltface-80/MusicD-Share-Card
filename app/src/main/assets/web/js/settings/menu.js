@@ -7,6 +7,7 @@ import { menuRow, refreshSetup } from "./parts.js";
 import { showDiagnostics } from "./diagnostics.js";
 import { showReviews, showServices, showZones } from "./switches.js";
 import { showServicePicker } from "./music-app.js";
+import { showSpotify } from "./spotify.js";
 import { showUpdates } from "./updates.js";
 import { showWebhookSettings } from "./webhooks.js";
 
@@ -17,6 +18,7 @@ export function showSettings() {
     '<h2 class="set-title">Settings</h2>',
     menuRow("settings-services", "Services", "Which streaming links appear under the card"),
     menuRow("settings-app", "Music apps", "The one or two apps Discover opens a record in"),
+    menuRow("settings-spotify", "Spotify", "Add records to the end of what it is playing"),
     menuRow("settings-reviews", "Reviews", "Album reviews and scores"),
     menuRow("settings-zones", "Zones", "Which rooms this app may show"),
     menuRow("settings-webhooks", "Webhooks", "Post the card to a Discord channel"),
@@ -28,6 +30,7 @@ export function showSettings() {
   );
   bind("settings-services", showServices);
   bind("settings-app", () => showServicePicker(showSettings));
+  bind("settings-spotify", () => showSpotify());
   bind("settings-reviews", showReviews);
   bind("settings-zones", showZones);
   bind("settings-webhooks", showWebhookSettings);

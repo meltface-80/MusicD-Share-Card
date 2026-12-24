@@ -99,7 +99,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.39" },
+  setup: { version: "1.0.40" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", score: 8.7, isBestNewMusic: true,
     reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
@@ -114,6 +114,8 @@ const house = {
       "/api/settings": { json: SETTINGS },
       "/api/zones": { json: { selected: null, zones: ROOMS } },
       "/api/webhooks": { json: { webhooks: [{ id: "1", name: "Now playing", masked: "discord.com/api/webhooks/…" }], mayConfigure: true } },
+      "/api/spotify": { json: { connected: true, onDevice: true, hasClientId: true, addWhen: "now", waiting: [],
+        returnTo: "http://127.0.0.1:8748/spotify" } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
         ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/",
           review: "https://www.allmusic.com/x", reviewName: "AllMusic" })) } },
@@ -171,6 +173,7 @@ await setting("zones", ".set-toggle");
 await setting("services", ".set-toggle");
 await setting("reviews", ".set-toggle");
 await setting("webhooks", "#wh-url");
+await setting("spotify", "[data-way]");
 
 /** @param {string} name @param {string[]} chips tapped in this order, starting from nothing */
 async function bookmark(name, chips) {

@@ -52,7 +52,8 @@ with it, and a style switched off leaves its genre on.
 
 **From** and **To** keep it to some decades. From the 1980s to the 2010s is 1980 to the end
 of 2019, by the year each record first came out and not its latest reissue. With years and no
-genre, it finds records of every kind from those decades.
+genre, it finds records of every kind from those decades. With genres only left out, it finds
+records of all the others.
 
 **Bookmark** keeps a focus under a name, and it becomes a button beside Focus. Tap it to
 use it, and again to go back to everything. Like the choice of music apps, the focus and
@@ -148,7 +149,7 @@ Changing any of this from another device asks for a PIN, shown on the app's own
 screen. The device itself never needs it.
 
 <p>
-  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music apps, Reviews, Zones, Webhooks, Updates and Diagnostics">
+  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music apps, Spotify, Reviews, Zones, Webhooks, Updates and Diagnostics">
   <img src="docs/screenshots/zones.jpg" width="330" alt="The Zones screen: a switch for each room found, with the source named under it">
 </p>
 
@@ -256,6 +257,8 @@ that: it never starts or changes what is playing. If Roon doesn't have the
 record — likely, since a suggestion is something you haven't played — the tap
 opens the streaming search as it always did.
 
+**Spotify can do the same** once you connect it: see [Adding to Spotify](#adding-to-spotify).
+
 ## Similar records
 
 Three records like the one playing, under the links, each by a different artist. The artists
@@ -266,6 +269,24 @@ and no key.
 They open in the first app chosen under **Settings → Music apps**. **Hold a service
 chip** under the card — Qobuz, TIDAL, whichever — to put that one first. It takes a
 tick, and it's remembered per device, so your phone and the iPad can differ.
+
+## Adding to Spotify
+
+Spotify's own **Add to queue** puts a record right after the song that is on, in the middle of
+the album. Connect Spotify under **Settings → Spotify**, and a tap on a suggestion, or on **Add
+to Spotify** in Discover, puts the record after the album instead. Choose how:
+
+- **Straight away** lines it up at once. The sound stops for a moment, because Spotify has to
+  start its list again from the same second.
+- **At the last song** waits, and adds it when the album's last song starts. The sound does not
+  stop, but Share Card has to be running until then, if only in the background. The screen shows
+  what is waiting, and lets you call it off.
+
+It needs Spotify Premium and a free Client ID of your own, and the screen has the four steps.
+It works while an album is playing. In a playlist, or with shuffle on, there is no end of an
+album to add to, so the tap says so and opens the record in Spotify.
+
+<img src="docs/screenshots/spotify.jpg" width="360" alt="The Spotify screen, connected: Straight away is ticked, and under it At the last song">
 
 ## Discord
 
@@ -291,8 +312,8 @@ suggestion lookups were asked and what they answered.
 **Save diagnostics file** puts all of that in a text file in your Downloads
 folder, with the app's log after it: what it did, up to the moment you pressed the
 button, and the trace of the last crash if there was one. The log holds the newest
-4 MB and the file is never larger. PINs, webhook addresses and Roon's token are
-left out. It does say what has been played, so look before you post it somewhere
+4 MB and the file is never larger. PINs, webhook addresses and the sign-ins to
+Roon and Spotify are left out. It does say what has been played, so look before you post it somewhere
 public.
 
 ## Licence

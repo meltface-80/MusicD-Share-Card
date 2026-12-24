@@ -36,7 +36,8 @@
   long press. It is not limited to the services switched on in Settings.
 - `/api/qobuz?picked=1` is the one exception to "switched off means not looked up".
 
-## No accounts
+## Accounts
 
-Spotify and TIDAL need a developer account to queue or look up, and Qobuz has no public API.
-The owner chose to stay without any.
+Spotify is the only one the app signs in to, because the owner asked to add records to it: see
+[spotify.md](spotify.md). TIDAL needs a developer account as well, and Qobuz has no public API.
+Everything else works without any.

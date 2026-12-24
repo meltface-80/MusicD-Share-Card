@@ -1,5 +1,6 @@
 package com.musicd.sharecard.api
 
+import com.musicd.sharecard.device.DeviceSource
 import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.api.Json.putOrNull
 import com.musicd.sharecard.http.Request
@@ -24,7 +25,8 @@ internal class LookupRoutes(
     private val pitchfork: Pitchfork,
     private val qobuz: QobuzAlbum?,
     private val alike: Alike?,
-    private val settingsStore: SettingsStore
+    private val settingsStore: SettingsStore,
+    private val queue: QueueRoutes
 ) {
 
     /**
@@ -71,7 +73,9 @@ internal class LookupRoutes(
                     "links",
                     JSONArray(links.filter { chosen.serviceEnabled(it.service) }.map(::linkJson))
                 )
-                .put("preferred", JSONArray(preferred.map(::linkJson)))
+                .put("preferred", JSONArray(preferred.map {
+                    linkJson(it).putOrNull("queue", queueFor(it.service, request))
+                }))
                 .put("whole", !fast || nothingLeftToAsk(chosen, extras, album, artist))
         )
     }
@@ -115,6 +119,10 @@ internal class LookupRoutes(
         }
         return reading
     }
+
+    /** Where a tap adds the record instead of opening the service, or null where it only opens it. */
+    private fun queueFor(service: String, request: Request): String? =
+        if (service == DeviceSource.SPOTIFY) queue.spotifyZone(request) else null
 
     private fun linkJson(link: StreamingLinks.Link): JSONObject = JSONObject()
         .put("service", link.service)

@@ -24,6 +24,7 @@ import com.musicd.sharecard.sonos.SonosScan
 import com.musicd.sharecard.sonos.SonosSource
 import com.musicd.sharecard.sonos.TransportState
 import com.musicd.sharecard.source.Sources
+import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.webhook.WebhookStore
 import org.json.JSONObject
 
@@ -46,7 +47,8 @@ internal fun cardApi(
     alike: Alike? = null,
     roonBrowse: RoonBrowse? = null,
     lmsQueue: LmsQueue? = null,
-    events: EventLog? = null
+    events: EventLog? = null,
+    spotify: Spotify? = null
 ): CardApi {
     val http = metadataHttpClient()
     return CardApi(
@@ -54,7 +56,7 @@ internal fun cardApi(
         assets, "1.0.0",
         hostNotes = hostNotes, webhooks = webhooks, updater = updater, qobuz = qobuz,
         alike = alike, settingsStore = settings, roonBrowse = roonBrowse,
-        lmsQueue = lmsQueue, events = events
+        lmsQueue = lmsQueue, events = events, spotify = spotify
     )
 }
 

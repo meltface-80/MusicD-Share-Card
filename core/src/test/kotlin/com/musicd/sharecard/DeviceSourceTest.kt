@@ -77,10 +77,10 @@ class DeviceSourceTest {
     }
 
     @Test
-    fun `an app whose mark the card carries is named, and no other`() {
-        val apps = listOf("com.qobuz.music", "com.aspiro.tidal", "com.spotify.music")
+    fun `an app this one knows is named, and no other`() {
+        val apps = listOf("com.qobuz.music", "com.aspiro.tidal", "com.spotify.music", "org.example.player")
         assertEquals(
-            listOf("qobuz", "tidal", ""),
+            listOf("qobuz", "tidal", "spotify", ""),
             apps.map { source(granted(qobuz.copy(packageName = it))).nowPlaying(null)!!.service }
         )
     }

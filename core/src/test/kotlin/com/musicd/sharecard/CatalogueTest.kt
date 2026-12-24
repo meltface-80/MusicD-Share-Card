@@ -137,6 +137,14 @@ class CatalogueTest {
 
     @Test
     fun `nothing asked for is nothing to look for`() {
-        assertTrue(shelf(Focus.parse(null, "metal")).picks.isEmpty())
+        assertTrue(shelf(Focus.NONE).picks.isEmpty())
+        assertTrue(searched.isEmpty())
+    }
+
+    @Test
+    fun `with genres only left out, the others are looked through`() {
+        val shelf = shelf(Focus.parse(null, "metal"))
+        assertEquals(setOf("Loveless", "Souvlaki"), shelf.picks.albums().toSet())
+        assertTrue("records are still found by their styles", searched.isNotEmpty())
     }
 }

@@ -20,8 +20,7 @@ internal class PageFiles(private val assets: Assets) {
 
     fun serve(request: Request): Response {
         val path = request.path
-        val file = if (path == "/" || path.isEmpty()) "index.html"
-        else HttpWire.decodePath(path.trimStart('/'))
+        val file = PAGES[path] ?: HttpWire.decodePath(path.trimStart('/'))
 
         // The path comes off the network and must not name a file outside.
         if (file.split('/').any { it == ".." || it == "." }) return Response.notFound()
@@ -47,5 +46,10 @@ internal class PageFiles(private val assets: Assets) {
         val hex = StringBuilder(32)
         for (i in 0 until 16) hex.append("%02x".format(digest[i]))
         return "\"$hex\""
+    }
+
+    private companion object {
+        /** `/spotify` is where Spotify sends the browser back to after a sign-in. */
+        val PAGES = mapOf("" to "index.html", "/" to "index.html", "/spotify" to "spotify.html")
     }
 }

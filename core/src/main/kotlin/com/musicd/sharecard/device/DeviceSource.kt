@@ -154,8 +154,12 @@ class DeviceSource(
             service = SERVICES[session.packageName].orEmpty()
         )
 
-        /** The music apps whose own mark the card carries, by what Android calls them. */
-        private val SERVICES = mapOf("com.qobuz.music" to "qobuz", "com.aspiro.tidal" to "tidal")
+        /** The music apps this app knows by name, by what Android calls them. */
+        private val SERVICES =
+            mapOf("com.qobuz.music" to "qobuz", "com.aspiro.tidal" to "tidal", "com.spotify.music" to SPOTIFY)
+
+        /** Spotify's id, as `StreamingLinks` has it. */
+        const val SPOTIFY = "spotify"
 
         /**
          * A cover the proxy can fetch, or nothing.

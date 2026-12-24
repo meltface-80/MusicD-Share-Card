@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. The settings are worth restoring; the log is about this phone. -->
+<!--
+  Android 11 and older. The settings are worth restoring; the log is about this phone, and
+  the sign-in to Spotify does not leave it.
+-->
 <full-backup-content>
     <exclude domain="file" path="log/" />
+    <exclude domain="file" path="spotify.json" />
 </full-backup-content>

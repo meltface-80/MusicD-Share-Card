@@ -1,6 +1,7 @@
 package com.musicd.sharecard.settings
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.library.replaceWith
 import com.musicd.sharecard.str
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,8 +11,7 @@ import java.io.File
  * [Settings] as one small JSON file.
  *
  * Held in memory after the first read, because every request asks. An unreadable
- * file means the defaults and never a server that will not start. Writes go to a
- * temporary file first, so a kill halfway leaves the old one whole.
+ * file means the defaults and never a server that will not start.
  */
 open class FileSettingsStore(private val file: File) : SettingsStore {
 
@@ -31,13 +31,7 @@ open class FileSettingsStore(private val file: File) : SettingsStore {
         synchronized(lock) {
             held = settings
             try {
-                file.parentFile?.mkdirs()
-                val tmp = File(file.parentFile, file.name + ".tmp")
-                tmp.writeText(encode(settings))
-                if (!tmp.renameTo(file)) {
-                    file.writeText(encode(settings))
-                    tmp.delete()
-                }
+                file.replaceWith(encode(settings))
             } catch (t: Throwable) {
                 // The choice still holds until the process ends.
                 Log.w(TAG, "could not write ${file.name}: $t")

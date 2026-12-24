@@ -1,0 +1,79 @@
+package com.musicd.sharecard.spotify
+
+import com.musicd.sharecard.Log
+import com.musicd.sharecard.device.SongWatch
+import okhttp3.OkHttpClient
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** The person's own Spotify: signing in, and adding a record to what it is playing. */
+class Spotify(
+    http: OkHttpClient,
+    private val store: SpotifyStore,
+    /** The address on this phone that Spotify sends the browser back to. */
+    val returnTo: () -> String,
+    songs: SongWatch = SongWatch.NONE,
+    accounts: String = "https://accounts.spotify.com",
+    api: String = "https://api.spotify.com/v1"
+) {
+
+    private val signIn = SpotifySignIn(http, store, returnTo, accounts)
+    private val web = SpotifyApi(http, signIn, api)
+    private val waiting = Waiting(store)
+    private val queue = SpotifyQueue(web, SpotifyAlbums(web), store, waiting, ::listen)
+    private val lastSong = LastSong(songs, waiting, ::later, queue::songStarted)
+
+    private val timer = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "sharecard-spotify").apply { isDaemon = true }
+    }
+
+    private fun listen(): Boolean = lastSong.listen()
+
+    /** Throwable, because a timer that throws once runs nothing ever again. */
+    private fun later(afterMs: Long, what: () -> Unit) {
+        timer.schedule({
+            try {
+                what()
+            } catch (t: Throwable) {
+                Log.w("Spotify", "could not follow the songs: $t")
+            }
+        }, afterMs, TimeUnit.MILLISECONDS)
+    }
+
+    fun start() = lastSong.start()
+
+    fun stop() {
+        lastSong.stop()
+        timer.shutdownNow()
+    }
+
+    val connected: Boolean get() = signIn.connected
+
+    internal val state: SpotifyState get() = store.read().freshAt(System.currentTimeMillis())
+
+    internal fun beginSignIn(clientId: String): String {
+        // What another Client ID was given cannot be used with this one.
+        store.change { if (it.clientId == clientId) it else SpotifyState(clientId, addWhen = it.addWhen) }
+        return signIn.begin()
+    }
+
+    internal fun finishSignIn(code: String, state: String) = signIn.finish(code, state)
+
+    internal fun disconnect() {
+        signIn.disconnect()
+        lastSong.stop()
+    }
+
+    internal fun choose(addWhen: AddWhen) {
+        store.change { it.copy(addWhen = addWhen) }
+    }
+
+    internal fun forgetWaiting() {
+        waiting.clear()
+        lastSong.stop()
+    }
+
+    internal fun add(album: String, artist: String): SpotifyQueue.Outcome = queue.add(album, artist)
+
+    internal fun attempts(): List<String> = queue.attempts()
+}
