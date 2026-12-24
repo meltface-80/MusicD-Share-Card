@@ -10,17 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Reading a Lyrion `status` answer.
- *
- * No Lyrion server is reachable from here, so this is where the protocol
- * actually gets exercised: the responses below are assembled by hand from the
- * documented command set. If a real server words something differently, this
- * is the file that says so — and one function to correct, rather than a socket
- * to debug from another room.
+ * Reading a Lyrion `status` answer. The answers here are written from the
+ * documented command set, except where a name says one was observed.
  */
 class LmsStatusTest {
 
-    /** A local file, which is the simple case: everything is in the loop entry. */
+    /** A local file: everything is in the loop entry. */
     private val localFile = JSONObject(
         """
         {
@@ -40,10 +35,7 @@ class LmsStatusTest {
         """.trimIndent()
     )
 
-    /**
-     * A radio stream, which is the awkward case: the loop entry is the STATION
-     * and remoteMeta is the SONG.
-     */
+    /** A radio stream: the loop entry is the station and remoteMeta the song. */
     private val radio = JSONObject(
         """
         {
@@ -78,8 +70,6 @@ class LmsStatusTest {
 
     @Test
     fun `a stream is headed with the SONG, never the station`() {
-        // The other way round draws a card headed "BBC Radio 6 Music" while the
-        // server knows it is playing Aphex Twin — right-looking and wrong.
         val now = LmsStatus.read(radio, "http://attic:9000")
         assertEquals("Windowlicker", now.title)
         assertEquals("Aphex Twin", now.artist)
@@ -94,8 +84,6 @@ class LmsStatusTest {
         thin.getJSONObject("remoteMeta").put("artwork_url", "")
         val now = LmsStatus.read(thin, "http://attic:9000")
         assertEquals("Windowlicker", now.title)
-        // An empty field is not an answer, so the station's picture stands
-        // rather than the card losing its cover entirely.
         assertEquals("http://cdn.example/station.png", now.artUrl)
     }
 
@@ -110,18 +98,14 @@ class LmsStatusTest {
 
     @Test
     fun `a remote track's negative id never becomes a cover path`() {
-        // LMS numbers anything remote with a negative id. Pasting one into
-        // /music/<id>/cover.jpg builds a URL that 404s on every card.
+        // Anything remote has a negative id, and a path built from one 404s.
         val track = JSONObject().put("id", -140455328)
         assertEquals("", LmsStatus.artUrl("http://attic:9000", track))
     }
 
     @Test
     fun `a hex coverid is a cover, not a reason to give up`() {
-        // REPORTED: Lyrion zones detected, album, artist and blurb all right,
-        // and no cover at all on any of them. coverid is an OPAQUE token and
-        // current Lyrion writes it as hex — the first rule here demanded
-        // digits, so every local track lost its cover.
+        // A coverid is an opaque token, and current servers write it as hex.
         val track = JSONObject().put("coverid", "8f3a2b1c")
         assertEquals(
             "http://attic:9000/music/8f3a2b1c/cover.jpg",
@@ -131,11 +115,7 @@ class LmsStatusTest {
 
     @Test
     fun `OBSERVED - the real coverid from the field builds the real url`() {
-        // Not reasoned from documentation: this is a coverid captured from a
-        // live Lyrion on a DietPi box, and the URL asserted is the one the
-        // UPnP source had already built from the same server's DIDL while the
-        // Lyrion source was returning nothing. Hex, which is exactly what the
-        // digits-only rule threw away.
+        // Captured from a live server, with the cover URL that server publishes.
         val track = JSONObject().put("coverid", "c8536003")
         assertEquals(
             "http://192.168.0.57:9000/music/c8536003/cover.jpg",
@@ -145,10 +125,6 @@ class LmsStatusTest {
 
     @Test
     fun `an unusable coverid falls through to the next candidate`() {
-        // AND THIS IS THE HALF THAT MADE IT TOTAL. The old code took the first
-        // PRESENT of the three keys and then checked it, so a coverid it could
-        // not use ended the search there — with artwork_track_id sitting right
-        // beside it, never looked at.
         val track = JSONObject()
             .put("coverid", "-140455328")
             .put("artwork_track_id", 99321)
@@ -190,8 +166,7 @@ class LmsStatusTest {
         assertEquals(PlayState.PLAYING, state("play"))
         assertEquals(PlayState.PAUSED, state("pause"))
         assertEquals(PlayState.STOPPED, state("stop"))
-        // UNKNOWN, not STOPPED: the chooser treats them differently, and
-        // guessing "stopped" would hide a room that is playing.
+        // Calling it stopped could hide a room that is playing.
         assertEquals(PlayState.UNKNOWN, state("buffering"))
     }
 
@@ -207,7 +182,6 @@ class LmsStatusTest {
             """.trimIndent()
         )
         val players = LmsClient.readPlayers(result)
-        // A Squeezebox that is asleep is still a room in the house.
         assertEquals(2, players.size)
         assertTrue(players.any { it.name == "Study" && !it.connected })
         assertTrue(players.any { it.name == "Kitchen" && it.connected })
@@ -215,8 +189,7 @@ class LmsStatusTest {
 
     @Test
     fun `connected reads as true when LMS writes it as the number one`() {
-        // optBoolean reads the number 1 as false, which would mark a whole
-        // household asleep.
+        // Android's own boolean accessor reads the number 1 as false.
         assertTrue(LmsClient.truthy(1))
         assertTrue(LmsClient.truthy("1"))
         assertTrue(LmsClient.truthy(true))

@@ -1,13 +1,8 @@
 package com.musicd.sharecard.device
 
 /**
- * What a copied card is called.
- *
- * In here rather than in the Android shell because it is the part that can be
- * wrong on its own. ANDROID READS WHAT KIND OF FILE THIS IS OFF THE END OF ITS
- * NAME, and that is all the app being pasted into has to go on: a name cut to
- * length from the front loses its ".png" on a long title, and the picture
- * arrives as a file of no known kind.
+ * What a copied card is called. Android reads the kind of file off the end of its
+ * name, so a long title must be cut without losing the ".png".
  */
 object CardFile {
 
@@ -15,8 +10,8 @@ object CardFile {
     private const val MAX = 96
 
     /**
-     * [raw] is the page's name for the card. The page may choose the name and
-     * never the folder, so everything up to the last slash of either kind goes.
+     * [raw] is the page's name for the card. The page may choose the name but
+     * never the folder, so everything up to the last slash goes.
      */
     fun name(raw: String): String {
         val stem = raw.substringAfterLast('/').substringAfterLast('\\')

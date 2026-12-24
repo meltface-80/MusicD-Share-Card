@@ -1,10 +1,7 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.source.PlayState
-import com.musicd.sharecard.source.Playing
-import com.musicd.sharecard.source.Source
 import com.musicd.sharecard.source.Sources
-import com.musicd.sharecard.source.ZoneRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -12,53 +9,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Choosing between sources.
- *
- * Two sources can see the same room and answer differently — Roon streaming to
- * a Sonos speaker is exactly that, and only one of the two knows what the
- * record is. So the order sources are asked in is a decision, not an accident.
+ * Choosing between sources. Two can see the same room and answer differently,
+ * so the order they are asked in is a decision.
  */
 class SourcesTest {
-
-    private class FakeSource(
-        override val name: String,
-        private val playing: Map<String, Playing> = emptyMap(),
-        private val fail: Boolean = false
-    ) : Source {
-        var asked = 0
-        var started = false
-
-        override fun start() { started = true }
-
-        override fun zones(): List<ZoneRef> {
-            if (fail) throw RuntimeException("$name is broken")
-            return playing.keys.map { ZoneRef(name, ZoneRef.idFor(name, it), it) }
-        }
-
-        override fun nowPlaying(zoneId: String?): Playing? {
-            asked++
-            if (fail) throw RuntimeException("$name is broken")
-            if (zoneId != null) return playing[zoneId]
-            return playing.values.firstOrNull { it.state.isPlaying }
-                ?: playing.values.firstOrNull { !it.isEmpty }
-        }
-
-        override fun artHosts() = listOf("$name.local")
-    }
 
     private fun card(
         source: String,
         zone: String,
         album: String,
         state: PlayState = PlayState.PLAYING
-    ) = Playing(
-        source = source,
-        zoneId = ZoneRef.idFor(source, zone),
-        zoneName = zone,
-        album = album,
-        artist = "Someone",
-        state = state
-    )
+    ) = playing(source, zone, album, "Someone", state = state)
 
     @Test
     fun `the source that is playing answers, whichever it is`() {
@@ -73,8 +34,7 @@ class SourcesTest {
 
     @Test
     fun `Roon is asked before Sonos, because only Roon knows the record`() {
-        // The whole reason for the ordering: both can see this room, and the
-        // speaker's view of a Roon stream is a session id.
+        // Both can see this room, and the speaker sees only a stream.
         val sources = Sources(
             listOf(
                 FakeSource("Roon", mapOf("Stereo Fives" to card("Roon", "Stereo Fives", "Ænima"))),
@@ -94,7 +54,7 @@ class SourcesTest {
 
         val playing = sources.nowPlaying("roon:Stereo Fives")
         assertEquals("Ænima", playing?.album)
-        assertEquals("the other source should not have been asked", 0, sonos.asked)
+        assertEquals("the other source should not have been asked", 0, sonos.askedFor.size)
     }
 
     @Test
@@ -163,8 +123,7 @@ class SourcesTest {
     @Test
     fun `an id with no source prefix is not guessed at`() {
         val sources = Sources(listOf(FakeSource("Roon", mapOf("a" to card("Roon", "a", "A")))))
-        // Falls through to "whatever is playing" rather than picking a source
-        // at random for an id it cannot attribute.
+        // It falls through to whatever is playing.
         assertEquals("A", sources.nowPlaying("a")?.album)
     }
 }

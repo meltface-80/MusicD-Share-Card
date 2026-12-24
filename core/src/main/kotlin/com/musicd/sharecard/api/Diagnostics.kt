@@ -7,126 +7,62 @@ import com.musicd.sharecard.source.Sources
 import org.json.JSONObject
 
 /**
- * Why the app cannot see the household.
+ * Everything needed to say why the app cannot see the household, or drew the wrong
+ * card. The device is usually in another room with nothing attached to it, so this
+ * report, read off its screen, is the bug report.
  *
- * "No Sonos players found" names a symptom and no cause, and there are at least
- * five of them: the device is on a different network from the speakers, its
- * multicast is filtered, no interface carries an address at all, a player
- * answered but not with a topology, or there genuinely are no players. Without
- * this page, telling those apart means reading logcat off a device that is
- * usually in another room — which is exactly the position this app was in the
- * first time it failed.
+ * It runs the whole discovery chain on demand, slowly, and caches none of it.
  *
- * So this runs the whole discovery chain ON DEMAND and reports every step. It
- * is deliberately slow and deliberately not cached: it is for the one moment
- * somebody is standing in front of the thing wondering what is wrong.
- *
- * READ-ONLY, like everything else here. It reports this device's own addresses
- * and what answered on them, which is no more than the card itself reveals to
- * anyone already on the network.
+ * Every key here must also be drawn by the page.
  */
 class Diagnostics(
     private val sources: Sources,
-    /** What the Android shell knows — chiefly the last recorded crash. */
+    /** What the Android shell knows: chiefly the last recorded crash. */
     private val hostNotes: () -> List<String> = { emptyList() },
-    /**
-     * The last few Pitchfork lookups, URL and outcome.
-     *
-     * A missing score is silent otherwise: there is no way from the card to
-     * tell "Pitchfork never reviewed it" from "the URL this app built was not
-     * the one Pitchfork used". That distinction took a bug report to notice.
-     */
+    /** The last album lookups: date, blurb and score. */
     private val reviewNotes: () -> List<String> = { emptyList() },
-    /**
-     * The last few similar-artist lookups.
-     *
-     * An empty row has three causes that look identical from the page — no
-     * MusicBrainz id to ask with, ListenBrainz answering something unreadable,
-     * and Deezer genuinely not knowing the act — and the first of those is the
-     * only one that is not a bug. Same lesson as [reviewNotes].
-     */
+    /** The last similar-artist lookups. */
     private val similarNotes: () -> List<String> = { emptyList() },
-    /**
-     * The last few covers fetched, and what became of each.
-     *
-     * "No cover" has four causes that look identical on a card — no art url at
-     * all, a host the proxy refused, a 404, or bytes that were not an image —
-     * and telling them apart had already cost two rounds of diagnosis.
-     */
+    /** The last covers fetched, and what became of each. */
     private val artNotes: () -> List<String> = { emptyList() },
-    /**
-     * The last few attempts to queue a suggestion into Roon.
-     *
-     * Reported from the field: a record that IS in the library was tapped and
-     * did not arrive in the queue, and this report had nothing at all to say
-     * about it. The chain has seven places to stop and they are seven different
-     * fixes — see [com.musicd.sharecard.roon.RoonBrowse.attempts]. Nothing
-     * here can be exercised without a Roon Core, so this section IS the test.
-     */
+    /** The last attempts to queue a suggestion. */
     private val queueNotes: () -> List<String> = { emptyList() },
-    /**
-     * The last few looks for new music.
-     *
-     * An empty Discover screen has three causes that look identical from it —
-     * nothing heard yet, neither endpoint answering, and a window with nothing
-     * in it — and only the first is not a bug. Neither of those endpoints has
-     * ever been reached from where this was written, so this section is the
-     * first evidence anybody will have about them.
-     */
+    /** The last looks for new music. */
     private val newMusicNotes: () -> List<String> = { emptyList() },
-    /**
-     * What the device itself is playing, where the shell can see that at all.
-     *
-     * A PROBE, NOT A SOURCE — see [com.musicd.sharecard.device.DeviceAudio].
-     * Every other source here is a network source, so music playing on the
-     * phone's own speaker is invisible to all of them; this says what Android's
-     * media sessions actually hold on one real phone, which is the thing that
-     * has to be known before any of it could become a card.
-     */
+    /** What the device itself is playing, as its media sessions tell it. */
     private val deviceNotes: () -> List<String> = { emptyList() },
-    /**
-     * WHY THE UPDATE BUTTON DID NOTHING. Reported with nowhere to read the
-     * answer: a failure is held in memory and drawn on the bar, and the next
-     * page over it takes the reason away. Empty where nothing can install at
-     * all — see [com.musicd.sharecard.meta.Updater.diagnostics].
-     */
+    /** What the last update check or install did. */
     private val updateNotes: () -> List<String> = { emptyList() }
 ) {
 
     fun run(): JSONObject {
         val report = JSONObject()
 
-        // First, because a crash from last launch explains more than anything
-        // below it and would otherwise be scrolled past.
-        val notes = runCatching { hostNotes() }.getOrDefault(emptyList())
-        if (notes.isNotEmpty()) report.put("app", Json.strings(notes))
-
-        val reviews = runCatching { reviewNotes() }.getOrDefault(emptyList())
+        // First, because a crash explains more than anything below it.
+        val app = noted(hostNotes)
+        if (app.isNotEmpty()) report.put("app", Json.strings(app))
+        val reviews = noted(reviewNotes)
         if (reviews.isNotEmpty()) report.put("reviews", Json.strings(reviews))
-
-        val similar = runCatching { similarNotes() }.getOrDefault(emptyList())
+        val similar = noted(similarNotes)
         if (similar.isNotEmpty()) report.put("similar", Json.strings(similar))
-        val art = runCatching { artNotes() }.getOrDefault(emptyList())
+        val art = noted(artNotes)
         if (art.isNotEmpty()) report.put("art", Json.strings(art))
-        val queue = runCatching { queueNotes() }.getOrDefault(emptyList())
+        val queue = noted(queueNotes)
         if (queue.isNotEmpty()) report.put("queue", Json.strings(queue))
-        val discover = runCatching { newMusicNotes() }.getOrDefault(emptyList())
+        val discover = noted(newMusicNotes)
         if (discover.isNotEmpty()) report.put("discover", Json.strings(discover))
-
-        val device = runCatching { deviceNotes() }.getOrDefault(emptyList())
+        val device = noted(deviceNotes)
         if (device.isNotEmpty()) report.put("device", Json.strings(device))
-        val update = runCatching { updateNotes() }.getOrDefault(emptyList())
+        val update = noted(updateNotes)
         if (update.isNotEmpty()) report.put("update", Json.strings(update))
 
-        // 1. What this device thinks it is attached to. An empty list here is
-        //    the whole answer: no network, no speakers.
+        // The networks this device is on. None at all is the whole answer.
         val subnets = runCatching { SonosScan.localSubnets() }.getOrDefault(emptyList())
         report.put(
             "interfaces",
             Json.strings(subnets.map { it.describe() + " (${it.addresses().size} scannable)" })
         )
 
-        // 2. Multicast, per interface, with each one's own verdict.
         val sweep = runCatching { Ssdp.sweep() }
             .onFailure { Log.w(TAG, "diagnostic SSDP failed: ${it.message}", it) }
             .getOrNull()
@@ -137,9 +73,7 @@ class Diagnostics(
                 .put("notes", Json.strings(sweep?.notes.orEmpty()))
         )
 
-        // 3. The multicast-free fallback, run whatever SSDP said — on this page
-        //    the question is "what CAN be reached", not "what is the quickest
-        //    way to find one".
+        // Run whatever multicast said: the question here is what can be reached.
         val scan = runCatching { SonosScan.scan() }
             .onFailure { Log.w(TAG, "diagnostic scan failed: ${it.message}", it) }
             .getOrNull()
@@ -150,14 +84,8 @@ class Diagnostics(
                 .put("notes", Json.strings(scan?.notes.orEmpty()))
         )
 
-        // 4. What each source found, in its own words. Roon's line is where a
-        //    "not approved in Settings → Extensions yet" shows up, and that is
-        //    not a network problem however much it looks like one.
         sources.refresh()
         report.put("sources", Json.strings(sources.diagnostics()))
-        // Anything the user must act on, first in the object so it is first on
-        // the page. A Roon Core waiting to be approved is not a network fault
-        // and must not be read as one.
         report.put("notices", Json.strings(sources.notices()))
 
         val zones = sources.zones()
@@ -165,13 +93,9 @@ class Diagnostics(
             "zones",
             Json.array(
                 zones.map { zone ->
-                    // inZone, NOT nowPlaying: the second falls back to the
-                    // best answer anywhere when this room is idle, so every
-                    // row in this report used to carry the same record and the
-                    // report contradicted the source lines above it.
-                    val playing = runCatching {
-                        sources.inZone(zone.id)
-                    }.getOrNull()
+                    // inZone, because nowPlaying would answer for an idle room
+                    // with whatever another one is playing.
+                    val playing = runCatching { sources.inZone(zone.id) }.getOrNull()
                     JSONObject()
                         .put("name", zone.name)
                         .put("source", zone.source)
@@ -189,12 +113,10 @@ class Diagnostics(
         return report
     }
 
-    /**
-     * The next thing to try, in plain words.
-     *
-     * Ordered so the first true statement is the most likely cause — a reader
-     * looking at this is not going to work through five maybes.
-     */
+    private fun noted(notes: () -> List<String>): List<String> =
+        runCatching(notes).getOrDefault(emptyList())
+
+    /** The next thing to try. The first statement that is true is the likeliest cause. */
     private fun advice(
         subnets: List<SonosScan.Subnet>,
         sweep: Ssdp.Result?,

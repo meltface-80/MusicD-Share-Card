@@ -10,7 +10,7 @@ object Sonos {
     const val AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
     const val ZONE_GROUP_TOPOLOGY = "urn:schemas-upnp-org:service:ZoneGroupTopology:1"
 
-    /** Sonos does not use the control URLs a stock MediaRenderer would. */
+    /** Fixed paths, which a stock MediaRenderer would not have. */
     val CONTROL_PATHS = mapOf(
         AV_TRANSPORT to "/MediaRenderer/AVTransport/Control",
         ZONE_GROUP_TOPOLOGY to "/ZoneGroupTopology/Control"
@@ -37,11 +37,7 @@ data class Zone(
 
     val baseUrl: String get() = Sonos.baseUrl(ip)
 
-    /**
-     * Satellites, subs and BOOST/BRIDGE units are not rooms you play to, and a
-     * card for one would be a card for a speaker that has no transport of its
-     * own.
-     */
+    /** Satellites, subs and BRIDGE units have no transport to make a card of. */
     val playable: Boolean get() = !invisible && !isBridge
 }
 
@@ -61,12 +57,8 @@ enum class TransportState {
 }
 
 /**
- * The player calls this app makes, behind an interface.
- *
- * [Household] does the deciding — which room is playing, whose metadata wins —
- * and that is the part worth testing. An interface here is what lets the tests
- * drive it with scripted replies instead of a speaker, which is the difference
- * between the selection logic being covered and it being hoped about.
+ * The calls this app makes to a player. An interface so that [Household], which
+ * does the deciding, can be tested with scripted replies.
  */
 interface Transport {
     val baseUrl: String
@@ -75,17 +67,11 @@ interface Transport {
     fun positionInfo(): NowPlaying
     fun mediaInfo(): Pair<NowPlaying, String>
 
-    /**
-     * The unparsed AVTransport reply, for the diagnostics page.
-     *
-     * Every source populates DIDL-Lite differently and two of them arrived in
-     * shapes that had to be guessed at from a photograph of a card. Showing
-     * exactly what a player said is how that stops being guesswork.
-     */
+    /** The unparsed AVTransport reply, for the diagnostics page. */
     fun rawNowPlaying(): Map<String, String> = emptyMap()
 }
 
-/** A thin, typed wrapper around one player's UPnP services. */
+/** One player's UPnP services, typed. */
 class SonosPlayer(val ip: String, private val soap: SoapClient) : Transport {
 
     override val baseUrl: String get() = Sonos.baseUrl(ip)
@@ -99,8 +85,7 @@ class SonosPlayer(val ip: String, private val soap: SoapClient) : Transport {
             listOf<Pair<String, Any>>("InstanceID" to 0) + args
         )
 
-    /** The whole household from any one player, which is why discovery only
-     *  has to find one. */
+    /** The whole household, from any one player. */
     override fun zoneGroupState(): String =
         soap.call(
             controlUrl(Sonos.ZONE_GROUP_TOPOLOGY), Sonos.ZONE_GROUP_TOPOLOGY, "GetZoneGroupState"
@@ -109,14 +94,13 @@ class SonosPlayer(val ip: String, private val soap: SoapClient) : Transport {
     override fun transportState(): TransportState =
         TransportState.of(avt("GetTransportInfo")["CurrentTransportState"].orEmpty())
 
-    /** The track on the transport, with its DIDL already parsed. */
+    /** The track on the transport. */
     override fun positionInfo(): NowPlaying =
         Didl.parse(avt("GetPositionInfo")["TrackMetaData"].orEmpty())
 
     /**
-     * What the transport as a whole is playing, as opposed to the current
-     * track. For a radio station this is where the station's own name lives —
-     * GetPositionInfo carries only whatever the stream is announcing.
+     * What the transport as a whole is playing. For a radio station this is
+     * where its own name is; [positionInfo] has only the current announcement.
      */
     override fun mediaInfo(): Pair<NowPlaying, String> {
         val result = avt("GetMediaInfo")
@@ -137,10 +121,8 @@ class SonosPlayer(val ip: String, private val soap: SoapClient) : Transport {
 }
 
 /**
- * Parse a `GetZoneGroupState` payload.
- *
- * Handles both the modern `<ZoneGroupState><ZoneGroups>` wrapper and older
- * firmware that returns `<ZoneGroups>` at the top level.
+ * Reads a `GetZoneGroupState` payload, with or without the outer
+ * `<ZoneGroupState>` that older firmware leaves out.
  */
 fun parseZoneGroupState(xml: String): List<Zone> {
     val root = Xml.parse(xml) ?: return emptyList()

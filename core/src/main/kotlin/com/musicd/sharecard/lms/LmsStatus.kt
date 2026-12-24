@@ -5,11 +5,8 @@ import com.musicd.sharecard.str
 import org.json.JSONObject
 
 /**
- * A `status` answer, turned into the four things a card needs.
- *
- * Kept as pure functions over a [JSONObject] for the same reason `Didl` is:
- * this is the part that can be wrong, it cannot be exercised without a real
- * server, and a test can hand it a response by hand.
+ * Turns a `status` answer into what a card needs. Pure functions over JSON, so a
+ * test can hand them a response without a server.
  */
 object LmsStatus {
 
@@ -26,11 +23,8 @@ object LmsStatus {
     }
 
     /**
-     * `mode` is the transport, and LMS spells it in words.
-     *
-     * Anything unrecognised is UNKNOWN rather than STOPPED: the two are treated
-     * differently by the chooser, and guessing "stopped" for a word nobody has
-     * seen would quietly hide a room that is playing.
+     * The transport, which Lyrion spells in words. A word nobody has seen is
+     * UNKNOWN rather than STOPPED, so it cannot hide a room that is playing.
      */
     internal fun stateOf(mode: String): PlayState = when (mode.lowercase()) {
         "play" -> PlayState.PLAYING
@@ -40,19 +34,11 @@ object LmsStatus {
     }
 
     /**
-     * The track object, wherever this server put it.
+     * The track, wherever this server put it.
      *
-     * A local file lands in `playlist_loop[0]` and that is the whole of it.
-     * A radio stream is the awkward one: the loop entry holds what was QUEUED,
-     * which is the station, and `remoteMeta` holds what is PLAYING, which is
-     * the song. So remoteMeta wins every field it has, and the loop entry fills
-     * the gaps behind it.
-     *
-     * THAT ORDER IS THE WHOLE POINT. The other way round makes a card headed
-     * "BBC Radio 6 Music" while the server knows perfectly well it is playing
-     * Aphex Twin — the same class of mistake as reading Roon's three_line in
-     * the wrong order, and it looks almost right, which is what makes it
-     * expensive. `LmsStatusTest` pins it.
+     * For a radio stream `playlist_loop` holds what was queued (the station) and
+     * `remoteMeta` what is playing (the song), so remoteMeta wins every field it
+     * has. The other way round heads the card with the station's name.
      */
     internal fun trackOf(result: JSONObject): JSONObject {
         val loop = result.optJSONArray("playlist_loop")?.optJSONObject(0)
@@ -62,20 +48,13 @@ object LmsStatus {
         val merged = JSONObject()
         for (key in loop.keys()) merged.put(key, loop.get(key))
         for (key in remote.keys()) {
-            // Empty is not an answer: a remoteMeta that carries the key with
-            // nothing in it must not erase the station's own artwork.
+            // An empty field must not erase the station's own artwork.
             if (remote.str(key).isNotEmpty() || !merged.has(key)) merged.put(key, remote.get(key))
         }
         return merged
     }
 
-    /**
-     * The first of these fields that actually says something.
-     *
-     * LMS names the artist differently depending on the tag set, the plugin and
-     * whether the track is local — and an absent `artist` beside a populated
-     * `albumartist` is a card headed with no artist at all.
-     */
+    /** The first of these fields that says something: the names vary by plugin. */
     private fun firstOf(track: JSONObject, vararg keys: String): String {
         for (key in keys) {
             val value = track.str(key).trim()
@@ -85,17 +64,10 @@ object LmsStatus {
     }
 
     /**
-     * Where the cover lives, as an absolute URL this app's proxy can fetch.
+     * Where the cover lives, as an absolute URL.
      *
-     * THREE SHAPES, IN THIS ORDER. `artwork_url` is what a remote stream gives
-     * and it may be absolute (a station's CDN) or a path on the server itself.
-     * Everything local is addressed by an id under `/music/<id>/cover.jpg`, and
-     * `coverid` is the one to prefer — `artwork_track_id` and the track's own
-     * `id` are the older spellings of the same thing.
-     *
-     * An id is accepted only when it is DIGITS. LMS uses a negative id for
-     * anything remote, and pasting one of those into a path builds a URL that
-     * 404s on every card.
+     * `artwork_url` comes first and may be absolute or a path on the server.
+     * Anything local is addressed by an id under `/music/<id>/cover.jpg`.
      */
     internal fun artUrl(base: String, track: JSONObject): String {
         val declared = track.str("artwork_url").trim()
@@ -103,13 +75,8 @@ object LmsStatus {
             if (declared.startsWith("http://") || declared.startsWith("https://")) return declared
             return base.trimEnd('/') + "/" + declared.removePrefix("/")
         }
-        // THE FIRST USABLE ONE, NOT THE FIRST PRESENT ONE. This asked
-        // firstOf() for the first non-empty of the three and then checked
-        // whether it was any good — so a `coverid` that was present but not a
-        // plain number ended the search THERE, and artwork_track_id sitting
-        // right beside it was never looked at. Every local track came back
-        // with no cover. A fallback chain that stops at the first candidate is
-        // not a fallback chain.
+        // The first usable id, not the first present one: an unusable coverid
+        // must not stop the search before artwork_track_id is looked at.
         for (key in COVER_KEYS) {
             val id = track.str(key).trim()
             if (usableCoverId(id)) return base.trimEnd('/') + "/music/" + id + "/cover.jpg"
@@ -118,15 +85,9 @@ object LmsStatus {
     }
 
     /**
-     * An id that may be pasted into `/music/<id>/cover.jpg`.
-     *
-     * NOT "digits", which was the first rule here and was too narrow: a
-     * coverid is an OPAQUE token and current Lyrion writes it as hex, so
-     * digits-only threw away a perfectly good cover on every local track. What
-     * actually has to be refused is a NEGATIVE id — Lyrion numbers everything
-     * remote that way, and a minus sign in a path builds a URL that 404s on
-     * every card. Requiring plain ASCII letters and digits refuses that, and
-     * refuses a slash or a dot walking out of the path with it.
+     * An id that may be pasted into `/music/<id>/cover.jpg`. It is an opaque
+     * token, often hex. A negative one, which is how Lyrion numbers anything
+     * remote, has no cover there, and a slash or dot must not reach the path.
      */
     internal fun usableCoverId(id: String): Boolean =
         id.isNotEmpty() && id.length <= MAX_ID &&
@@ -135,7 +96,7 @@ object LmsStatus {
     /** Where a cover id hides, best first. */
     private val COVER_KEYS = listOf("coverid", "artwork_track_id", "id")
 
-    /** Long enough for any token Lyrion writes, short enough to be a sanity check. */
+    /** Longer than any id Lyrion writes. */
     private const val MAX_ID = 64
 
     /** A whole `status` result, flattened. */

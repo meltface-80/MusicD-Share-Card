@@ -8,11 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The DIDL a real player sends, source by source.
- *
- * Every sample here is the shape Sonos actually returns for that source, not
- * an invented minimal one — the differences BETWEEN them are the whole problem
- * this parser exists to solve, and a tidied-up sample would hide them.
+ * The DIDL a real player sends, source by source. The samples keep the shape
+ * Sonos returns for each, because the differences between them are what the
+ * parser has to handle.
  */
 class DidlTest {
 
@@ -50,8 +48,8 @@ class DidlTest {
 
     @Test
     fun `upnp artist beats dc creator when a source sends both`() {
-        // Spotify sends both, and they disagree on a collaboration: creator is
-        // the whole billed credit, artist is the primary act.
+        // Spotify sends both: creator is the whole billed credit and artist is
+        // the primary act.
         val np = Didl.parse(
             didl(
                 """
@@ -69,8 +67,7 @@ class DidlTest {
 
     @Test
     fun `album artist wins on a compilation`() {
-        // The bug this prevents: a card for a Blue Note compilation headed
-        // "by Lee Morgan" because he happened to be playing when you tapped.
+        // Otherwise the card names whoever is on the track playing now.
         val np = Didl.parse(
             didl(
                 """
@@ -121,9 +118,7 @@ class DidlTest {
 
     @Test
     fun `a nested item does not overwrite the track that is playing`() {
-        // Some services wrap a recommendation or a container inside the same
-        // DIDL. Reading descendants rather than the item's own children put
-        // the WRONG album on the card.
+        // Some services wrap a recommendation inside the same document.
         val np = Didl.parse(
             didl(
                 """
@@ -141,12 +136,7 @@ class DidlTest {
         assertEquals("Real Album", np.album)
     }
 
-    /**
-     * Roon streaming to Sonos reports its session id as the track title.
-     *
-     * A card headed "Roon698eb0332b8c432d98294f5a377f3a11" looks like the app
-     * working, which is worse than one that admits it knows nothing.
-     */
+    /** Roon streaming to Sonos sends its session id as the track title. */
     @Test
     fun `an opaque session id is not used as an album title`() {
         val np = Didl.parse(
@@ -165,8 +155,7 @@ class DidlTest {
 
     @Test
     fun `a real album title is never mistaken for an identifier`() {
-        // The cost of getting this wrong is throwing away a real record, so the
-        // test is narrow on purpose.
+        // A false match throws away a real record, so the rule is narrow.
         assertFalse(Didl.looksLikeStreamId("Kind of Blue"))
         assertFalse(Didl.looksLikeStreamId("Ænima"))
         assertFalse(Didl.looksLikeStreamId("OK Computer"))
@@ -244,7 +233,6 @@ class DidlTest {
 
     @Test
     fun `an unspaced hyphen is part of a name, not a separator`() {
-        // "Jay-Z" must not become artist "Jay" and title "Z".
         assertNull(Didl.splitStreamContent("Jay-Z"))
     }
 

@@ -8,12 +8,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 /**
- * A player answered, but not with what was asked for.
- *
- * [detail] is the whole point of this class: it is what gets shown on the
- * diagnostics page. "Would not describe the household" is a symptom, and the
- * difference between a UPnP 401, a read timeout and a reply this code could not
- * parse is the difference between three completely different fixes.
+ * A player answered, but not with what was asked for. [detail] is shown on the
+ * diagnostics page: a UPnP 401, a timeout and an unreadable reply are three
+ * different fixes.
  */
 class SoapError(
     val status: Int,
@@ -23,32 +20,18 @@ class SoapError(
 ) : Exception(detail)
 
 /**
- * UPnP SOAP over HTTP, which is all a Sonos player speaks.
+ * UPnP SOAP over HTTP.
  *
- * The envelope and headers here are the same ones
- * [the UPnP-to-Sonos bridge](https://github.com/meltface-80/UPnP-to-Sonos-UPnP-bridge)
- * uses, and that is not a coincidence — it is working code against real
- * players, so where this differed from it, this was wrong. Three things came
- * from reading it after every player in a household refused to answer:
- *
- *  - **Faults are parsed even on a non-200.** UPnP reports action failures as
- *    HTTP 500 with a Fault in the body, so treating any 500 as "unreachable"
- *    throws away the error code that says what actually went wrong.
- *  - **The response wrapper is matched leniently.** The bridge carries the
- *    comment "some devices answer with an unexpected wrapper name" and falls
- *    back to the first child of Body. Insisting on an exact
- *    `<action>Response` turns a usable reply into a hard failure.
- *  - **Ten seconds, not six.** GetZoneGroupState on a real household is a large
- *    document and a player can take its time producing it.
+ * Follows [the UPnP-to-Sonos bridge](https://github.com/meltface-80/UPnP-to-Sonos-UPnP-bridge),
+ * which works against real players. Faults are read even on an HTTP 500, which is
+ * how UPnP reports a failed action, and the response wrapper is matched
+ * leniently because some devices name it differently.
  */
 class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
 
     /**
-     * Call [action] on [serviceType] at [controlUrl].
-     *
-     * Arguments are written in the order given, because UPnP is positional
-     * despite looking like it is not — a player rejects an envelope whose
-     * arguments are shuffled, and a List preserves what a Map would not.
+     * Calls [action] on [serviceType] at [controlUrl]. Arguments are written in
+     * the order given, because players reject a shuffled envelope.
      */
     fun call(
         controlUrl: String,
@@ -86,9 +69,8 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
                 text = response.body?.string().orEmpty()
             }
         } catch (e: Exception) {
-            // An unreachable player is an ordinary condition on a home network.
-            // The exception type is kept because "timeout" and "connection
-            // refused" point at different problems.
+            // The exception type is kept: a timeout and a refused connection
+            // point at different problems.
             throw SoapError(
                 0,
                 "$action: no reply (${e.javaClass.simpleName}: ${e.message})"
@@ -98,9 +80,8 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
         val root = Xml.parse(text)
             ?: throw SoapError(code, "$action: HTTP $code, reply was not XML — ${snippet(text)}")
 
-        // A Fault can arrive with any status, and on UPnP it usually comes with
-        // a 500. Parse it before judging the status code, or the error code the
-        // player went to the trouble of sending is discarded.
+        // Before the status code is judged, or a 500 would hide the UPnP error
+        // that says what went wrong.
         faultOf(root)?.let { throw it.withAction(action) }
 
         if (code != 200) {
@@ -113,9 +94,7 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
         val wrapper = Xml.children(body_).firstOrNull {
             val name = Xml.localName(it)
             name == "${action}Response" || name == action
-        // Some devices answer with an unexpected wrapper name — the bridge hit
-        // this against real hardware, so the first child of Body is taken
-        // rather than failing on a reply that is perfectly usable.
+        // Some devices use an unexpected wrapper name around a usable reply.
         } ?: Xml.children(body_).firstOrNull()
         ?: throw SoapError(code, "$action: empty SOAP Body — ${snippet(text)}")
 
@@ -137,8 +116,7 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
             when (Xml.localName(node)) {
                 "errorCode" -> code = value.trim().toIntOrNull()
                 "errorDescription" -> if (value.isNotEmpty()) description = value
-                // "UPnPError" is the literal the spec mandates here and it says
-                // nothing, so the error code is left to speak instead.
+                // "UPnPError" is the spec's fixed literal and says nothing.
                 "faultstring" ->
                     if (description.isEmpty() && value.isNotEmpty() && value != "UPnPError") {
                         description = value
@@ -157,7 +135,7 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
     private fun SoapError.withAction(action: String) =
         SoapError(status, "$action: $detail", upnpCode)
 
-    /** Enough of a reply to recognise it, without pasting a whole document. */
+    /** Enough of a reply to recognise it. */
     private fun snippet(text: String): String {
         val flat = text.replace(Regex("\\s+"), " ").trim()
         return if (flat.length <= 160) flat else flat.take(160) + "…"
@@ -178,7 +156,7 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
         const val TAG = "Soap"
         val XML_MEDIA_TYPE = "text/xml; charset=\"utf-8\"".toMediaType()
 
-        /** The UPnP codes worth naming, from the bridge's own table. */
+        /** The UPnP codes worth naming. */
         val UPNP_ERRORS = mapOf(
             401 to "Invalid Action",
             402 to "Invalid Args",
@@ -194,13 +172,8 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
 }
 
 /**
- * okhttp for the players.
- *
- * TEN SECONDS, matching the bridge, and up from six. GetZoneGroupState on a
- * real household is a large document and a player under load takes its time —
- * a timeout here is indistinguishable, from the outside, from a device that is
- * not a Sonos at all, which is exactly the wrong conclusion to be pushed
- * towards.
+ * okhttp for devices on the LAN. Ten seconds to read, because the topology of a
+ * real household is a large document and a busy player is slow to produce it.
  */
 fun soapHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(4, TimeUnit.SECONDS)

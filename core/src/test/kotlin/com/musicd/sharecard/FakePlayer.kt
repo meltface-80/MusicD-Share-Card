@@ -6,10 +6,8 @@ import com.musicd.sharecard.sonos.Transport
 import com.musicd.sharecard.sonos.TransportState
 
 /**
- * A player that answers from a script rather than from a speaker.
- *
- * [asked] is what makes the "does it cost one round trip or five" claims in
- * [Household] testable rather than asserted in a comment.
+ * A player that answers from a script rather than from a speaker. [asked] lists
+ * every round trip, so a test can assert what a question cost.
  */
 class FakePlayer(
     private val ip: String,
@@ -18,7 +16,7 @@ class FakePlayer(
     var media: NowPlaying = NowPlaying(),
     var currentUri: String = "",
     var topology: String = "",
-    /** When set, every call throws — a speaker that has dropped off wifi. */
+    /** When set, every call throws, like a speaker that has dropped off wifi. */
     var offline: Boolean = false
 ) : Transport {
 

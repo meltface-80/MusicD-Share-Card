@@ -3,12 +3,8 @@ package com.musicd.sharecard.sonos
 import com.musicd.sharecard.Log
 
 /**
- * One group of rooms, as the card app cares about it.
- *
- * Sonos groups are what actually play: a grouped room has no transport of its
- * own, and asking a member what it is playing answers with the coordinator's
- * stream second-hand or not at all. So the unit here is the GROUP, named after
- * its coordinator, and [members] is what to print when a group spans rooms.
+ * One group of rooms, which is the unit that actually plays: a grouped room has
+ * no transport of its own, so the coordinator is the one to ask.
  */
 data class Group(
     val coordinator: Zone,
@@ -16,11 +12,7 @@ data class Group(
 ) {
     val uid: String get() = coordinator.uid
 
-    /**
-     * "Kitchen" for a room on its own, "Kitchen + 2" when it leads a group.
-     * The coordinator leads the name because that is the room whose screen and
-     * whose queue the music is actually coming from.
-     */
+    /** "Kitchen" for a room on its own, "Kitchen + 2" when it leads a group. */
     val displayName: String
         get() = if (members.size <= 1) coordinator.name
         else "${coordinator.name} + ${members.size - 1}"
@@ -33,20 +25,12 @@ data class ZoneState(
     val group: Group,
     val state: TransportState,
     val nowPlaying: NowPlaying,
-    /** The transport URI, whose scheme is how a radio stream is recognised. */
+    /** The transport URI, whose scheme tells a radio stream. */
     val currentUri: String = ""
 ) {
     val isPlaying: Boolean get() = state == TransportState.PLAYING
 
-    /**
-     * A live stream rather than a record.
-     *
-     * Radio has no album to make a card about, and the scheme is the honest
-     * test: `x-sonosapi-stream` and `x-rincon-mp3radio` are stations,
-     * `x-sonos-http`, `x-file-cifs` and the rest are tracks. Line-in is not a
-     * stream in this sense but has no metadata either, and is caught by the
-     * emptiness check rather than here.
-     */
+    /** Live radio rather than a record, told by the scheme of the transport URI. */
     val isStream: Boolean
         get() = STREAM_SCHEMES.any { currentUri.startsWith(it, ignoreCase = true) }
 
@@ -61,47 +45,28 @@ data class ZoneState(
 /**
  * The Sonos household: who is here, and what is playing.
  *
- * WHY THIS DOES NOT POLL. The app's whole job is to answer "make a card for
- * what is on right now", and it is asked that when somebody opens the page or
- * presses Refresh. A timer ticking at a speaker every few seconds for the rest
- * of the day — on a device that is, by design, always on — would be a
- * continuous load on the household to answer a question nobody asked. Every
- * lookup here is on demand; the only thing cached is the topology, because
- * rooms do not appear and vanish between one card and the next.
+ * Nothing here polls. Speakers are asked when somebody opens the page or presses
+ * Refresh, and only the topology is held in between.
  */
 class Household(
     private val playerAt: (String) -> Transport,
-    /**
-     * Addresses to try before searching. A player's IP put in by hand is what
-     * makes this work on a network where multicast is filtered — plenty of
-     * mesh systems and guest VLANs drop it — and it is the first thing to
-     * reach for when discovery comes back empty.
-     */
+    /** Addresses to try before searching, for networks that filter multicast. */
     seedHosts: List<String> = emptyList(),
     private val discover: () -> List<String> = { Ssdp.discover() },
-    /**
-     * The multicast-free fallback. Injected so the tests can drive the
-     * SSDP-fails-then-scan-succeeds path without a network.
-     */
+    /** The multicast-free fallback. Injected so a test needs no network. */
     private val scan: () -> SonosScan.Result = { SonosScan.scan() }
 ) {
 
     private val seeds = LinkedHashSet<String>(seedHosts)
 
-    /**
-     * What the last discovery attempt actually did, for the diagnostics page.
-     * "No Sonos players found" is a symptom with several possible causes, and
-     * without this the user is told the symptom and left to guess.
-     */
+    /** What the last discovery did, for the diagnostics page. */
     @Volatile
     var lastDiscovery: List<String> = emptyList()
         private set
 
     /**
-     * True when a scan ran and not one player would answer. Distinct from
-     * "nothing is playing": one means the app cannot see the household at all,
-     * the other means it can and the house is quiet. Reporting the second when
-     * the first is true is how a network fault gets mistaken for silence.
+     * Whether the last look reached any player. "Cannot see the household" and
+     * "the household is quiet" must not be reported as the same thing.
      */
     @Volatile
     var reachable: Boolean = false
@@ -110,12 +75,7 @@ class Household(
     @Volatile
     private var zones: List<Zone> = emptyList()
 
-    /**
-     * When a sweep was last RUN, which is not the same as when one last found
-     * something — and that difference was costing nine seconds a request.
-     *
-     * See [refresh].
-     */
+    /** When a sweep last ran, whether or not it found anything. See [refresh]. */
     @Volatile
     private var sweptAt: Long = 0
 
@@ -127,41 +87,19 @@ class Household(
         get() = (zones.mapNotNull { it.ip.takeIf(String::isNotEmpty) } + seeds).distinct()
 
     /**
-     * Re-read the household, searching for a player only when it has to.
+     * Re-reads the household, searching for a player only when it has to.
      *
-     * [force] is what the Refresh button sends: a regroup in the Sonos app
-     * changes coordinators without changing anything this app would otherwise
-     * notice, and a card headed with the wrong room is the result.
-     *
-     * AN EMPTY SWEEP IS AN ANSWER AND IS REMEMBERED LIKE ANY OTHER. The TTL
-     * used to be defeated by `zones.isNotEmpty()`, so a household that was not
-     * found was searched for again on the very next question — SSDP on every
-     * interface and then a 253-address subnet scan, in the request, every
-     * time. Measured on a network with no players: `/api/zones` 9.3s and
-     * `/api/now-playing` 37s, on EVERY request, because the ladder asks each
-     * source and then each room and every one of those re-swept. Reported as
-     * "very slow to detect zones and populate sharecards".
-     *
-     * That is the same fault Roon's discovery had — it rescheduled itself for
-     * ever rather than looking once — and it is the no-polling rule wearing a
-     * different hat: a sweep is a question of the whole household, and asking
-     * it again immediately answers nothing new. Refresh still forces, which is
-     * the bargain every other source here already makes, and a speaker
-     * switched on mid-minute is one tap away rather than automatic.
+     * An empty sweep is remembered like any other answer. Without that, a house
+     * with no Sonos in it is swept again on every request, which costs seconds
+     * each time. [force] is what the Refresh button sends.
      */
     @Synchronized
     fun refresh(force: Boolean = false): List<Zone> {
         if (!force && System.currentTimeMillis() - sweptAt < TOPOLOGY_TTL_MS) return zones
         sweptAt = System.currentTimeMillis()
 
-        // AN ADDRESS WE ALREADY HAVE IS TRIED FIRST, ALWAYS.
-        //
-        // This used to search whenever `zones` was empty, which is true on
-        // every cold start — so somebody who had put a speaker's address in
-        // hosts.txt, precisely BECAUSE discovery does not work on their
-        // network, still sat through a full multicast sweep and then a full
-        // subnet scan before their own address was tried. Eleven seconds to
-        // reach an answer that was in hand the whole time.
+        // Known addresses first: somebody who typed one in did so because
+        // discovery does not work on their network.
         var state = if (knownHosts.isEmpty()) null else fetchTopology()
 
         if (state.isNullOrEmpty()) {
@@ -173,10 +111,8 @@ class Household(
             notes += "SSDP found ${byMulticast.size} player(s)"
             seeds += byMulticast
 
-            // The fallback, and the reason this app works on networks that
-            // filter multicast. Only once SSDP has come back empty — never as
-            // the first move, because it is hundreds of connects where one
-            // datagram would have done.
+            // Only after multicast has come back empty: this is hundreds of
+            // connects where one datagram would have done.
             if (byMulticast.isEmpty()) {
                 notes += "SSDP found nothing; scanning this device's own subnets for port ${Sonos.PORT}"
                 val scanned = scan()
@@ -188,9 +124,8 @@ class Household(
         }
 
         if (state.isNullOrEmpty()) {
-            // Keep the last good picture rather than emptying the UI: a single
-            // failed scan is far more often a moment of wifi than a household
-            // that has gone away.
+            // Keep the last good picture: one failed look is far more often a
+            // moment of wifi than a household that has gone away.
             reachable = false
             Log.w(
                 TAG,
@@ -205,19 +140,13 @@ class Household(
         if (parsed.isEmpty()) return zones
 
         zones = parsed
-        // Learn every address, so the next scan does not depend on multicast
-        // working twice.
+        // Every address is kept, so the next look does not need multicast.
         seeds += parsed.mapNotNull { it.ip.takeIf(String::isNotEmpty) }
         Log.i(TAG, "topology: ${parsed.size} zones, ${groups().size} groups")
         return zones
     }
 
-    /**
-     * What each host said when asked to describe the household, most recent
-     * attempt only. Shown on the diagnostics page: "would not describe the
-     * household" is a symptom, and a UPnP 401, a read timeout and an unparseable
-     * reply need three different fixes.
-     */
+    /** Why each host failed to describe the household, on the last attempt. */
     @Volatile
     var lastTopologyErrors: List<String> = emptyList()
         private set
@@ -228,9 +157,7 @@ class Household(
             val answer = try {
                 playerAt(host).zoneGroupState()
             } catch (e: Throwable) {
-                // Warn, not debug. This is the failure that produces "no players
-                // found", and a message nobody can see is the reason that was a
-                // guessing game twice over.
+                // A warning, because this is what "no players found" is made of.
                 val why = (e as? SoapError)?.detail
                     ?: "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
                 Log.w(TAG, "$host would not describe the household: $why")
@@ -247,7 +174,7 @@ class Household(
         return null
     }
 
-    /** The playable groups, coordinators first, in a stable order. */
+    /** The playable groups, in a stable order. */
     fun groups(): List<Group> {
         val all = zones
         val byUid = all.associateBy { it.uid }
@@ -255,9 +182,8 @@ class Household(
 
         for (zone in all) {
             if (!zone.playable) continue
-            // A member whose coordinator is missing from the topology is
-            // treated as its own coordinator rather than dropped: a room the
-            // user can see in the Sonos app must not vanish from this list.
+            // A member whose coordinator is missing counts as its own, so that a
+            // room the user can see in the Sonos app never vanishes here.
             val coordinatorUid =
                 if (byUid.containsKey(zone.coordinatorUid)) zone.coordinatorUid else zone.uid
             out.getOrPut(coordinatorUid) { ArrayList() } += zone
@@ -266,8 +192,7 @@ class Household(
         return out.mapNotNull { (uid, members) ->
             val coordinator = byUid[uid] ?: return@mapNotNull null
             if (!coordinator.playable) return@mapNotNull null
-            // The coordinator prints first; the rest alphabetically, so a
-            // group's caption does not reshuffle between two cards.
+            // Coordinator first and the rest by name, so a caption never reshuffles.
             val ordered = listOf(coordinator) +
                 members.filter { it.uid != uid }.sortedBy { it.name.lowercase() }
             Group(coordinator, ordered)
@@ -278,13 +203,12 @@ class Household(
         if (uid.isNullOrEmpty()) return null
         val all = groups()
         return all.firstOrNull { it.uid == uid }
-        // A room that has since been grouped into another is not gone — its
-        // music is now coming out of the coordinator, and that is the card the
-        // user is asking for.
+        // A room grouped into another since is followed to its coordinator, which
+        // is where its music now comes from.
             ?: all.firstOrNull { group -> group.members.any { it.uid == uid } }
     }
 
-    /** Exactly what a coordinator reports, unparsed. For the diagnostics page. */
+    /** Exactly what a coordinator reports, unparsed, for the diagnostics page. */
     fun rawFor(group: Group): Map<String, String> = try {
         playerAt(group.coordinator.ip).rawNowPlaying()
     } catch (e: Throwable) {
@@ -297,9 +221,8 @@ class Household(
         return try {
             val transport = player.transportState()
             val track = player.positionInfo()
-            // GetMediaInfo is a second call, so it is made only when the first
-            // one came back short — which is radio and line-in, where the
-            // station name lives on the transport rather than the track.
+            // A second call, so only when the first came back short: radio and
+            // line-in put their name on the transport rather than the track.
             val (media, uri) = if (track.album.isEmpty() || track.isEmpty) {
                 player.mediaInfo()
             } else {
@@ -313,46 +236,24 @@ class Household(
     }
 
     /**
-     * What ONE group is playing, and nothing else.
-     *
-     * [nowPlaying] below is a ladder that ends at "any room with anything in
-     * it", which is the right answer to "what is on in the house" and the
-     * wrong answer to "what is on in the study". Asked the second question it
-     * answered the first: the picker said one room and the card named another,
-     * from a different source, playing something else. Reported from the field.
-     *
-     * Resolved through [group] like everything else, so naming a room that has
-     * since been grouped still follows it to its coordinator — that IS still
-     * that room's music. Null means the room is idle or describing nothing,
-     * which a card treats the same way.
+     * What one group is playing, and nothing else: a named room never answers
+     * with a neighbour's music. Null when it is idle.
      */
     fun inGroup(uid: String): ZoneState? = group(uid)?.let { stateOf(it) }
 
     /**
-     * The group the card should be about.
+     * What is on in the house. In order: the preferred group if it is playing,
+     * any group that is playing, the preferred group paused, any group with
+     * something on its transport, nothing.
      *
-     * The rule, in order:
-     *   1. the group the user picked, if it is still playing something;
-     *   2. any group that is PLAYING — the common case, one room is on;
-     *   3. the group the user picked, playing or not;
-     *   4. any group with metadata on its transport, so a paused room still
-     *      makes a card;
-     *   5. nothing, and the page says so.
-     *
-     * THIS IS THE ANSWER TO "WHAT IS ON IN THE HOUSE", and `preferUid` is only
-     * ever a tie-break within it: a choice does NOT beat a room that is
-     * actually playing when the chosen room has fallen silent, because
-     * answering with an hour-old paused album is the wrong answer to THAT
-     * question. Naming a room asks a different question and goes through
-     * [inGroup], which does not walk this ladder at all.
+     * To ask about one room, use [inGroup].
      */
     fun nowPlaying(preferUid: String? = preferredZoneUid): ZoneState? {
         val groups = groups()
         if (groups.isEmpty()) return null
 
         val chosen = preferUid?.let { group(it) }
-        // Ask the chosen room first so the common case — one room, picked,
-        // playing — costs exactly one round trip to one speaker.
+        // The chosen room first, so the common case is one round trip.
         val chosenState = chosen?.let { stateOf(it) }
         if (chosenState != null && chosenState.isPlaying) return chosenState
 
@@ -366,12 +267,7 @@ class Household(
     private companion object {
         const val TAG = "Household"
 
-        /**
-         * Rooms do not come and go between one card and the next, so the
-         * topology is held rather than re-read on every request. Short enough
-         * that a regroup done in the Sonos app is picked up without anybody
-         * having to press anything.
-         */
+        /** Rooms rarely move between two cards, and a regroup shows up within this. */
         const val TOPOLOGY_TTL_MS = 60_000L
     }
 }
