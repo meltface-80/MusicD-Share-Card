@@ -41,7 +41,7 @@ class NewMusicTest {
         val picks = newMusic(
             historyOf("Slint", "Spiderland"),
             mapOf("listenbrainz" to fresh, "editorial/0/releases" to editorial)
-        ).picks()
+        ).screen().picks
         assertEquals(
             listOf("Spiderland II", "Out Now", "Small Cover Only"),
             picks.map { it.album }
@@ -55,7 +55,7 @@ class NewMusicTest {
         val picks = newMusic(
             PlayHistory.inMemory(),
             mapOf("listenbrainz" to fresh, "editorial/0/releases" to editorial)
-        ).picks()
+        ).screen().picks
         assertTrue(
             "with an empty history the honest answer is \"I do not know you yet\"",
             picks.all { !it.heard }
@@ -66,7 +66,7 @@ class NewMusicTest {
     @Test
     fun `neither source answering is an empty screen, not a failure`() {
         val engine = newMusic(PlayHistory.inMemory(), emptyMap())
-        assertTrue(engine.picks().isEmpty())
+        assertTrue(engine.screen().picks.isEmpty())
         assertTrue(
             "an empty screen says nothing about why, so the diagnostics must",
             engine.attempts().isNotEmpty()
@@ -78,7 +78,7 @@ class NewMusicTest {
         val engine = newMusic(
             historyOf("Slint", "Spiderland"), mapOf("listenbrainz" to mixedWindow)
         )
-        engine.picks()
+        engine.screen().picks
         assertTrue(
             "an album-only screen that came out thin must say why",
             engine.attempts().any { it.contains("albums only") && it.contains("Single") }
@@ -93,7 +93,7 @@ class NewMusicTest {
             historyOf("Slint", "Spiderland"),
             mapOf("listenbrainz" to fresh, "editorial/0/releases" to editorial),
             press(pitchfork)
-        ).picks()
+        ).screen().picks
         assertEquals(
             listOf("Spiderland II", "Things We Lost in the Fire", "Out Now", "Small Cover Only"),
             picks.map { it.album }
@@ -102,7 +102,7 @@ class NewMusicTest {
 
     @Test
     fun `a reviewed record carries the link and the publisher's name, and nothing else`() {
-        val pick = newMusic(PlayHistory.inMemory(), emptyMap(), press(pitchfork)).picks().first()
+        val pick = newMusic(PlayHistory.inMemory(), emptyMap(), press(pitchfork)).screen().picks.first()
         assertEquals("https://pitchfork.com/reviews/albums/low-things-we-lost/", pick.readAt)
         assertEquals("Pitchfork", pick.readAtName)
         assertEquals("Reviewed by Pitchfork", pick.why)
@@ -123,7 +123,7 @@ class NewMusicTest {
             PlayHistory.inMemory(),
             mapOf("editorial/0/releases" to editorial),
             press = null
-        ).picks()
+        ).screen().picks
         assertEquals(listOf("Out Now", "Small Cover Only"), picks.map { it.album })
     }
 
@@ -133,7 +133,7 @@ class NewMusicTest {
     fun `the sleeve comes from the RECORD, not from the article beside it`() {
         val picks = newMusic(
             PlayHistory.inMemory(), mapOf("search/album" to lowSearch), press(pitchfork)
-        ).picks()
+        ).screen().picks
         assertEquals(
             "https://cdn.deezer.com/low_big.jpg", picks.first().art
         )
@@ -141,7 +141,7 @@ class NewMusicTest {
 
     @Test
     fun `the feed's own picture is kept only where the record has no sleeve`() {
-        val picks = newMusic(PlayHistory.inMemory(), emptyMap(), press(pitchfork)).picks()
+        val picks = newMusic(PlayHistory.inMemory(), emptyMap(), press(pitchfork)).screen().picks
         assertEquals(
             "a record Deezer does not carry keeps whatever the feed sent",
             "https://media.pitchfork.com/photos/cover.jpg", picks.first().art
@@ -156,11 +156,11 @@ class NewMusicTest {
         val engine = newMusic(
             PlayHistory.inMemory(), mapOf("editorial/0/releases" to editorial), asked = asked
         )
-        engine.picks()
+        engine.screen().picks
         val first = asked.size
         assertTrue("the first look has to actually ask", first > 0)
-        engine.picks()
-        engine.picks()
+        engine.screen().picks
+        engine.screen().picks
         assertEquals("and no look after it may ask again", first, asked.size)
     }
 
@@ -170,10 +170,10 @@ class NewMusicTest {
         val engine = newMusic(
             PlayHistory.inMemory(), mapOf("editorial/0/releases" to editorial), asked = asked
         )
-        engine.picks()
+        engine.screen().picks
         val first = asked.size
         engine.forget()
-        engine.picks()
+        engine.screen().picks
         assertTrue("forget() must send it back to the network", asked.size > first)
     }
 
@@ -186,10 +186,10 @@ class NewMusicTest {
             mapOf("listenbrainz" to fresh, "editorial/0/releases" to editorial),
             asked = asked
         )
-        engine.picks()
+        engine.screen().picks
         val first = asked.size
         history.remember("Slint", "Spiderland")
-        val after = engine.picks()
+        val after = engine.screen().picks
         assertTrue("a record played since the last look must rebuild it", asked.size > first)
         assertEquals("Spiderland II", after.first().album)
     }
@@ -202,10 +202,10 @@ class NewMusicTest {
             mapOf("editorial/0/releases" to editorial, "search/album" to lowSearch),
             asked = asked
         )
-        engine.picks()
+        engine.screen().picks
         engine.forget()
         val before = asked.count { it.contains("search/album") }
-        engine.picks()
+        engine.screen().picks
         assertEquals(
             "forget() throws away the SCREEN; a record's cover does not change, " +
                 "so the sleeve shelf must survive it",

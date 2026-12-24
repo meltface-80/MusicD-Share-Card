@@ -44,6 +44,18 @@ most personal to least:
 3. **New this week**, from Deezer's editorial list — the same for everybody,
    there so a fresh install is not an empty screen.
 
+**Focus**, at the top, narrows all of that to the genres you want. Tap a genre once
+to have it, again to leave it out, once more to clear it. The arrow beside it opens its
+styles, and any number of those can be on or off: a genre switched off takes its styles
+with it, and a style switched off leaves its genre on. With genres chosen, Discover also
+searches MusicBrainz for new albums of those kinds by anybody.
+
+**Bookmark** keeps a focus under a name, and it becomes a button beside Focus. Tap it to
+use it, and again to go back to everything. Like the choice of music app, the focus and
+the bookmarks are kept on each device.
+
+<img src="docs/screenshots/focus.jpg" width="360" alt="Focus: the genres in a list, Jazz wanted and Metal left out, with the styles of Alt. and Indie open under it">
+
 Cover art comes from the record rather than from the article beside it — the
 picture at the top of a review is usually a press shot, and a press shot under
 an album title is worse than no picture at all.
@@ -60,7 +72,7 @@ to paste into its search.
 Under that is the same row of links the card has: the review it came from if it
 came from one, then Wikipedia, AllMusic and the services.
 
-<img src="docs/screenshots/discover.jpg" width="360" alt="Discover: nine sleeves, each with the record, the artist and why it is there">
+<img src="docs/screenshots/discover.jpg" width="360" alt="Discover: Focus and two bookmarks at the top, then nine sleeves, each with the record, the artist and why it is there">
 
 The screen is remembered for an hour, so switching tabs costs nothing.
 **Refresh** asks again, and on this tab it refreshes this tab.

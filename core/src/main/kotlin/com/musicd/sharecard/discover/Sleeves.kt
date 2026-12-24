@@ -8,7 +8,10 @@ import java.net.URLEncoder
 
 /** One record's name, folded, so two spellings of it are one record. */
 internal fun recordKey(artist: String, album: String): String =
-    Normalize.text(artist) + "|" + Normalize.text(album)
+    listOf(artist, album).joinToString("|") { name ->
+        // "÷" and "×" are both albums, and neither has a letter to fold.
+        Normalize.text(name).ifEmpty { name.trim().lowercase() }
+    }
 
 /**
  * The cover of each record, found by the record's own name in Deezer's search.

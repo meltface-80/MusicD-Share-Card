@@ -23,7 +23,7 @@ export function showNode(node) {
  */
 function restage() {
   const holds = (/** @type {string} */ selector) => !!stage.querySelector(selector);
-  const wall = holds(".newgrid");
+  const wall = holds(".newwall");
   stage.classList.toggle("scrolls", holds(".diag"));
   stage.classList.toggle("choosing", holds(".rooms"));
   stage.classList.toggle("listing", holds(".wh"));

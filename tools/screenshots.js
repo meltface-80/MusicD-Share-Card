@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { SERVICES, start } from "../test/page/support.js";
 
 const OUT = fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
+const GENRE_TABLE = fileURLToPath(
+  new URL("../core/src/main/kotlin/com/musicd/sharecard/genre/GenreTable.kt", import.meta.url));
 const SIZE = { width: 412, height: 915 };
 const EDGE = 12;
 
@@ -77,13 +79,22 @@ const SETTINGS = {
     choice("android:this", "This device", true, { source: "Android" })]
 };
 
+/** The app's own genres, read out of the table it keeps them in. */
+function genres() {
+  const table = fs.readFileSync(GENRE_TABLE, "utf8");
+  const rows = table.matchAll(/Triple\(\s*"([^"]+)",\s*"([^"]+)",\s*((?:"[^"]*"[\s+]*)+)\)/g);
+  return [...rows].map(([, key, title, styles]) => ({
+    key, title, styles: [...styles.matchAll(/"([^"]*)"/g)].map((part) => part[1]).join("").split(", ")
+  }));
+}
+
 const [album, artist] = RECORDS[0];
 const WHY = ["Because you played The Night Ferries", "Similar to Tin Parade", "Reviewed by Pitchfork", "Reviewed by NME", "New this week"];
 const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.32" },
+  setup: { version: "1.0.33" },
   extras: {
     release: "1994-10-17", genres: ["Dream Pop", "Indie Rock"], score: 8.7, isBestNewMusic: true,
     reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
@@ -101,6 +112,7 @@ const house = {
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
         ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/",
           review: "https://www.allmusic.com/x", reviewName: "AllMusic" })) } },
+      "/api/genres": { json: { genres: genres() } },
       "/api/new": { json: { picks: RECORDS.map((r, n) =>
         ({ album: r[0], artist: r[1], released: "2026-12-18", why: WHY[n % WHY.length], art: art(n) })) } }
     };
@@ -154,9 +166,32 @@ await setting("zones", ".set-toggle");
 await setting("services", ".set-toggle");
 await setting("reviews", ".set-toggle");
 await setting("webhooks", "#wh-url");
+
+/** @param {string} name @param {string[]} chips tapped in this order, starting from nothing */
+async function bookmark(name, chips) {
+  await page.click("#focus-clear");
+  for (const chip of chips) await page.click(`.focus-chip[data-genre=${chip}]:not([data-style])`);
+  await page.click("#focus-mark");
+  await page.fill("#focus-name", name);
+  await page.click("#focus-keep");
+}
 await page.click("#tab-new");
+await page.click("#focus-open");
+await page.waitForSelector(".genre");
+await bookmark("Evenings", ["jazz", "soul"]);
+await bookmark("Loud", ["metal", "rock"]);
+await page.click("#focus-clear");
+await page.click("#focus-show");
 await page.waitForSelector(".newtile");
 await shot("discover", ".newtile");
+await page.click("#focus-open");
+await page.click(".focus-chip[data-genre=rock]");
+await page.click(".focus-chip[data-genre=metal]");
+await page.click(".focus-chip[data-genre=metal]");
+await page.click("[data-open=alt]");
+await page.click("[data-style=Shoegaze]");
+await page.click("[data-style='Dream Pop']");
+await shot("focus", "#stage");
 
 if (page.faults.length) throw new Error(page.faults.join("\n"));
 await app.stop();

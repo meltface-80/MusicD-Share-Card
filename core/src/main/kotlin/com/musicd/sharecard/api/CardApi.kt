@@ -87,6 +87,7 @@ class CardApi(
         "/api/qobuz" to read(lookups::qobuzLink),
         "/api/similar" to read(lookups::similarActs),
         "/api/new" to read(discover::newMusicRoute),
+        "/api/genres" to read { discover.genresRoute() },
         "/api/queue" to write(change = queue::add),
         "/api/setup" to read(settings::setup),
         "/api/settings" to readOrWrite(settings::read, settings::write),

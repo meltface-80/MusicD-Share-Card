@@ -31,6 +31,15 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
     await page.click("#tab-new");
     await page.waitForSelector(".newtile");
     await fits("discover");
+    await page.click("#focus-open");
+    await page.click("[data-open=alt]");
+    await page.click("[data-genre=jazz]");
+    await page.click("#focus-mark");
+    await fits("focus");
+    await page.click("#focus-keep");
+    await page.click("#focus-show");
+    await page.waitForSelector(".newtile");
+    await fits("bookmarks");
     await page.click(".newtile >> nth=1");
     await page.waitForSelector("text=Wikipedia");
     await fits("record");
