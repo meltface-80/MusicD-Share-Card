@@ -21,6 +21,7 @@ internal class SpotifyRoutes(private val spotify: Spotify?, private val access: 
                 .put("onDevice", access.isLoopback(request.remoteAddress))
                 .put("returnTo", spotify?.returnTo?.invoke().orEmpty())
                 .put("hasClientId", !state?.clientId.isNullOrEmpty())
+                .put("library", spotify?.library?.isAllowed == true)
                 .put("addWhen", (state?.addWhen ?: AddWhen.NOW).wire)
                 .put("waiting", Json.array(state?.waiting.orEmpty().map {
                     JSONObject().put("album", it.album).put("artist", it.artist)

@@ -47,9 +47,11 @@ internal class SpotifyAlbums(private val api: SpotifyApi) {
     }
 
     /** The record of this name by this act with its songs, or null when there is no such album. */
-    fun find(album: String, artist: String): Record? = addressOf(album, artist)
-        ?.let { uri -> Record(album, artist, songs(uri).map { it.uri }) }
-        ?.takeIf { it.songs.isNotEmpty() }
+    fun find(album: String, artist: String): Record? = addressOf(album, artist)?.let { record(album, artist, it) }
+
+    /** The record at [uri], or null where that has no songs. */
+    fun record(album: String, artist: String, uri: String): Record? =
+        Record(album, artist, songs(uri).map { it.uri }).takeIf { it.songs.isNotEmpty() }
 
     /** Where Spotify keeps the album of this name by this act, or null: another one is worse than none. */
     fun addressOf(album: String, artist: String): String? {

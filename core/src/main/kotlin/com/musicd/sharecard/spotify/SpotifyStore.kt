@@ -41,6 +41,8 @@ data class SpotifyState(
     val clientId: String = "",
     /** A credential: whoever has it can use this person's Spotify. */
     val refreshToken: String = "",
+    /** What the person allowed when they signed in, in Spotify's words. */
+    val scope: String = "",
     val addWhen: AddWhen = AddWhen.NOW,
     val linedUp: LinedUp = LinedUp(),
     val waiting: List<Record> = emptyList()
@@ -114,6 +116,7 @@ open class FileSpotifyStore(private val file: File) : SpotifyStore {
         fun encode(state: SpotifyState): JSONObject = JSONObject()
             .put("clientId", state.clientId)
             .put("refreshToken", state.refreshToken)
+            .put("scope", state.scope)
             .put("addWhen", state.addWhen.wire)
             .put("linedUp", JSONArray(state.linedUp.songs))
             .put("queued", state.linedUp.queued)
@@ -126,6 +129,7 @@ open class FileSpotifyStore(private val file: File) : SpotifyStore {
         fun decode(json: JSONObject) = SpotifyState(
             clientId = json.str("clientId"),
             refreshToken = json.str("refreshToken"),
+            scope = json.str("scope"),
             addWhen = AddWhen.of(json.str("addWhen")) ?: AddWhen.NOW,
             linedUp = LinedUp(
                 strings(json.optJSONArray("linedUp")), json.bool("queued"), json.optLong("linedUpAt")

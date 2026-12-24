@@ -8,7 +8,7 @@ import { askWhere, closeWhere } from "./where.js";
 /** @typedef {import("./row.js").Answer} Answer */
 
 /**
- * @param {{ album: string, artist: string }} record
+ * @param {{ album: string, artist: string, uri?: string }} record
  * @param {(is: "starting" | "waiting" | "playing", said: string) => void} show how far it is, on the button
  * @param {(answer: Answer) => void} [started]
  * @param {string} [device] where, once somebody has been asked

@@ -1,6 +1,6 @@
 // @ts-check
-/* One record from Discover: its sleeve, the apps to open it in, and where to read about it. */
-import { actions, button, errEl, escapeHtml, hintEl, link, relabel } from "./dom.js";
+/* One record from Discover or the library: its sleeve, what can be done with it, and where to read about it. */
+import { actions, button, errEl, hintEl, link, relabel } from "./dom.js";
 import { state } from "./state.js";
 import { getJson } from "./net.js";
 import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
@@ -11,7 +11,10 @@ import { queueOnTap } from "./queue.js";
 import { playNow } from "./player/play-now.js";
 import { pickRoom } from "./player/row.js";
 import { shell } from "./shell.js";
+import { sleeve } from "./tiles.js";
 import { showNewMusic } from "./discover.js";
+import { saveButton } from "./library/save.js";
+import { showLibrary } from "./library/screen.js";
 import { showServicePicker } from "./settings/music-app.js";
 
 /**
@@ -20,13 +23,13 @@ import { showServicePicker } from "./settings/music-app.js";
  */
 
 /** @param {Pick} pick */
-export async function showNewRecord(pick) {
+export async function showRecord(pick) {
   const mine = claimStage();
   clearCardRows();
   spinner("Looking it up…");
   const params = new URLSearchParams({ album: pick.album, artist: pick.artist });
   // Asked for by name, or a service switched off for the cards has no link here.
-  params.set("service", musicApps().join(","));
+  params.set("service", appsFor(pick).join(","));
 
   // The links need no lookup, so the screen is drawn with those and the words
   // join it when they arrive.
@@ -45,6 +48,9 @@ export async function showNewRecord(pick) {
   upgradeQobuz(mine, pick.album, pick.artist, musicApps().includes("qobuz"));
 }
 
+/** What is in the library is Spotify's, whichever apps are chosen. @param {Pick} pick */
+const appsFor = (pick) => pick.uri ? [...new Set(["spotify", ...musicApps()])] : musicApps();
+
 /** @param {string} url */
 async function lookUp(url) {
   try {
@@ -52,19 +58,6 @@ async function lookUp(url) {
   } catch {
     return EMPTY;
   }
-}
-
-/** @param {Pick} pick */
-function sleeve(pick) {
-  const one = document.createElement("div");
-  one.className = "newone";
-  one.innerHTML = (pick.art
-    ? `<img class="newone-art" src="${escapeHtml(pick.art)}" alt="">`
-    : '<div class="newone-art blank">♪</div>') +
-    `<p class="newone-name">${escapeHtml(pick.album)}</p>` +
-    `<p class="newone-act">${escapeHtml(pick.artist)}` +
-    `${pick.released ? " · " + escapeHtml(pick.released) : ""}</p>`;
-  return one;
 }
 
 /** With the review this record was found in. @param {Pick} pick @param {Extras} found @returns {Extras} */
@@ -77,25 +70,30 @@ function withReview(pick, found) {
 export function drawRecordActions() {
   if (!state.record) return;
   const { pick, extras } = state.record;
-  const apps = musicApps();
+  const apps = appsFor(pick);
   const openers = apps.map((app) => opener(app, pick, extras)).filter((b) => b !== null);
-  if (extras.preferred.some((l) => l.queue)) openers.unshift(player(pick));
-  const change = () => showServicePicker(() => showNewRecord(pick));
-
-  actions.replaceChildren(
-    ...openers,
-    openers.length ? tapped("", "Change apps", change) : tapped("primary", "Choose your music app", change),
-    tapped("", "Back to Discover", () => showNewMusic(false))
-  );
+  const change = () => showServicePicker(() => showRecord(pick));
+  const others = [];
+  // Where a tap can add it, this phone may tell Spotify what to do.
+  if (extras.preferred.some((l) => l.queue)) {
+    openers.unshift(playButton(pick));
+    others.push(saveButton(pick));
+  }
+  if (!pick.uri) {
+    others.push(openers.length ? tapped("", "Change apps", change) : tapped("primary", "Choose your music app", change));
+  }
+  const back = pick.uri ? tapped("", "Back to Library", () => showLibrary(false))
+    : tapped("", "Back to Discover", () => showNewMusic(false));
+  actions.replaceChildren(...openers, ...others, back);
   // Four in one row are too narrow for their names.
   for (const b of actions.children) b.classList.toggle("half", openers.length > 1);
   upgradeQobuz(state.token, pick.album, pick.artist, apps.includes("qobuz"));
 }
 
-/** Plays the record where Spotify is playing. @param {Pick} pick */
-function player({ album, artist }) {
+/** Plays it where Spotify is playing. @param {Pick} pick */
+export function playButton({ album, artist, uri }) {
   const b = button("primary", "Play now");
-  b.onclick = () => playNow({ album, artist }, (is, said) => {
+  b.onclick = () => playNow({ album, artist, uri }, (is, said) => {
     b.disabled = is === "starting";
     relabel(b, said);
   }, pickRoom);
@@ -109,12 +107,12 @@ function opener(app, pick, extras) {
   if (!target) return null;
   const a = link(target.url, (target.queue ? "Add to " : "Find on ") + target.name, "primary");
   a.dataset.service = app;
-  if (target.queue) queueOnTap(a, { zone: target.queue, album: pick.album, artist: pick.artist });
+  if (target.queue) queueOnTap(a, { zone: target.queue, album: pick.album, artist: pick.artist, uri: pick.uri });
   return a;
 }
 
 /** @param {string} className @param {string} label @param {() => void} does */
-function tapped(className, label, does) {
+export function tapped(className, label, does) {
   const b = button(className, label);
   b.onclick = () => does();
   return b;

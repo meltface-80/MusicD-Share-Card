@@ -4,6 +4,7 @@ import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson, send } from "../net.js";
 import { claimStage, panel } from "../stage.js";
+import { showTab } from "../library/tab.js";
 import { showSettings } from "./menu.js";
 
 const DASHBOARD = "https://developer.spotify.com/dashboard";
@@ -14,6 +15,7 @@ const DASHBOARD = "https://developer.spotify.com/dashboard";
  * @property {boolean} onDevice only the phone itself can sign in
  * @property {string} returnTo
  * @property {boolean} hasClientId
+ * @property {boolean} library what the person allowed includes their library
  * @property {string} addWhen
  * @property {{ album: string, artist: string }[]} waiting
  */
@@ -41,6 +43,7 @@ export async function showSpotify() {
 
 /** @param {Account} account */
 function draw(account) {
+  showTab(account);
   if (!account.onDevice) drawElsewhere();
   else if (account.connected) drawConnected(account);
   else drawSteps(account);
@@ -70,19 +73,27 @@ function drawSteps(account) {
       `placeholder="${account.hasClientId ? "Client ID (kept)" : "Client ID"}">`,
     `<div class="set-buttons"><button class="primary" id="sp-connect">Connect</button>${BACK}</div>`
   );
-  bind("sp-connect", connect);
+  bind("sp-connect", () => {
+    const field = /** @type {HTMLInputElement} */ (document.getElementById("sp-client"));
+    connect(field.value.trim());
+  });
 }
 
-async function connect() {
+/** With the Client ID that is there, for what was not asked about the first time. */
+export const signInAgain = () => connect("");
+
+/** @param {string} clientId or none for the one the server keeps */
+async function connect(clientId) {
+  const mine = state.token;
   errEl.textContent = "";
-  const field = /** @type {HTMLInputElement} */ (document.getElementById("sp-client"));
   let url;
   try {
-    url = (await send("/api/spotify/sign-in", { clientId: field.value.trim() })).url;
+    url = (await send("/api/spotify/sign-in", { clientId })).url;
   } catch (e) {
-    errEl.textContent = errorText(e);
+    if (mine === state.token) errEl.textContent = errorText(e);
     return;
   }
+  if (mine !== state.token) return;
   panel(TITLE, '<p class="set-note">Sign in on the page that opens, and then come back here.</p>',
     `<div class="set-buttons"><button class="primary" id="sp-done">I have signed in</button>${BACK}</div>`);
   bind("sp-done", showSpotify);
@@ -96,6 +107,7 @@ function drawConnected(account) {
     TITLE,
     '<p class="set-note">Connected. A tap on a suggestion, or on <b>Add to Spotify</b> in Discover, adds that ' +
       "record to the end of the album that is playing. When should it join?</p>",
+    ...(account.library ? [] : [MORE]),
     ...WAYS.map((way) => `<button class="set-row" data-way="${way.id}" aria-pressed="${way.id === account.addWhen}">` +
       `<span class="set-row-text"><b>${way.name}</b><span class="set-row-note">${way.note}</span></span>` +
       '<span class="set-tick" aria-hidden="true">✓</span></button>'),
@@ -105,9 +117,13 @@ function drawConnected(account) {
   /** @type {NodeListOf<HTMLButtonElement>} */
   const ways = stage.querySelectorAll("[data-way]");
   for (const row of ways) row.onclick = () => change({ addWhen: row.dataset.way });
+  bind("sp-more", signInAgain);
   bind("sp-off", () => change({ do: "disconnect" }));
   if (account.waiting.length) bind("sp-forget", () => change({ do: "forget" }));
 }
+
+const MORE = '<p class="set-note">Spotify has to ask you once more, so that this app may show your library ' +
+  'and save albums to it.</p><div class="set-buttons"><button class="primary" id="sp-more">Sign in again</button></div>';
 
 /** @param {Account} account */
 function waitingRows(account) {

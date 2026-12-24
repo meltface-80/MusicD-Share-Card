@@ -7,7 +7,8 @@ import { claimStage, clearCardRows, selectTab, showNode, spinnerHtml } from "./s
 import { focusBar } from "./focus/bar.js";
 import { asQuery, count } from "./focus/choices.js";
 import { currentFocus } from "./focus/kept.js";
-import { showNewRecord } from "./discover-record.js";
+import { element, says, tile } from "./tiles.js";
+import { showRecord } from "./record.js";
 
 /** @typedef {{ picks: import("./state.js").Pick[], more: boolean, notice?: string }} Answer */
 
@@ -68,7 +69,7 @@ function drawTiles(grid, before, now) {
   if (kept < 0 && before.length === now.length) return;
   const from = kept < 0 ? now.length : kept;
   while (grid.children.length > from) grid.lastElementChild?.remove();
-  grid.append(...now.slice(from).map(newTile));
+  grid.append(...now.slice(from).map((pick) => tile(pick, pick.why || "", () => showRecord(pick))));
 }
 
 /** What is said under the sleeves when there are no more to come. @param {Answer} answer */
@@ -82,29 +83,4 @@ function lastWords(answer) {
   }
   return [says("Nothing here yet.", "This fills up as you play things — it is based on what this app " +
     "has made a card for. It also needs a route to the internet.")];
-}
-
-/** @param {string} html */
-function element(html) {
-  const holder = document.createElement("div");
-  holder.innerHTML = html;
-  return /** @type {Element} */ (holder.firstElementChild);
-}
-
-/** @param {string} what @param {string} why neither from anybody but this app */
-const says = (what, why) =>
-  element(`<div class="placeholder"><div>${what}</div>${why && `<div class="set-row-note">${why}</div>`}</div>`);
-
-/** @param {import("./state.js").Pick} pick */
-function newTile(pick) {
-  const tile = document.createElement("button");
-  tile.className = "newtile";
-  tile.innerHTML = (pick.art
-    ? `<img class="newtile-art" src="${escapeHtml(pick.art)}" alt="" loading="lazy">`
-    : '<div class="newtile-art blank">♪</div>') +
-    `<span class="newtile-name">${escapeHtml(pick.album)}</span>` +
-    `<span class="newtile-act">${escapeHtml(pick.artist)}</span>` +
-    `<span class="newtile-why${pick.heard ? " heard" : ""}">${escapeHtml(pick.why || "")}</span>`;
-  tile.onclick = () => showNewRecord(pick);
-  return tile;
 }

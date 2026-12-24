@@ -3,6 +3,17 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.49
+
+- **Your Spotify library has a tab of its own**, beside Playing and Discover. It holds the albums
+  you saved and your playlists, and you can search it. Tap an album to play it now, add it to the
+  end of the one that is on, or read about it. Tap a playlist to play it.
+- **A heart under the card** saves the album that is playing to your library. Tap it again to take
+  the album out. A record opened from Discover has **Save to Spotify** for the same.
+- **Spotify has to ask you once more.** Your library needs your permission, and the sign-in you have
+  does not include it. Open the Library tab and press **Sign in to Spotify**. Until then everything
+  else goes on working as it did.
+
 ## 1.0.48
 
 - **Spotify's buttons are under the card**: back, pause or play, and next. They are there when

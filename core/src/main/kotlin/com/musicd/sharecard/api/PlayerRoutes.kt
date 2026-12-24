@@ -2,6 +2,7 @@ package com.musicd.sharecard.api
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.api.Json.putOrNull
+import com.musicd.sharecard.api.LibraryRoutes.Companion.connected
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.library.Normalize
@@ -47,14 +48,19 @@ internal class PlayerRoutes(
         }
         val card = Named(request.param("album").orEmpty(), request.param("artist").orEmpty())
         val isIts = if (now.device == null) request.param("service") == StreamingLinks.SPOTIFY else isOn(now.on, card)
-        return if (isIts) Json.obj(buttons(now.device, now.on)) else hidden()
+        if (!isIts) return hidden()
+        val uri = now.on?.albumUri.orEmpty()
+        return Json.obj(
+            buttons(now.device, now.on).put("uri", uri)
+                .put("saved", (if (uri.isEmpty()) null else spotify.library.has(uri)) ?: JSONObject.NULL)
+        )
     }
 
     private fun hidden(): Response = Json.obj(JSONObject().put("shown", false))
 
     /** What the music can be sent to. Somebody's own devices, so not for the whole house. */
     fun devices(request: Request): Response = access.guard(request) {
-        with(request) { spotify, _ -> Json.obj(JSONObject().put("devices", listed(spotify.remote.devices()))) }
+        connected(spotify) { Json.obj(JSONObject().put("devices", listed(it.remote.devices()))) }
     }
 
     fun press(request: Request): Response = with(request) { spotify, body ->
@@ -70,7 +76,8 @@ internal class PlayerRoutes(
     fun start(request: Request): Response = with(request) { spotify, body ->
         val record = named(body)
         if (record.album.isEmpty()) return@with Json.error(400, "No album named.")
-        val outcome = spotify.remote.start(record.album, record.artist, body.strOrNull("device"))
+        val uri = LibraryRoutes.addressIn(body) ?: spotify.addressOf(record.album, record.artist)
+        val outcome = spotify.remote.start(uri, body.strOrNull("device"))
         answer(request, outcome.also(::follow), record)
     }
 
@@ -84,14 +91,8 @@ internal class PlayerRoutes(
 
     private fun named(body: JSONObject) = Named(body.str("album").trim(), body.str("artist").trim())
 
-    private fun with(request: Request, act: (Spotify, JSONObject) -> Response): Response {
-        val account = spotify?.takeIf { it.connected } ?: return Json.error(503, "Connect Spotify first, in Settings.")
-        return try {
-            act(account, Json.body(request))
-        } catch (e: SpotifyRefused) {
-            Json.error(400, e.why)
-        }
-    }
+    private fun with(request: Request, act: (Spotify, JSONObject) -> Response): Response =
+        connected(spotify) { act(it, Json.body(request)) }
 
     private fun answer(request: Request, outcome: Outcome, card: Named): Response = Json.obj(
         when (outcome) {

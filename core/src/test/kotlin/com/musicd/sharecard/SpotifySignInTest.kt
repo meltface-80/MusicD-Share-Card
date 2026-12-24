@@ -44,7 +44,11 @@ class SpotifySignInTest {
         assertEquals(FakeSpotify.CLIENT, url.queryParameter("client_id"))
         assertEquals(RETURN, url.queryParameter("redirect_uri"))
         assertEquals("S256", url.queryParameter("code_challenge_method"))
-        assertEquals("user-read-playback-state user-modify-playback-state", url.queryParameter("scope"))
+        assertEquals(
+            "user-read-playback-state user-modify-playback-state user-library-read playlist-read-private " +
+                "user-library-modify playlist-read-collaborative",
+            url.queryParameter("scope")
+        )
 
         signIn.finish("the-code", url.queryParameter("state")!!)
         val sent = spotify.forms.single()

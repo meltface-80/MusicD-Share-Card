@@ -22,14 +22,16 @@ class Spotify(
     private val web = SpotifyApi(http, signIn, api)
 
     /** For the card, which does not wait long for anybody. */
-    internal val player = SpotifyPlayer(
+    private val quick =
         SpotifyApi(http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0)
-    )
+    internal val player = SpotifyPlayer(quick)
+
+    internal val library = SpotifyLibrary(web, quick, signIn)
 
     private val albums = SpotifyAlbums(web)
 
     /** What the buttons under the card press. */
-    internal val remote = SpotifyRemote(web, player, albums, store, pause)
+    internal val remote = SpotifyRemote(web, player, store, pause)
 
     private val waiting = Waiting(store)
     private val queue = SpotifyQueue(web, albums, store, waiting, ::listen)
@@ -85,9 +87,14 @@ class Spotify(
         lastSong.stop()
     }
 
-    internal fun add(album: String, artist: String): SpotifyQueue.Outcome = queue.add(album, artist)
+    internal fun add(album: String, artist: String, uri: String? = null): SpotifyQueue.Outcome =
+        queue.add(album, artist, uri)
 
-    internal fun attempts(): List<String> = queue.attempts() + remote.attempts()
+    /** Where Spotify keeps this record. Refused when it has none of that name by that act. */
+    internal fun addressOf(album: String, artist: String): String = albums.addressOf(album, artist)
+        ?: throw SpotifyRefused("Spotify does not have \"$album\" by $artist.")
+
+    internal fun attempts(): List<String> = queue.attempts() + remote.attempts() + library.attempts()
 
     private companion object {
         const val CARD_S = 4L

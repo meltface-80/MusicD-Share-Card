@@ -10,6 +10,7 @@ const ICONS = {
   pause: [FILLED, '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'],
   next: [FILLED, '<path d="M15 5h2v14h-2zM4 5v14l10-7z"/>'],
   speaker: [DRAWN, '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>'],
+  heart: [DRAWN, '<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/>'],
   more: [DRAWN, '<path d="M7 10l5 5 5-5"/>']
 };
 

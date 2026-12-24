@@ -53,6 +53,10 @@ internal class FakeSpotify {
     var after: String? = null
     var last: String? = null
 
+    /** What is in the library: albums by id, newest first, and playlists as they are given. */
+    val saved = mutableListOf<String>()
+    var playlists = listOf<JSONObject>()
+
     /** How many answers about what is playing still know nothing of the last command. */
     var behind = 0
 
@@ -100,10 +104,26 @@ internal class FakeSpotify {
                 MockResponse().setResponseCode(204)
             }
             line.startsWith("POST /v1/me/player/queue") -> MockResponse().setResponseCode(204)
+            "/v1/me/library" in line -> library(line)
+            line.startsWith("GET /v1/me/albums") -> part(request, saved.map { JSONObject().put("album", record(it)) })
+            line.startsWith("GET /v1/me/playlists") -> part(request, playlists)
             line.startsWith("GET /v1/search") -> MockResponse().setBody(found().toString())
             line.startsWith("GET /v1/albums/") -> MockResponse().setBody(songs(request).toString())
             else -> MockResponse().setResponseCode(404)
         }
+    }
+
+    private fun library(line: String): MockResponse {
+        val ids = line.substringAfter("uris=").replace("%3A", ":").split(",").map { it.substringAfterLast(':') }
+        if (line.startsWith("GET")) return MockResponse().setBody(JSONArray(ids.map { it in saved }).toString())
+        if (line.startsWith("PUT")) saved.addAll(0, ids) else saved.removeAll(ids)
+        return MockResponse().setResponseCode(200)
+    }
+
+    private fun part(request: RecordedRequest, all: List<JSONObject>): MockResponse {
+        val url = checkNotNull(request.requestUrl)
+        val items = all.drop(url.queryParameter("offset")!!.toInt()).take(url.queryParameter("limit")!!.toInt())
+        return MockResponse().setBody(JSONObject().put("total", all.size).put("items", JSONArray(items)).toString())
     }
 
     private fun caughtUp(): JSONObject? {
@@ -183,7 +203,10 @@ internal class FakeSpotify {
 
     private fun record(id: String) = JSONObject().put("uri", "spotify:album:$id")
         .put("name", albums[id]?.first.orEmpty()).put("artists", acts(albums[id]?.second.orEmpty()))
-        .put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/$id")))
+        .put("release_date", "1990-06-26").put("total_tracks", albums[id]?.third ?: 0)
+        .put("images", JSONArray(listOf(640, 300, 64).map {
+            JSONObject().put("width", it).put("url", "https://i.scdn.co/image/$id" + if (it == 640) "" else "-$it")
+        }))
 
     private fun acts(names: String) = JSONArray(names.split(" & ").map { JSONObject().put("name", it) })
 
@@ -198,8 +221,9 @@ internal class FakeSpotify {
     companion object {
         const val LENGTH_MS = 300_000L
 
-        fun signedIn(addWhen: AddWhen = AddWhen.NOW): SpotifyStore =
-            SpotifyStore.inMemory(SpotifyState(CLIENT, "refresh-1", addWhen))
+        /** By somebody who signed in before there was a library here, unless there is a [scope]. */
+        fun signedIn(addWhen: AddWhen = AddWhen.NOW, scope: String = ""): SpotifyStore =
+            SpotifyStore.inMemory(SpotifyState(CLIENT, "refresh-1", scope, addWhen))
 
         const val CLIENT = "0123456789abcdef0123456789abcdef"
 

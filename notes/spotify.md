@@ -54,7 +54,7 @@ documentation, and has not been seen with a real device.
   them switched on Spotify is not asked what it plays.
 - This phone, and speakers that UPnP finds as well, are in the list too. One name is one room on
   the card; the phone has another name there than "This device" and stays a second one.
-- The sign-in needs nothing new: reading what is playing includes the devices.
+- It needs no further permission: reading what is playing includes the devices.
 
 ## Its buttons
 
@@ -74,6 +74,26 @@ the documentation like the rest, and not yet seen with a real account.
   the first song with shuffle on as well. What waits for the last song goes on waiting.
 - Nothing is started on a player nobody chose: with none active and several open, the page asks.
 - Not known: what becomes of songs in Spotify's own queue when another album is started.
+
+## The library
+
+The owner asked to save to it and to choose and play from it. Written from the documentation, and
+not yet seen with a real account.
+
+- It takes permissions the first sign-ins did not ask for, and refreshing one never adds any. So
+  what was allowed is kept (`SpotifyState.scope`), and without it the page offers the sign-in
+  again. Everything else goes on working.
+- Spotify leaves the scope out of its answer when all that was asked for is allowed.
+- Fifty at a time is all it gives. The page asks for the next part when it has drawn the last, and
+  searches what it has. An hour is how long a part is kept, and going on through a shelf never
+  starts it over.
+- An album in the library carries its address, so playing, adding and saving need no search and
+  cannot find another record of that name. A name alone is still looked for.
+- The heart is left out when Spotify does not say whether the album is saved. Without the
+  permission it is there, empty, and a tap says what is missing.
+- It is somebody's own collection. The tab is on the phone alone, and the route wants the PIN from
+  anybody else.
+- Only albums are saved from here. A playlist's list of songs is not read.
 
 ## Hearing the last song
 

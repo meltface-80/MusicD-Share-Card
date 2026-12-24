@@ -44,9 +44,10 @@ internal class SpotifyQueue(
 
     fun attempts(): List<String> = notes.all()
 
+    /** By its address where that is known, or by its names. */
     @Synchronized
-    fun add(album: String, artist: String): Outcome = try {
-        val record = albums.find(album, artist)
+    fun add(album: String, artist: String, uri: String? = null): Outcome = try {
+        val record = if (uri == null) albums.find(album, artist) else albums.record(album, artist, uri)
         if (record == null) failed("Spotify does not have \"$album\" by $artist.") else place(record)
     } catch (e: SpotifyRefused) {
         failed(e.why)

@@ -1,10 +1,12 @@
 // @ts-check
-import { refresh, settingsBtn, stage, tabCard, tabNew, zoneSel } from "./dom.js";
+import { refresh, settingsBtn, stage, tabCard, tabLibrary, tabNew, zoneSel } from "./dom.js";
 import { state } from "./state.js";
 import { checkGrant } from "./grant.js";
 import { load } from "./playing.js";
 import { noteFaults } from "./log.js";
 import { showNewMusic } from "./discover.js";
+import { showLibrary } from "./library/screen.js";
+import { offerLibrary } from "./library/tab.js";
 import { showSettings } from "./settings/menu.js";
 import { checkForUpdate } from "./update-bar.js";
 
@@ -14,11 +16,13 @@ noteFaults();
 // takes an argument would be given the event.
 refresh.addEventListener("click", () => {
   if (tabNew.getAttribute("aria-selected") === "true") showNewMusic(true);
+  else if (tabLibrary.getAttribute("aria-selected") === "true") showLibrary(true);
   else load(true);
 });
 settingsBtn.addEventListener("click", () => showSettings());
 tabCard.addEventListener("click", () => load(false));
 tabNew.addEventListener("click", () => showNewMusic(false));
+tabLibrary.addEventListener("click", () => showLibrary(false));
 zoneSel.addEventListener("change", () => {
   state.pickerUsed = true;
   load(false);
@@ -37,4 +41,5 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
   if (stage.querySelector(".grant")) checkGrant(false);
 };
 
+offerLibrary();
 load(false).then(checkForUpdate);

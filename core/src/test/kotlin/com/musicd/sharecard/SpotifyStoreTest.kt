@@ -22,7 +22,7 @@ class SpotifyStoreTest {
     fun `everything survives a restart`() {
         val file = File(temp.root, "spotify.json")
         val state = SpotifyState(
-            "client", "token", AddWhen.LAST_SONG, LinedUp(listOf("a", "b"), queued = true, at = 5),
+            "client", "token", "user-library-read", AddWhen.LAST_SONG, LinedUp(listOf("a", "b"), queued = true, at = 5),
             listOf(Record("Goo", "Sonic Youth", listOf("c"), askedAt = 7))
         )
         FileSpotifyStore(file).change { state }
