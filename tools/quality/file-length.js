@@ -19,9 +19,6 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 /** Written by a program, so there is nothing to split. */
 const GENERATED = new Set(["tools/lint/package-lock.json"]);
 
-/** Being split next. Nothing is ever added here. */
-const TO_SPLIT = new Set(["CLAUDE.md"]);
-
 /** Lines as an editor counts them: a newline at the end does not start another. @param {string} text */
 export function countLines(text) {
   if (text === "") return 0;
@@ -74,7 +71,7 @@ function hook() {
 function check() {
   const tracked = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
     { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
-  const files = tracked.filter((file) => !GENERATED.has(file) && !TO_SPLIT.has(file) && fs.existsSync(path.join(ROOT, file)));
+  const files = tracked.filter((file) => !GENERATED.has(file) && fs.existsSync(path.join(ROOT, file)));
   const long = files.map((file) => ({ file, lines: linesIn(file) })).filter(({ lines }) => lines > LIMIT);
   for (const { file, lines } of long) console.error(`${file}: ${lines} lines, and the limit is ${LIMIT}`);
   if (long.length) process.exitCode = 1;
