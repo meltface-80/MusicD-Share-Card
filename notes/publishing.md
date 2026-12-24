@@ -11,7 +11,9 @@ runs it against throwaway repositories: `npm run release`.
 - `tools/publish.sh` writes the generated files on every run and copies the APK once. Taking
   "the APK is there" for "the manifest is right" left `main` pointing at a deleted branch.
 - The manifest's notes name the build, not the push, or every push would be a commit.
-- A second build of the same version stands down. It is not a failure.
+- Two merges close together build side by side, and either may be done first. The newer
+  version is published on top of the older one. The same or an older one stands down, which
+  is not a failure. Seen: 1.0.36 was refused because 1.0.35 had been published during its build.
 - With no signing key it fails and leaves what was published alone. It once fell back to a
   build no phone could install over the last one, and deleted the good one.
 - Every push is built. One that changes no version publishes nothing new.
