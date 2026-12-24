@@ -117,6 +117,33 @@ test("a suggestion says when it joins, and what went wrong with part of it", asy
   assert.equal(await page.textContent("#err"), "Only 2 of 3 songs were added.");
 });
 
+test("a suggestion is added to Spotify when a speaker is on the card, and to the room where it has a queue", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const speaker = { ...onPhone, source: "UPnP", zone: { uid: "upnp:w", name: "WiiM", source: "UPnP", canQueue: false } };
+  /** @type {import("./support.js").House["answer"]} */
+  const answer = (_, u, body) => {
+    if (u.pathname === "/api/similar") {
+      return { json: { acts: [
+        { name: "Slint", album: "Spiderland", url: "https://spotify.example/s", queue: "android:this" },
+        { name: "Low", album: "Trust", url: "https://spotify.example/l" }
+      ] } };
+    }
+    if (u.pathname !== "/api/queue") return undefined;
+    sent.push(JSON.parse(body));
+    return { json: { queued: true, said: "Added to the end" } };
+  };
+  const page = await app.open({ full: speaker, answer });
+  await page.click("text=Slint · Spiderland");
+  await page.waitForSelector("text=Added to the end");
+  assert.equal(await page.locator(".sim-queue").count(), 1, "one without a queue is a link and nothing else");
+  app.set({ full: { ...speaker, source: "Roon", zone: { ...speaker.zone, uid: "roon:s", canQueue: true } }, answer });
+  await page.click("#refresh");
+  await page.click("text=Slint · Spiderland");
+  await page.waitForSelector("text=Added to the end");
+  assert.deepEqual(sent.map((s) => s.zone), ["android:this", "roon:s"]);
+});
+
 test("a record in Discover is added to Spotify, and opened there when it cannot be", async () => {
   /** @type {any[]} */
   const sent = [];

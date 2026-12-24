@@ -3,6 +3,12 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.41
+
+- The suggestions under the card add to Spotify whichever room the card is from. With Spotify
+  playing to a speaker, such as a WiiM, they only opened Spotify. It works as it does in Discover:
+  Spotify has to be connected, and first in **Settings → Music apps**.
+
 ## 1.0.40
 
 - **Add to Spotify.** Connect Spotify in **Settings → Spotify**, and a tap on a suggestion under

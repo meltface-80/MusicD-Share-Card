@@ -1,8 +1,11 @@
 # Adding to Spotify
 
 The owner asked for it: a record tapped while an album plays in Spotify should come after the
-album and not after the song. All of this is documented, not seen, unless it says so. It was
-written against `FakeSpotify`, which answers as Spotify's documentation says it would.
+album and not after the song. It was written against `FakeSpotify`, which answers as Spotify's
+documentation says it would, so what follows is documented unless it says seen.
+
+Seen on the owner's phone with 1.0.40: the sign-in, and a record added at the last song.
+Straight away has not been reported on yet.
 
 ## What Spotify allows
 
@@ -26,6 +29,14 @@ The owner wanted both, and chooses in Settings.
   While Spotify's queue plays, a record joins that queue: starting again would lose it.
 - A playlist, a radio and a shuffled album have no end to add to and are refused with the
   reason. The page then opens the record in Spotify, as it did before.
+
+## Which taps add
+
+- A suggestion goes to the room's own queue first, where it has one (Roon, Lyrion). Then it goes
+  to Spotify, if that is the app it would open in. Discover has no room and does the second only.
+- Seen: Spotify playing to a WiiM is the WiiM's room on the card, by UPnP. So the room cannot say
+  whether Spotify is what is playing, and Spotify is asked when the tap comes.
+- A device that would need the PIN is not offered it. Its button opens Spotify.
 
 ## Hearing the last song
 

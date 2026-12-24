@@ -15,6 +15,7 @@ import { queueOnTap } from "./queue.js";
  * @property {string} [year]
  * @property {string} [review]
  * @property {string} [reviewName]
+ * @property {string} [queue] where a tap adds it when the room has no queue of its own
  */
 
 /** @param {number} mine @param {string} album @param {string} artist */
@@ -54,9 +55,10 @@ function draw(acts) {
   const chips = acts.map((act) => /** @type {[Act, HTMLAnchorElement]} */ (
     [act, link(act.url, actLabel(act), "sim-main")]));
   for (const [act, chip] of chips) {
-    if (state.queue.zone && act.album) {
+    const into = state.queue.zone ? state.queue : { zone: act.queue || "" };
+    if (into.zone && act.album) {
       chip.classList.add("sim-queue");
-      queueOnTap(chip, { ...state.queue, album: act.album, artist: act.name }, () => chip.classList.add("sim-queued"));
+      queueOnTap(chip, { ...into, album: act.album, artist: act.name }, () => chip.classList.add("sim-queued"));
     }
     const row = document.createElement("div");
     row.className = "sim-row";

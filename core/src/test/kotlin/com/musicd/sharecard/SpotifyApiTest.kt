@@ -9,6 +9,10 @@ import com.musicd.sharecard.device.DeviceAudio.Report
 import com.musicd.sharecard.device.DeviceAudio.Session
 import com.musicd.sharecard.device.DeviceSource
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.discover.Alike
+import com.musicd.sharecard.discover.GenreLookup
+import com.musicd.sharecard.meta.Similar
+import com.musicd.sharecard.meta.metadataHttpClient
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.Sources
@@ -17,6 +21,7 @@ import com.musicd.sharecard.spotify.SpotifyState
 import com.musicd.sharecard.spotify.SpotifyStore
 import com.musicd.sharecard.webhook.WebhookStore
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,7 +46,7 @@ class SpotifyApiTest {
     private val page = Assets { path -> if (path == "spotify.html") "the way back".toByteArray() else null }
 
     private fun api(
-        store: SpotifyStore, songs: SongWatch = SongWatch.NONE, app: String = "com.spotify.music"
+        store: SpotifyStore, songs: SongWatch = SongWatch.NONE, app: String = "com.spotify.music", alike: Alike? = null
     ) = cardApi(
         Sources(listOf(DeviceSource(DeviceAudio {
             Report(Access.GRANTED, listOf(
@@ -49,7 +54,7 @@ class SpotifyApiTest {
             ))
         }, { true }))),
         SettingsStore.inMemory(Settings(enabledZones = setOf(DeviceSource.ZONE_ID))),
-        page, spotify = spotify.account(store, songs)
+        page, alike = alike, spotify = spotify.account(store, songs)
     )
 
     private val connected = api(FakeSpotify.signedIn())
@@ -215,6 +220,25 @@ class SpotifyApiTest {
         assertEquals(listOf(DeviceSource.ZONE_ID, ""), queues(connected))
         assertEquals(listOf("", ""), queues(api(SpotifyStore.inMemory())))
         assertEquals("a tablet has no PIN to add with", listOf("", ""), queues(connected, ON_LAN))
+    }
+
+    /** The room on the card may be a speaker that Spotify plays to, which has no queue to add to. */
+    @Test
+    fun `a suggestion that opens in Spotify adds to it, whatever room the card is from`() {
+        val known = JSONArray().put(JSONObject().put("n", "Slint").put("a", "Spiderland").put("d", "1991"))
+        val alike = Alike(
+            Similar(metadataHttpClient(), "test"), GenreLookup({ null }),
+            shelfWith("alike", "sonic youth|goo" to known.toString())
+        )
+        fun queue(api: CardApi, service: String, from: String = ON_DEVICE): String {
+            val query = mapOf("album" to "Goo", "artist" to "Sonic Youth", "service" to service, "fast" to "1")
+            return api.get("/api/similar", query, from).json.getJSONArray("acts").getJSONObject(0).optString("queue")
+        }
+        val api = api(FakeSpotify.signedIn(), alike = alike)
+        assertEquals(DeviceSource.ZONE_ID, queue(api, "spotify"))
+        assertEquals("", queue(api, "tidal"))
+        assertEquals("a tablet has no PIN to add with", "", queue(api, "spotify", ON_LAN))
+        assertEquals("", queue(api(SpotifyStore.inMemory(), alike = alike), "spotify"))
     }
 
     private companion object {
