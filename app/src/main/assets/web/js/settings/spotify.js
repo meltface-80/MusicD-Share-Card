@@ -59,8 +59,8 @@ function drawElsewhere() {
 function drawSteps(account) {
   panel(
     TITLE,
-    '<p class="set-note">Tap a record to add it to the end of what Spotify is playing, and not after ' +
-      "the song that is on. It needs Spotify Premium and a free Client ID of your own:</p>",
+    '<p class="set-note">Pause, skip and choose the player from under the card, play a record at once, or ' +
+      "add it to the end of the album that is on. It needs Spotify Premium and a free Client ID of your own:</p>",
     '<ol class="set-note steps">' +
       `<li>Open <a href="${DASHBOARD}" rel="noreferrer">Spotify’s dashboard</a> and press <b>Create app</b>.</li>` +
       "<li>Give it any name and description.</li>" +
@@ -95,7 +95,7 @@ function drawConnected(account) {
   panel(
     TITLE,
     '<p class="set-note">Connected. A tap on a suggestion, or on <b>Add to Spotify</b> in Discover, adds that ' +
-      "record to the end of the album that is playing.</p>",
+      "record to the end of the album that is playing. When should it join?</p>",
     ...WAYS.map((way) => `<button class="set-row" data-way="${way.id}" aria-pressed="${way.id === account.addWhen}">` +
       `<span class="set-row-text"><b>${way.name}</b><span class="set-row-note">${way.note}</span></span>` +
       '<span class="set-tick" aria-hidden="true">✓</span></button>'),

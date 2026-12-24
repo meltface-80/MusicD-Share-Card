@@ -1,7 +1,7 @@
 // @ts-check
 /* The one panel every screen is drawn in, and taking it over from the last one. */
 import {
-  actions, errEl, hintEl, linksEl, nowEl, refresh, simEl, stage, tabCard, tabNew, wrap
+  actions, errEl, hintEl, linksEl, nowEl, playerEl, refresh, simEl, stage, tabCard, tabNew, whereEl, wrap
 } from "./dom.js";
 import { state } from "./state.js";
 
@@ -66,6 +66,7 @@ export function claimStage() {
   state.requests = null;
   busy(false);
   errEl.textContent = "";
+  wrap.scrollTop = 0;
   return state.token;
 }
 
@@ -74,7 +75,7 @@ export function clearCardRows() {
   state.card = null;
   state.record = null;
   state.grantNeeded = false;
-  actions.replaceChildren();
+  for (const row of [actions, playerEl, whereEl]) row.replaceChildren();
   hintEl.textContent = "";
   nowEl.textContent = "";
   for (const row of [linksEl, simEl]) {

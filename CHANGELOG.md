@@ -3,6 +3,18 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.48
+
+- **Spotify's buttons are under the card**: back, pause or play, and next. They are there when
+  Spotify is playing the record on the card, on this phone or on any other player. Skip on to
+  another album and its card is drawn.
+- **Move the music to another player.** The button beside them says where Spotify is playing. Tap it
+  to choose another of the players that Spotify is open on, and the song goes on there.
+- **Play now.** ▶ beside a suggestion, and **Play now** on a record in Discover, start that album
+  from its first song. A tap on the suggestion itself still adds it to the end. If Spotify is not
+  playing anywhere, you are asked where.
+- It all works with the sign-in you have. A tablet or computer in the house still only sees the card.
+
 ## 1.0.47
 
 - **Players that run Spotify themselves can be rooms**, such as a FiiO R7. They answer nobody on the

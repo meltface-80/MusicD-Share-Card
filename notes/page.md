@@ -17,8 +17,9 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
 
 ## Layout
 
-- The page is one screen and does not scroll. The card gives way. Diagnostics, a wall of
-  sleeves and a long list of rooms scroll inside the stage.
+- The page is one screen and the card gives way. Only when the smallest card leaves too little
+  room, on the smallest phones, does the page scroll. Diagnostics, a wall of sleeves and a long
+  list of rooms scroll inside the stage.
 - `100dvh`, never `100vh`: on an iPhone the second is taller than what can be seen.
 - Every chip and button is one size, and a label never sets it. Four across, centred when
   there are fewer. Reviews and services never share a row.

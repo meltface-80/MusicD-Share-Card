@@ -3,7 +3,7 @@
 import { escapeHtml, nowEl, stage } from "./dom.js";
 import { state } from "./state.js";
 import { getJson } from "./net.js";
-import { clearCardRows, showNode, spinner } from "./stage.js";
+import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
 import { EMPTY, extrasOf, merge, saysMore } from "./extras.js";
 import { renderCard } from "./card/render.js";
 import { trimReview } from "./card/fields.js";
@@ -12,6 +12,8 @@ import { drawHint } from "./hint.js";
 import { buildActions, drawCardHint } from "./actions.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { buildSimilar } from "./similar.js";
+import { buildPlayer } from "./player/row.js";
+import { load } from "./playing.js";
 import { note } from "./log.js";
 
 /** What the lookups get before the card is painted without them. */
@@ -48,6 +50,21 @@ export function buildCard(mine, playing) {
   return build.done;
 }
 
+/** Spotify was told to play something else, and `playing` is that. @param {any} playing */
+export function followMusic(playing) {
+  if (playing) buildCard(claimStage(), playing);
+  else load(false);
+}
+
+/** The music stopped, went on, or went to another room. @param {boolean} isPlaying @param {string} room or empty where it was */
+export function roomIs(isPlaying, room) {
+  if (!latest || isOver(latest)) return;
+  const { playing } = latest;
+  latest.playing = { ...playing, playing: isPlaying };
+  if (room) Object.assign(latest.playing, { source: "Spotify", zone: { ...playing.zone, name: room } });
+  describeRoom(latest.playing);
+}
+
 /** @param {any} a @param {any} b */
 const isSameCard = (a, b) =>
   ["album", "artist", "art", "service"].every((part) => (a[part] || "") === (b[part] || ""));
@@ -58,7 +75,7 @@ function enterRoom({ playing, painted }) {
   const before = state.queue.zone;
   state.notice = (playing.notices || []).join(" ");
   state.grantNeeded = !!playing.grant;
-  state.queue = { zone: zone.canQueue ? zone.uid || "" : "", where: zone.source || "" };
+  state.queue = { zone: zone.canQueue ? zone.uid || "" : "", where: zone.source || "", canPlay: !!zone.canPlay };
   if (painted) {
     describeRoom(playing);
     drawCardHint();
@@ -167,6 +184,7 @@ async function paint(build, extras) {
   stage.scrollTop = 0;
   // What the room has said since is in the build, and clearing the rows forgot it.
   enterRoom(build);
+  buildPlayer(mine, build.playing);
   buildSimilar(mine, album, artist);
 }
 

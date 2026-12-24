@@ -132,13 +132,17 @@ internal class CardRoutes(
     private fun grant(onDevice: Boolean, zoneId: String?): Boolean =
         onDevice && sources.needsAccess(zoneId)
 
-    private fun card(playing: Playing, onDevice: Boolean, wanted: String?, settled: Boolean = true): Response {
-        val answer = cardJson(playing)
+    private fun card(playing: Playing, onDevice: Boolean, wanted: String?, settled: Boolean = true): Response =
+        Json.obj(about(playing, onDevice, wanted, settled))
+
+    /** What a card is drawn from. */
+    fun about(playing: Playing, onDevice: Boolean, wanted: String?, settled: Boolean = true): JSONObject {
+        val answer = cardJson(playing, onDevice)
             .put("settled", settled)
             .put("notices", Json.strings(sources.notices(onDevice)))
             .put("grant", grant(onDevice, wanted))
         remember(playing.artist, playing.album)
-        return Json.obj(answer)
+        return answer
     }
 
     /** Throwable at both levels, because no failure here may cost a card. */
@@ -214,7 +218,7 @@ internal class CardRoutes(
         .put("notices", Json.strings(sources.notices(onDevice)))
         .put("grant", grant(onDevice, null))
 
-    private fun cardJson(playing: Playing): JSONObject = JSONObject()
+    private fun cardJson(playing: Playing, onDevice: Boolean): JSONObject = JSONObject()
         .put("playing", playing.state.isPlaying)
         .put("state", playing.state.name)
         .put("stream", playing.isStream)
@@ -227,6 +231,7 @@ internal class CardRoutes(
                 .put("room", playing.zoneName)
                 .put("source", playing.source)
                 .put("canQueue", queue.canQueue(playing))
+                .put("canPlay", queue.canPlay(playing, onDevice))
         )
         .putOrNull("album", playing.album)
         .putOrNull("artist", playing.artist)

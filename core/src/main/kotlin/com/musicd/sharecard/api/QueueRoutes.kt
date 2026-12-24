@@ -41,6 +41,13 @@ internal class QueueRoutes(
         else -> false
     }
 
+    /**
+     * Whether a record can be started where this room's queue is. Only Spotify is asked for that,
+     * and only by the phone itself, which needs no PIN for it.
+     */
+    fun canPlay(playing: Playing, onDevice: Boolean): Boolean =
+        onDevice && ZoneRef.sourceOf(playing.zoneId) in setOf(PHONE, SPOTIFY) && canQueue(playing)
+
     /** A room whose source has no queue is refused rather than guessed at. */
     fun add(request: Request): Response {
         val body = Json.body(request)

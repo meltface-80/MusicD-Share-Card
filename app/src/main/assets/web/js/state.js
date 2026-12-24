@@ -38,8 +38,8 @@ export const state = {
    */
   pickerUsed: false,
 
-  /** The room a tapped suggestion is queued in; empty when it cannot take one. */
-  queue: { zone: "", where: "" },
+  /** The room a tapped suggestion is queued in, or empty, and whether it can be played there at once. */
+  queue: { zone: "", where: "", canPlay: false },
 
   /** The PIN typed on this page. Every settings screen is redrawn with it still in the field. */
   pin: "",

@@ -58,9 +58,10 @@ function room(n, uid, name, source) {
   return { uid, name, source, playing: true, album, artist, art: art(n) };
 }
 
+const FIIO = "spotify:FiiO R7";
 const ROOMS = [
-  room(0, "roon:1", "Living room", "Roon"), room(5, "sonos:2", "Kitchen", "Sonos"),
-  room(6, "lyrion:3", "Study", "Lyrion"), room(3, "upnp:4", "Garden", "UPnP"),
+  room(0, FIIO, "FiiO R7", "Spotify"), room(5, "sonos:2", "Kitchen", "Sonos"),
+  room(6, "roon:3", "Study", "Roon"), room(3, "lyrion:4", "Garden", "Lyrion"),
   { uid: "sonos:5", name: "Hall", source: "Sonos", playing: false }
 ];
 
@@ -95,7 +96,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.47" },
+  setup: { version: "1.0.48" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -110,6 +111,8 @@ const house = {
       "/api/zones": { json: { selected: null, zones: ROOMS } },
       "/api/spotify": { json: { connected: true, onDevice: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
+      "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7",
+        buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
         ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/" })) } },
       "/api/genres": { json: { genres: genres(), decades: [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] } },
@@ -117,10 +120,10 @@ const house = {
         ({ album: r[0], artist: r[1], released: WHY[n][1] ?? r[2], why: WHY[n][0], art: art(n) })) } }
     };
     if (u.pathname === "/api/art") return { text: sleeve(Number(u.searchParams.get("u"))), type: "image/svg+xml" };
-    if (u.searchParams.get("zone") !== "roon:1") return own[u.pathname];
+    if (u.searchParams.get("zone") !== FIIO) return own[u.pathname];
     return u.pathname !== "/api/now-playing" ? own[u.pathname] : { json: {
-      playing: true, album, artist, source: "Roon", art: art(0), notices: [], grant: false, canQueue: true,
-      zone: { uid: "roon:1", name: "Living room", source: "Roon" }
+      playing: true, album, artist, source: "Spotify", art: art(0), notices: [], grant: false,
+      zone: { uid: FIIO, name: "FiiO R7", source: "Spotify", canQueue: true, canPlay: true }
     } };
   }
 };
@@ -148,6 +151,7 @@ await page.waitForSelector(".room-grid");
 await shot("rooms", "#stage");
 await page.click(".room >> nth=0");
 await page.waitForSelector("#similar a");
+await page.waitForSelector("#player button");
 await page.waitForFunction(() => document.querySelectorAll("#links a").length > 3);
 await shot("app", "#similar");
 const card = await page.$eval("#stage > img", async (/** @type {HTMLImageElement} */ img) => {

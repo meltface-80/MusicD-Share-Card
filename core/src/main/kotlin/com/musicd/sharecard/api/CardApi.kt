@@ -77,6 +77,7 @@ class CardApi(
     private val discover = DiscoverRoutes(newMusic)
     private val settings = SettingsRoutes(settingsStore, sources, services, pin, access, version)
     private val account = SpotifyRoutes(spotify, access)
+    private val player = PlayerRoutes(spotify, sources, card, access)
     private val update = UpdateRoutes(updater, version, access)
     private val pictures = ArtRoute(art)
     private val page = PageFiles(assets)
@@ -96,6 +97,9 @@ class CardApi(
         "/api/spotify" to readOrWrite(account::read, account::change),
         "/api/spotify/sign-in" to write(change = account::signIn),
         "/api/spotify/signed-in" to write(change = account::signedIn),
+        "/api/spotify/player" to readOrWrite(player::read, player::press),
+        "/api/spotify/devices" to readOrWrite(player::devices, player::move),
+        "/api/spotify/play" to write(change = player::start),
         "/api/setup" to read(settings::setup),
         "/api/settings" to readOrWrite(settings::read, settings::write),
         "/api/update/status" to read(update::status),
