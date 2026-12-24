@@ -3,46 +3,106 @@
 import { escapeHtml, nowEl, stage } from "./dom.js";
 import { state } from "./state.js";
 import { getJson } from "./net.js";
-import { showNode, spinner } from "./stage.js";
+import { clearCardRows, showNode, spinner } from "./stage.js";
 import { EMPTY, extrasOf, merge, saysMore } from "./extras.js";
 import { renderCard } from "./card/render.js";
 import { trimReview } from "./card/fields.js";
+import { loadImage } from "./card/shapes.js";
 import { drawHint } from "./hint.js";
-import { buildActions } from "./actions.js";
+import { buildActions, drawCardHint } from "./actions.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { buildSimilar } from "./similar.js";
+import { note } from "./log.js";
 
 /** What the lookups get before the card is painted without them. */
-const HEAD_START_MS = 700;
+const HEAD_START_MS = 250;
 const FONT_WAIT_MS = 2000;
 
-/** @param {number} mine @param {any} playing the server's answer about one room */
-export async function buildCard(mine, playing) {
+/**
+ * @typedef {object} Build one card on its way to the screen, and after
+ * @property {number} mine
+ * @property {any} playing the server's last answer about it
+ * @property {boolean} painted
+ * @property {Promise<void>} done when there is nothing more to add to it
+ */
+
+/** @type {Build | null} */
+let latest = null;
+
+/** @param {Build} build */
+const isOver = (build) => build !== latest || build.mine !== state.token;
+
+/**
+ * Asked again about the record it is already drawing, only the room under the card changes.
+ * @param {number} mine @param {any} playing the server's answer about one room
+ */
+export function buildCard(mine, playing) {
+  if (latest && !isOver(latest) && isSameCard(latest.playing, playing)) {
+    latest.playing = playing;
+    enterRoom(latest);
+    return latest.done;
+  }
+  const build = { mine, playing, painted: false, done: Promise.resolve() };
+  latest = build;
+  build.done = draw(build);
+  return build.done;
+}
+
+/** @param {any} a @param {any} b */
+const isSameCard = (a, b) =>
+  ["album", "artist", "art", "service"].every((part) => (a[part] || "") === (b[part] || ""));
+
+/** What the room has to say, and whether a suggestion can be queued in it. @param {Build} build */
+function enterRoom({ playing, painted }) {
+  const zone = playing.zone || {};
+  const before = state.queue.zone;
   state.notice = (playing.notices || []).join(" ");
   state.grantNeeded = !!playing.grant;
-  if (state.notice || state.grantNeeded) drawHint(state.notice);
-  spinner("Building the card…");
-  const zone = playing.zone || {};
   state.queue = { zone: zone.canQueue ? zone.uid || "" : "", where: zone.source || "" };
-  await fontReady();
-  if (mine !== state.token) return;
+  if (painted) {
+    describeRoom(playing);
+    drawCardHint();
+    if (state.queue.zone && state.queue.zone !== before) buildSimilar(state.token, playing.album || "", playing.artist || "");
+  } else if (state.notice || state.grantNeeded) {
+    drawHint(state.notice);
+  }
+}
 
-  const params = new URLSearchParams({ album: playing.album || "", artist: playing.artist || "" });
+/** @param {Build} build */
+async function draw(build) {
+  const { album = "", artist = "", art = "" } = build.playing;
+  const from = performance.now();
+  if (!state.card) spinner("Building the card…");
+  enterRoom(build);
+  // On its way while the words are looked up.
+  loadImage(art);
+
+  const params = new URLSearchParams({ album: album || "", artist: artist || "" });
   // What is already remembered costs nothing; the rest is up to three requests
   // to other people's servers, so it is not waited for to the end.
-  const known = await lookUp("/api/extras?fast=1&" + params);
-  if (mine !== state.token) return;
+  const [known] = await Promise.all([lookUp("/api/extras?fast=1&" + params), fontReady()]);
+  if (isOver(build)) return;
   if (known.whole) {
-    await paint(mine, playing, known);
+    await paint(build, known);
+    trace(build, from, performance.now());
     return;
   }
   const rest = lookUp("/api/extras?" + params);
   const early = await Promise.race([rest, wait(HEAD_START_MS)]);
-  if (mine !== state.token) return;
+  if (isOver(build)) return;
   const painted = early ? merge(known, early) : known;
-  await paint(mine, playing, painted);
+  await paint(build, painted);
+  const drawn = performance.now();
   const full = merge(painted, await rest);
-  if (mine === state.token && saysMore(painted, full)) await paint(mine, playing, full);
+  if (!isOver(build) && saysMore(painted, full)) await paint(build, full);
+  trace(build, from, drawn);
+}
+
+/** @param {Build} build @param {number} from @param {number} drawn */
+function trace(build, from, drawn) {
+  if (isOver(build)) return;
+  const ms = (/** @type {number} */ to) => Math.round(to - from) + " ms";
+  note("info", `card "${build.playing.album}": drawn in ${ms(drawn)}, complete in ${ms(performance.now())}`);
 }
 
 /** @param {string} url */
@@ -70,8 +130,9 @@ async function fontReady() {
   ]);
 }
 
-/** @param {number} mine @param {any} playing @param {import("./extras.js").Extras} extras */
-async function paint(mine, playing, extras) {
+/** @param {Build} build @param {import("./extras.js").Extras} extras */
+async function paint(build, extras) {
+  const { mine, playing } = build;
   const album = playing.album || "";
   const artist = playing.artist || "";
   const blob = await renderCard({
@@ -87,21 +148,27 @@ async function paint(mine, playing, extras) {
     bestNewMusic: extras.isBestNewMusic,
     service: playing.service || ""
   });
+  const img = document.createElement("img");
   // As a data url rather than a blob's: iOS copies the picture from a long
   // press only when the image holds it.
-  const url = await dataUrl(blob);
-  if (mine !== state.token) return;
-
-  const img = document.createElement("img");
-  img.src = url;
+  img.src = await dataUrl(blob);
   img.alt = `Share card for ${album || "this record"}${artist ? " by " + artist : ""}`;
+  // Ready to be shown, so that one card gives way to the next without a gap.
+  await img.decode().catch(() => null);
+  if (isOver(build)) return;
+
+  const first = !build.painted;
+  if (first && !(state.card && state.card.album === album && state.card.artist === artist)) clearCardRows();
+  build.painted = true;
   showNode(img);
-  stage.scrollTop = 0;
   state.card = { blob, album, artist };
-  describeRoom(playing);
   buildActions(state.card);
   buildLinks(extras);
   upgradeQobuz(mine, album, artist);
+  if (!first) return;
+  stage.scrollTop = 0;
+  // What the room has said since is in the build, and clearing the rows forgot it.
+  enterRoom(build);
   buildSimilar(mine, album, artist);
 }
 

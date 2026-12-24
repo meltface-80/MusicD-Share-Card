@@ -10,6 +10,7 @@ import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Room
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.source.ZoneRef
+import com.musicd.sharecard.source.heardIn
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -38,11 +39,19 @@ internal class CardRoutes(
         Thread(r, "sharecard-history").apply { isDaemon = true }
     }
 
+    /**
+     * The rooms known now. `searching` says that there may be more of them, which `found=1`
+     * waits for. `refresh=1` searches again first.
+     */
     fun zones(request: Request): Response {
-        if (request.param("refresh") == "1") sources.refresh()
+        val pressed = request.param("refresh") == "1"
+        if (pressed) sources.search.begin()
+        if (pressed || request.param("found") == "1") sources.search.finish()
+        val searching = sources.search.isGoing
         return Json.obj(
             JSONObject()
                 .put("zones", Json.array(sources.zones().map(::zoneJson)))
+                .put("searching", searching)
                 .putOrNull("selected", sources.preferredZoneId)
         )
     }
@@ -54,6 +63,9 @@ internal class CardRoutes(
      * included. Without it the question is what is on in the house: the phone in
      * the asker's hand first, then a chooser if several rooms are playing, then
      * the best single answer.
+     *
+     * An answer is what is known now, and says with `settled` whether it is the last word. If
+     * it is not, the same question is asked again, and with `found=1` waits for the search.
      */
     fun nowPlaying(request: Request): Response {
         val onDevice = access.isLoopback(request.remoteAddress)
@@ -63,25 +75,40 @@ internal class CardRoutes(
         // answered would stop "whatever's playing" from following the house.
         val wanted = request.param("zone")?.takeIf { it.isNotBlank() }
         sources.preferredZoneId = wanted
-        if (request.param("refresh") == "1") sources.refresh()
+        if (request.param("refresh") == "1") sources.search.begin()
+        if (request.param("found") == "1") sources.search.finish()
 
-        if (wanted == null) {
-            if (onDevice) sources.here()?.let { return card(it, onDevice, null) }
-            val rooms = sources.rooms()
-            if (rooms.count { it.playing?.state?.isPlaying == true } > 1) {
-                return Json.obj(chooserJson(rooms, onDevice))
-            }
+        // Asked first: a room that is found while the others answer is not in the answer.
+        val searching = sources.search.isGoing
+        if (wanted == null) return anywhere(onDevice, searching)
+        val known = !searching || sources.zones().any { it.id == wanted }
+        return answer(sources.inZone(wanted), onDevice, wanted, known)
+    }
+
+    private fun anywhere(onDevice: Boolean, searching: Boolean): Response {
+        if (onDevice) sources.here()?.let { return card(it, onDevice, null) }
+        val rooms = sources.rooms()
+        if (onDevice) sources.elsewhere()?.heardIn(rooms)?.let { return card(it, onDevice, null) }
+        if (rooms.count { it.playing?.state?.isPlaying == true } > 1) {
+            return Json.obj(chooserJson(rooms, onDevice))
         }
+        return answer(sources.nowPlaying(null), onDevice, null, !searching)
+    }
 
-        val playing = if (wanted != null) sources.inZone(wanted) else sources.nowPlaying(null)
-        if (playing == null || playing.isEmpty) return nothing(onDevice, wanted)
-        return card(playing, onDevice, wanted)
+    /** Music that plays is the last word. A paused record or none is only when it is [settled]. */
+    private fun answer(playing: Playing?, onDevice: Boolean, wanted: String?, settled: Boolean): Response {
+        val sure = settled || playing?.state?.isPlaying == true
+        if (playing == null || playing.isEmpty) return nothing(onDevice, wanted, sure)
+        return card(playing, onDevice, wanted, sure)
     }
 
     /**
-     * Is it this phone? The page asks this before it lists rooms, because music on
-     * the phone must not wait for a discovery sweep. It leaves the remembered room
-     * alone, and stands aside when that is a different one.
+     * Is it this phone? The page asks this before it lists rooms, because what the phone knows
+     * must not wait for the network. It leaves the remembered room alone, and stands aside when
+     * that is a different one.
+     *
+     * For music that this phone is steering somewhere else the record is known, and the room is
+     * for the next answer to name.
      */
     private fun hereFirst(onDevice: Boolean): Response {
         val chosen = sources.preferredZoneId
@@ -89,8 +116,12 @@ internal class CardRoutes(
         if (playing != null && (chosen == null || chosen == playing.zoneId)) {
             return card(playing, onDevice, chosen)
         }
+        val steered = if (onDevice && chosen == null) sources.elsewhere() else null
+        if (steered != null) {
+            return card(steered.copy(source = "", zoneName = ""), onDevice, null, settled = false)
+        }
         return Json.obj(
-            JSONObject().put("playing", false).put("grant", grant(onDevice, chosen))
+            JSONObject().put("playing", false).put("settled", false).put("grant", grant(onDevice, chosen))
         )
     }
 
@@ -101,8 +132,9 @@ internal class CardRoutes(
     private fun grant(onDevice: Boolean, zoneId: String?): Boolean =
         onDevice && sources.needsAccess(zoneId)
 
-    private fun card(playing: Playing, onDevice: Boolean, wanted: String?): Response {
+    private fun card(playing: Playing, onDevice: Boolean, wanted: String?, settled: Boolean = true): Response {
         val answer = cardJson(playing)
+            .put("settled", settled)
             .put("notices", Json.strings(sources.notices(onDevice)))
             .put("grant", grant(onDevice, wanted))
         remember(playing.artist, playing.album)
@@ -125,9 +157,10 @@ internal class CardRoutes(
         }
     }
 
-    private fun nothing(onDevice: Boolean, wanted: String?): Response = Json.obj(
+    private fun nothing(onDevice: Boolean, wanted: String?, settled: Boolean): Response = Json.obj(
         JSONObject()
             .put("playing", false)
+            .put("settled", settled)
             .put("reason", reasonForNothing(wanted, onDevice))
             .put("grant", grant(onDevice, wanted))
             .put("notices", Json.strings(sources.notices(onDevice)))
@@ -159,6 +192,7 @@ internal class CardRoutes(
      */
     private fun chooserJson(rooms: List<Room>, onDevice: Boolean): JSONObject = JSONObject()
         .put("choose", true)
+        .put("settled", true)
         .put("playing", false)
         .put(
             "rooms",

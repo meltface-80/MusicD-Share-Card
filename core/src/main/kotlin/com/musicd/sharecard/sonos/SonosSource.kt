@@ -20,28 +20,25 @@ class SonosSource(private val household: Household) : Source {
 
     override val name: String = NAME
 
-    override fun start() {
-        // Discovery waits for the first question, so nothing is scanned at boot.
+    override fun askKnown() {
+        household.askKnown()
     }
 
-    override fun refresh() {
-        household.refresh(force = true)
+    /** One player describes them all, so there is nothing to search for once one has answered. */
+    override fun search(pressed: Boolean) {
+        if (!household.reachable) household.search()
     }
 
-    override fun zones(): List<ZoneRef> {
-        household.refresh()
-        return household.groups().map { group ->
-            ZoneRef(
-                source = name,
-                id = ZoneRef.idFor(name, group.uid),
-                name = group.displayName,
-                rooms = group.roomNames
-            )
-        }
+    override fun zones(): List<ZoneRef> = household.groups().map { group ->
+        ZoneRef(
+            source = name,
+            id = ZoneRef.idFor(name, group.uid),
+            name = group.displayName,
+            rooms = group.roomNames
+        )
     }
 
     override fun nowPlaying(zoneId: String?): Playing? {
-        household.refresh()
         // A named group is a lock; only an unnamed question walks the ladder.
         val state = if (zoneId != null) household.inGroup(zoneId)
         else household.nowPlaying(null)

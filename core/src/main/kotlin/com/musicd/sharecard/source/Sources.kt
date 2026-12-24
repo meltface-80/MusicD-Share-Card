@@ -15,6 +15,8 @@ import java.util.concurrent.ExecutorService
  *
  * [sources] are listed most knowledgeable first, and that order settles ties: when
  * Roon plays to a speaker, the speaker sees only a stream.
+ *
+ * Every answer comes from the devices known now. [HouseSearch] says when others are looked for.
  */
 class Sources(private val sources: List<Source>) {
 
@@ -29,6 +31,8 @@ class Sources(private val sources: List<Source>) {
     @Volatile
     var zoneFilter: (String) -> Boolean = { true }
 
+    val search = HouseSearch(sources)
+
     fun start() = sources.forEach { source ->
         runCatching { source.start() }
             .onFailure { Log.w(TAG, "${source.name} would not start: ${it.message}", it) }
@@ -37,14 +41,10 @@ class Sources(private val sources: List<Source>) {
     fun stop() {
         sources.forEach { runCatching { it.stop() } }
         runCatching { asking.shutdownNow() }
+        search.stop()
     }
 
-    /**
-     * One thread per source, so that slow devices are waited for together.
-     *
-     * Not one per room: a source keeps its discovery state without a lock, and two
-     * threads in it could both decide to sweep the network.
-     */
+    /** One thread per source, so that slow devices are waited for together. */
     private val asking: ExecutorService =
         Executors.newFixedThreadPool(sources.size.coerceAtLeast(1)) { runnable ->
             Thread(runnable, "sharecard-ask").apply { isDaemon = true }
@@ -63,19 +63,17 @@ class Sources(private val sources: List<Source>) {
         return futures.mapNotNull { future -> runCatching { future.get() }.getOrNull() }
     }
 
-    fun refresh() = sources.forEach { source ->
-        runCatching { source.refresh() }
-            .onFailure { Log.w(TAG, "${source.name} would not refresh: ${it.message}", it) }
-    }
-
     /** The rooms that are switched on. Everything but Settings works from these. */
     fun zones(): List<ZoneRef> = allZones().filter { zoneFilter(it.id) }
 
     /** Every room every source can see, switched on or not. */
-    fun allZones(): List<ZoneRef> = sources.flatMap { source ->
-        runCatching { source.zones() }
-            .onFailure { Log.w(TAG, "${source.name} would not list zones: ${it.message}") }
-            .getOrDefault(emptyList())
+    fun allZones(): List<ZoneRef> {
+        search.ready()
+        return sources.flatMap { source ->
+            runCatching { source.zones() }
+                .onFailure { Log.w(TAG, "${source.name} would not list zones: ${it.message}") }
+                .getOrDefault(emptyList())
+        }
     }
 
     /** Every LAN host a source vouches for, for the art proxy. */
@@ -105,15 +103,23 @@ class Sources(private val sources: List<Source>) {
      * a caller that knows the person asking is holding the device: to anybody else
      * it is one more room.
      */
-    fun here(): Playing? {
+    fun here(): Playing? = ofThisDevice("this device") { it.here() }
+
+    /**
+     * What an app on this device is playing on something else, for the same caller. It is known
+     * before any room has been asked, and the room is not: see [heardIn].
+     */
+    fun elsewhere(): Playing? = ofThisDevice("steered from this device") { it.elsewhere() }
+
+    private fun ofThisDevice(what: String, ask: (Source) -> Playing?): Playing? {
         val playing = sources.firstNotNullOfOrNull { source ->
-            runCatching { source.here()?.plainlyNamed() }
+            runCatching { ask(source)?.plainlyNamed() }
                 .onFailure { Log.w(TAG, "${source.name} would not answer for this device: ${it.message}") }
                 .getOrNull()
         }
         val shown = playing?.takeIf { zoneFilter(it.zoneId) }
         Log.d(
-            TAG, "this device: " + when {
+            TAG, "$what: " + when {
                 shown != null -> "${shown.artist} / ${shown.album}"
                 playing != null -> "playing, but its room is switched off"
                 else -> "nothing to draw a card from"
@@ -134,12 +140,13 @@ class Sources(private val sources: List<Source>) {
     fun anyZones(): Boolean = zones().isNotEmpty()
 
     fun nowPlaying(preferId: String? = preferredZoneId): Playing? {
+        search.ready()
         // Filtered here too, because the fast path below returns it as it is.
         val chosen = preferId?.takeIf { zoneFilter(it) }?.let { ask(it) }
 
         // The chosen room is playing and named the whole record. No other source
         // could add anything, so none is disturbed.
-        if (chosen != null && chosen.state.isPlaying && quality(chosen) == FULL) return chosen
+        if (chosen != null && chosen.state.isPlaying && quality(chosen) == WHOLE_RECORD) return chosen
 
         val candidates = ArrayList<Playing>()
         chosen?.let { candidates += it }
@@ -202,7 +209,9 @@ class Sources(private val sources: List<Source>) {
         val zones = zones()
         val playing = askEachZoneMap(zones, ::inZone)
         val all = zones.map { Room(it, playing[it.id]) }
-        return all
+        // Music steered from this device is one record in one room, however many of them say so.
+        val steered = elsewhere()?.takeIf { steered -> all.any { it.plays(steered) } }
+        return all.filter { it.zone.id != steered?.zoneId }
             .groupBy { Normalize.text(it.zone.name) }
             .map { (_, sharing) -> sharing.minWith(bestFirst) }
             .sortedBy { Normalize.text(it.zone.name) }
@@ -228,6 +237,7 @@ class Sources(private val sources: List<Source>) {
     fun inZone(zoneId: String): Playing? {
         // A room that is off is not even asked.
         if (!zoneFilter(zoneId)) return null
+        search.ready()
         return ask(zoneId)?.takeIf { quality(it) >= 0 }
     }
 
@@ -267,14 +277,5 @@ class Sources(private val sources: List<Source>) {
 
     private companion object {
         const val TAG = "Sources"
-
-        /** The [quality] of an answer with both an album and an artist. */
-        const val FULL = 3
     }
 }
-
-/**
- * One room and what it is playing. A silent room is still listed, or it would look
- * as if it had gone off the network.
- */
-data class Room(val zone: ZoneRef, val playing: Playing?)

@@ -109,7 +109,7 @@ class UpnpTransportTest {
         soap = SoapClient(OkHttpClient()),
         http = OkHttpClient(),
         discover = { listOf(server.url("/description.xml").toString()) }
-    )
+    ).apply { look() }
 
     // ------------------------------------------------------ what is playing
 

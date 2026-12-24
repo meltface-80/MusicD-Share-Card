@@ -11,17 +11,17 @@ import com.musicd.sharecard.library.SoundQuality
  * comes from whoever holds the record: when Roon plays to a speaker, the speaker
  * sees only a stream.
  */
-interface Source {
+interface Source : Searched {
 
-    /** Shown beside the room name, and the prefix of its zone ids. */
-    val name: String
+    /** Also the prefix of its zone ids. */
+    override val name: String
 
     /** Begins whatever long-lived work this source needs. Called once. */
     fun start() {}
 
     fun stop() {}
 
-    /** Every room this source can answer about. */
+    /** Every room this source knows of now. Neither this nor [nowPlaying] looks for devices. */
     fun zones(): List<ZoneRef>
 
     /**
@@ -39,14 +39,17 @@ interface Source {
     /** One sentence the user must act on, or null. */
     fun notice(): String? = null
 
-    /** Looks for devices again. What the Refresh button asks for. */
-    fun refresh() {}
-
     /**
      * What the device running this app is playing out of itself, or null. Must open
-     * no socket: its value is being there before a discovery sweep has begun.
+     * no socket: its value is being there before anybody else has been asked.
      */
     fun here(): Playing? = null
+
+    /**
+     * What an app on this device is playing out of something else, such as a speaker, or null.
+     * The app knows the record, and only the rooms know which of them it is in. Opens no socket.
+     */
+    fun elsewhere(): Playing? = null
 
     /**
      * Switched on, and waiting for a permission only the person holding the device
@@ -63,12 +66,21 @@ interface Source {
  * a session id.
  */
 internal fun quality(playing: Playing): Int = when {
-    playing.album.isNotEmpty() && playing.artist.isNotEmpty() -> 3
+    playing.album.isNotEmpty() && playing.artist.isNotEmpty() -> WHOLE_RECORD
     playing.artist.isNotEmpty() -> 2
     playing.album.isNotEmpty() -> 1
     playing.track.isNotEmpty() -> 0
     else -> -1
 }
+
+/** The [quality] of an answer with both an album and an artist. */
+internal const val WHOLE_RECORD = 3
+
+/** Whether two answers are about one record, which one of them may name more fully. */
+internal fun isSameRecord(a: Playing, b: Playing): Boolean =
+    Normalize.namesOverlap(a.artist, b.artist) &&
+        if (a.album.isEmpty() || b.album.isEmpty()) Normalize.namesOverlap(a.track, b.track)
+        else Normalize.namesOverlap(a.album, b.album)
 
 /** The same answer without the edition or the sound quality an app wrote beside a name. */
 internal fun Playing.plainlyNamed(): Playing = copy(

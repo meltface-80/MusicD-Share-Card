@@ -5,6 +5,7 @@ import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
 import com.musicd.sharecard.source.ZoneRef
+import com.musicd.sharecard.source.WHOLE_RECORD
 import com.musicd.sharecard.source.quality
 
 /**
@@ -56,6 +57,18 @@ class DeviceSource(
         if (report.access != DeviceAudio.Access.GRANTED) return null
         return best(report.sessions.filterNot { it.remote })
             ?.takeIf { it.state.isPlaying && quality(it) >= 1 }
+    }
+
+    /**
+     * The record a music app here is playing on a speaker. Nothing when this phone is making a
+     * sound itself, and nothing half described: the rooms are asked next and may know better.
+     */
+    override fun elsewhere(): Playing? {
+        val report = read()
+        if (report.access != DeviceAudio.Access.GRANTED) return null
+        val (steering, own) = report.sessions.partition { it.remote }
+        if (own.map(::playing).any { it.state.isPlaying && quality(it) >= 1 }) return null
+        return best(steering)?.takeIf { it.state.isPlaying && quality(it) == WHOLE_RECORD }
     }
 
     /** Switched on, and refused by Android. [notice] is written in terms of this. */

@@ -104,6 +104,7 @@ class NowPlayingApiTest {
             "nothing is allowed before anything has been seen playing",
             sonos.artHosts().contains("192.168.0.57")
         )
+        sonos.look()
         sonos.nowPlaying(null)
         assertTrue(
             "the streaming host must be allowed once it has been seen",

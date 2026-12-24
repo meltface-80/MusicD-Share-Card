@@ -20,7 +20,16 @@ class RoonSource(private val client: RoonClient) : Source {
 
     override fun stop() = client.stop()
 
-    override fun refresh() = client.rediscover()
+    /** The connection to a Core known from before is made as the app starts, and the rooms come with it. */
+    override fun askKnown() {
+        if (client.knowsACore) client.awaitRooms(KNOWN_CORE_MS)
+    }
+
+    /** Roon is searched for when the app starts, and again only when somebody asks for it. */
+    override fun search(pressed: Boolean) {
+        if (pressed) client.rediscover()
+        client.awaitRooms(NEW_CORE_MS)
+    }
 
     override fun zones(): List<ZoneRef> = client.zones().map { zone ->
         ZoneRef(
@@ -104,6 +113,10 @@ class RoonSource(private val client: RoonClient) : Source {
 
     companion object {
         const val NAME = "Roon"
+
+        /** How long a Core gets to send its rooms: one connected to before, and one just found. */
+        private const val KNOWN_CORE_MS = 1_500L
+        private const val NEW_CORE_MS = 3_000L
 
         /** The host half of an image URL, for the art allow-list. */
         internal fun hostOf(url: String): String? =

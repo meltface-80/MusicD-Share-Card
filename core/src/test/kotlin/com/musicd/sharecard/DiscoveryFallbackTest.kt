@@ -47,7 +47,7 @@ class DiscoveryFallbackTest {
     @Test
     fun `a player found by scan is used when multicast finds nothing`() {
         val (h, scans) = household(ssdp = emptyList(), scan = listOf("10.0.0.1"))
-        h.refresh()
+        h.look()
         assertEquals(1, scans.size)
         assertEquals(1, h.groups().size)
         assertEquals("Living Room", h.groups()[0].coordinator.name)
@@ -58,7 +58,7 @@ class DiscoveryFallbackTest {
     fun `the scan is NOT run when multicast already found a player`() {
         // It is hundreds of connections where one datagram did the job.
         val (h, scans) = household(ssdp = listOf("10.0.0.1"), scan = listOf("10.0.0.1"))
-        h.refresh()
+        h.look()
         assertTrue("the scan should not have run: $scans", scans.isEmpty())
         assertEquals(1, h.groups().size)
     }
@@ -72,7 +72,7 @@ class DiscoveryFallbackTest {
             discover = { discoverCalls++; emptyList() },
             scan = { SonosScan.Result(emptyList(), emptyList()) }
         )
-        h.refresh()
+        h.look()
         assertEquals("a supplied address is the whole point of supplying it", 0, discoverCalls)
         assertEquals(1, h.groups().size)
     }
@@ -82,7 +82,7 @@ class DiscoveryFallbackTest {
         // "I cannot see your speakers" and "nothing is playing" have different
         // fixes.
         val (h, _) = household(ssdp = emptyList(), scan = emptyList())
-        h.refresh()
+        h.look()
         assertTrue(h.groups().isEmpty())
         assertFalse(h.reachable)
     }
@@ -94,7 +94,7 @@ class DiscoveryFallbackTest {
             scan = listOf("10.0.0.99"),
             reachableHosts = emptySet()
         )
-        h.refresh()
+        h.look()
         assertFalse("nothing answered, so this is not a quiet house", h.reachable)
         assertTrue(h.groups().isEmpty())
     }
@@ -102,7 +102,7 @@ class DiscoveryFallbackTest {
     @Test
     fun `discovery records what it did, for the diagnostics page`() {
         val (h, _) = household(ssdp = emptyList(), scan = listOf("10.0.0.1"))
-        h.refresh()
+        h.look()
         val notes = h.lastDiscovery.joinToString(" ")
         assertTrue("should say SSDP found nothing: $notes", notes.contains("SSDP found 0"))
         assertTrue("should say it fell back to a scan: $notes", notes.contains("scanning"))

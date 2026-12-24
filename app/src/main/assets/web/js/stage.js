@@ -45,7 +45,7 @@ export function spinner(text) {
 
 /** @param {string} text plain words of the page's own */
 export function spinnerHtml(text) {
-  return `<div class="placeholder"><div class="spinner"></div><div>${text}</div></div>`;
+  return `<div class="placeholder waiting"><div class="spinner"></div><div>${text}</div></div>`;
 }
 
 /** @param {string} text */

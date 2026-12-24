@@ -3,6 +3,18 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.43
+
+- **The card appears much sooner.** Music that this phone plays on a speaker, such as Spotify on
+  a WiiM, is drawn straight away from what the phone knows. It used to wait until the whole
+  house had been searched for speakers, about ten seconds. The room's name follows when the
+  speaker has answered.
+- That music is one room now. It was listed twice, as the speaker and as **This device**, and you
+  had to choose between them.
+- Speakers found before are asked directly when the app opens. The search for new ones goes on
+  behind the card and holds nothing up.
+- **Refresh** keeps the card on the screen until the next one is ready.
+
 ## 1.0.42
 
 - Webhooks are gone: the button under the card, the **Webhooks** screen, and everything behind

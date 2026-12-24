@@ -18,42 +18,29 @@ const GRANT_WAIT_MS = 1200;
 export async function load(force) {
   const mine = claimStage();
   selectTab("card");
-  clearCardRows();
+  // Refresh asks about the card on screen, which stays there until there is something to put in its place.
+  if (!force || !state.card) {
+    clearCardRows();
+    spinner("Looking for what’s playing…");
+  }
   state.notice = "";
   state.requests = new AbortController();
-  const signal = { signal: state.requests.signal };
   busy(true);
-  spinner("Looking for what’s playing…");
 
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let grantTimer;
   try {
-    if (!zoneSel.value) {
-      // The phone itself is asked first: it answers without the network, so its
-      // card does not wait for a search of the house.
-      const here = await askHere(signal);
-      if (mine !== state.token) return;
-      if (here.album || here.artist) {
-        loadZones(force, signal);
-        await buildCard(mine, here);
-        return;
-      }
-      if (here.grant) {
+    await answers(force, { signal: state.requests.signal }, (playing) => {
+      if (mine !== state.token) return null;
+      clearTimeout(grantTimer);
+      if (playing.settled === false && playing.grant && !isRecord(playing)) {
         grantTimer = setTimeout(() => { if (mine === state.token) showGrant(false); }, GRANT_WAIT_MS);
       }
-    }
-
-    await loadZones(force, signal);
-    if (mine !== state.token) return;
-    const params = new URLSearchParams();
-    if (zoneSel.value) params.set("zone", zoneSel.value);
-    if (force) params.set("refresh", "1");
-    const playing = await getJson("/api/now-playing?" + params, signal);
-    if (mine !== state.token) return;
-    clearTimeout(grantTimer);
-    await showAnswer(mine, playing);
+      return showAnswer(mine, playing);
+    });
   } catch (e) {
     if (mine !== state.token || isAborted(e)) return;
+    clearCardRows();
     message("Could not build the card.");
     errEl.textContent = errorText(e);
     note("error", "the card could not be built: " + errorText(e));
@@ -63,8 +50,44 @@ export async function load(force) {
   }
 }
 
+/**
+ * Asks what is playing until the server says that an answer is the last word: first this phone,
+ * which needs no network, then the rooms known now, then all there are once the house has been
+ * searched. Each answer is shown as it comes, and `show` says null when nobody is waiting any more.
+ * @param {boolean} force @param {RequestInit} signal
+ * @param {(playing: any) => Promise<void> | null} show
+ */
+async function answers(force, signal, show) {
+  const here = zoneSel.value ? { settled: false } : await askHere(signal);
+  let shown = show(here);
+  const rooms = showRooms(force, signal);
+  // A page that has just opened starts from the room the server remembers.
+  if (!force) await rooms;
+  let more = here.settled ? null : force ? "refresh" : "now";
+  while (shown && more) {
+    const params = new URLSearchParams();
+    if (zoneSel.value) params.set("zone", zoneSel.value);
+    if (more !== "now") params.set(more, "1");
+    const playing = await getJson("/api/now-playing?" + params, signal);
+    shown = show(playing);
+    more = playing.settled === false && more !== "found" ? "found" : null;
+  }
+  await shown;
+}
+
+/** @param {any} playing */
+const isRecord = (playing) => !!(playing.album || playing.artist);
+
 /** @param {number} mine @param {any} playing */
 async function showAnswer(mine, playing) {
+  if (isRecord(playing)) {
+    await buildCard(mine, playing);
+    return;
+  }
+  // Nothing yet is not nothing: the next answer may have more to say.
+  if (playing.settled === false) return;
+
+  clearCardRows();
   const notices = (playing.notices || []).join(" ");
   // The server decides when there is a choice to make; the page never counts rooms.
   if (playing.choose) {
@@ -74,10 +97,6 @@ async function showAnswer(mine, playing) {
     });
     state.grantNeeded = !!playing.grant;
     drawHint(notices || "Tap a room to make its card.");
-    return;
-  }
-  if (playing.album || playing.artist) {
-    await buildCard(mine, playing);
     return;
   }
   if (playing.grant) {
@@ -99,22 +118,37 @@ async function askHere(signal) {
     return await getJson("/api/now-playing?here=1", signal);
   } catch (e) {
     if (isAborted(e)) throw e;
-    return {};
+    return { settled: false };
   }
 }
 
-/** @param {boolean} force @param {RequestInit} signal */
-async function loadZones(force, signal) {
+/** The rooms known now, and later those that a search still going finds. @param {boolean} force @param {RequestInit} signal */
+async function showRooms(force, signal) {
+  if ((await listRooms(force ? "?refresh=1" : "", signal))?.searching) listRooms("?found=1", signal);
+}
+
+/** @param {string} query @param {RequestInit} signal */
+async function listRooms(query, signal) {
   let data;
   try {
-    data = await getJson("/api/zones" + (force ? "?refresh=1" : ""), signal);
+    data = await getJson("/api/zones" + query, signal);
   } catch {
-    return;
+    return null;
   }
+  fillPicker(data);
+  return data;
+}
+
+/** @param {any} data */
+function fillPicker(data) {
   /** @type {import("./state.js").Zone[]} */
   const zones = data.zones || [];
   zoneWrap.classList.toggle("hidden", zones.length < 2);
   if (zones.length < 2) return;
+  // Changed only when the rooms are others, or it would close under somebody's finger.
+  const names = JSON.stringify(zones);
+  if (zoneSel.dataset.rooms === names) return;
+  zoneSel.dataset.rooms = names;
 
   // The server's remembered room is only a start for a page nobody has touched:
   // an empty picker is also how "Whatever's playing" is chosen.

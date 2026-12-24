@@ -54,7 +54,7 @@ class HouseholdTest {
     @Test
     fun `a group is presented once, named after its coordinator`() {
         val h = household()
-        h.refresh()
+        h.look()
         val groups = h.groups()
         assertEquals(2, groups.size)
         assertEquals("Living Room + 1", groups.first { it.uid == "RINCON_A" }.displayName)
@@ -65,14 +65,14 @@ class HouseholdTest {
     fun `a grouped room resolves to the coordinator that is actually playing`() {
         // The music is coming out of the kitchen; it is coordinated elsewhere.
         val h = household()
-        h.refresh()
+        h.look()
         assertEquals("RINCON_A", h.group("RINCON_B")?.uid)
     }
 
     @Test
     fun `the group lists its rooms, coordinator first`() {
         val h = household()
-        h.refresh()
+        h.look()
         assertEquals(
             listOf("Living Room", "Kitchen"),
             h.group("RINCON_A")?.roomNames
@@ -84,7 +84,7 @@ class HouseholdTest {
     @Test
     fun `the room that is playing is chosen without being named`() {
         val h = household()
-        h.refresh()
+        h.look()
         players["10.0.0.3"]!!.state = TransportState.PLAYING
         players["10.0.0.3"]!!.track = album("Spiderland", "Slint")
 
@@ -98,7 +98,7 @@ class HouseholdTest {
     @Test
     fun `a playing room beats the one the user picked but which has stopped`() {
         val h = household()
-        h.refresh()
+        h.look()
         players["10.0.0.1"]!!.state = TransportState.STOPPED
         players["10.0.0.3"]!!.state = TransportState.PLAYING
         players["10.0.0.3"]!!.track = album("Rumours", "Fleetwood Mac")
@@ -110,7 +110,7 @@ class HouseholdTest {
     @Test
     fun `the picked room wins while it is playing, and nothing else is asked`() {
         val h = household()
-        h.refresh()
+        h.look()
         players["10.0.0.1"]!!.state = TransportState.PLAYING
         players["10.0.0.1"]!!.track = album("Loveless", "My Bloody Valentine")
         players["10.0.0.3"]!!.state = TransportState.PLAYING
@@ -128,7 +128,7 @@ class HouseholdTest {
     @Test
     fun `a paused room still makes a card when nothing is playing`() {
         val h = household()
-        h.refresh()
+        h.look()
         players["10.0.0.1"]!!.state = TransportState.PAUSED
         players["10.0.0.1"]!!.track = album("Blue", "Joni Mitchell")
 
@@ -141,14 +141,14 @@ class HouseholdTest {
     @Test
     fun `a silent household answers nothing rather than an empty card`() {
         val h = household()
-        h.refresh()
+        h.look()
         assertNull(h.nowPlaying()?.nowPlaying?.album)
     }
 
     @Test
     fun `a speaker that has dropped off wifi is skipped, not fatal`() {
         val h = household()
-        h.refresh()
+        h.look()
         players["10.0.0.1"]!!.offline = true
         players["10.0.0.3"]!!.state = TransportState.PLAYING
         players["10.0.0.3"]!!.track = album("Illmatic", "Nas")
@@ -160,31 +160,31 @@ class HouseholdTest {
     // ------------------------------------------------------------- topology
 
     @Test
-    fun `the topology is held rather than re-read on every card`() {
+    fun `the topology is held rather than read again for every card`() {
         val h = household()
-        h.refresh()
+        h.look()
         val first = players["10.0.0.1"]!!.asked.count { it == "topology" }
-        h.refresh()
-        h.refresh()
+        h.groups()
+        h.nowPlaying()
         assertEquals(first, players["10.0.0.1"]!!.asked.count { it == "topology" })
     }
 
     @Test
-    fun `refresh with force re-reads it, which is what a regroup needs`() {
+    fun `another look reads it again, which is what a regroup needs`() {
         val h = household()
-        h.refresh()
+        h.look()
         val before = players["10.0.0.1"]!!.asked.count { it == "topology" }
-        h.refresh(force = true)
+        h.look()
         assertEquals(before + 1, players["10.0.0.1"]!!.asked.count { it == "topology" })
     }
 
     @Test
     fun `a failed scan keeps the last good picture instead of emptying the UI`() {
         val h = household()
-        h.refresh()
+        h.look()
         assertEquals(2, h.groups().size)
         players.values.forEach { it.offline = true }
-        h.refresh(force = true)
+        h.look()
         assertEquals("a single bad scan must not empty the room list", 2, h.groups().size)
     }
 
@@ -192,7 +192,7 @@ class HouseholdTest {
     fun `a second player answers the topology when the first will not`() {
         val h = household(seeds = listOf("10.0.0.1", "10.0.0.2"))
         players["10.0.0.1"]!!.offline = true
-        h.refresh()
+        h.look()
         assertEquals(2, h.groups().size)
     }
 

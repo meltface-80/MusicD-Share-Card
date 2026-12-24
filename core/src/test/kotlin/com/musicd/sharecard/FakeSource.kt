@@ -1,5 +1,7 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.sonos.Household
+import com.musicd.sharecard.sonos.SonosSource
 import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
@@ -59,3 +61,11 @@ internal fun playing(
     track = track,
     state = state
 )
+
+/** One look at the house, as [Sources] has it done: the devices known first, and then the others. */
+internal fun Source.look() {
+    askKnown()
+    search(pressed = false)
+}
+
+internal fun Household.look() = SonosSource(this).look()
