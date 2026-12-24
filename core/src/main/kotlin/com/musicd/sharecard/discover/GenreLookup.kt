@@ -86,20 +86,25 @@ class GenreLookup(
             ReleaseGroups.original(rows, Normalize.stripEdition(album), Normalize.primaryArtist(artist))
         }
         // New records are often untagged while the act has been tagged for years.
-        val untagged = matched.values.filterNotNull().filter { strongTags(it).isEmpty() }.mapNotNull(::actId).distinct()
+        val untagged = matched.values.filterNotNull()
+            .filter { ReleaseGroups.strongTags(it).isEmpty() }.mapNotNull(::actId).distinct()
         val acts = if (untagged.isEmpty()) emptyMap() else tagsOfActs(untagged)
         for ((record, row) in matched) {
             val known = row?.let {
-                val tags = strongTags(it).ifEmpty { acts[actId(it)].orEmpty() }
+                val tags = ReleaseGroups.strongTags(it).ifEmpty { acts[actId(it)].orEmpty() }
                 Known(tags, it.strOrNull("title"), ReleaseGroups.dateOf(it), isStudioAlbum(it))
             }
             shelf.put(recordKey(record.first, record.second), known ?: Known.NOTHING)
         }
     }
 
+    /** What people call the music of one act, by its MusicBrainz id. Throws when there was no answer. */
+    fun tagsOfAct(id: String): List<String> =
+        ask("/ws/2/artist/${urlEncode(id)}?inc=tags&fmt=json")?.let(ReleaseGroups::strongTags).orEmpty()
+
     private fun tagsOfActs(ids: List<String>): Map<String, List<String>> {
         val json = ask("/ws/2/artist?query=${urlEncode("arid:(${ids.joinToString(" OR ")})")}&fmt=json&limit=$ROWS")
-        return ReleaseGroups.rowsOf(json, "artists").associate { it.str("id") to strongTags(it) }
+        return ReleaseGroups.rowsOf(json, "artists").associate { it.str("id") to ReleaseGroups.strongTags(it) }
     }
 
     /**
@@ -145,8 +150,10 @@ class GenreLookup(
     private fun tagged(terms: List<String>) =
         "tag:(" + terms.joinToString(" OR ", transform = ReleaseGroups::quoted) + ")"
 
-    private fun found(row: JSONObject) =
-        Found(actOf(row), row.str("title"), ReleaseGroups.dateOf(row).orEmpty(), strongTags(row), votes(row))
+    private fun found(row: JSONObject) = Found(
+        actOf(row), row.str("title"), ReleaseGroups.dateOf(row).orEmpty(),
+        ReleaseGroups.strongTags(row), ReleaseGroups.votes(row)
+    )
 
     private fun groups(query: String): List<JSONObject> =
         ReleaseGroups.rowsOf(ask(ReleaseGroups.search(query)), "release-groups")
@@ -162,20 +169,6 @@ class GenreLookup(
     private fun actId(row: JSONObject): String? =
         row.optJSONArray("artist-credit")?.optJSONObject(0)?.optJSONObject("artist")?.strOrNull("id")
 
-    /**
-     * The tags enough people agree on. An act played for decades has been called
-     * everything by somebody, so one that few chose beside many is left out.
-     */
-    private fun strongTags(row: JSONObject): List<String> {
-        val votes = votes(row).entries.sortedByDescending { it.value }
-        val most = votes.firstOrNull()?.value ?: return emptyList()
-        return votes.filter { it.value * FAINT >= most }.map { it.key }.take(MAX_TAGS)
-    }
-
-    private fun votes(row: JSONObject): Map<String, Int> = ReleaseGroups.rowsOf(row, "tags")
-        .filter { it.optInt("count", 0) > 0 && it.strOrNull("name") != null }
-        .associate { it.str("name") to it.optInt("count", 0) }
-
     private companion object {
         const val TTL_MS = 3L * 24 * 60 * 60_000L
         const val KEPT = 1024
@@ -186,10 +179,6 @@ class GenreLookup(
 
         /** The most rows MusicBrainz gives in one answer. */
         const val ROWS = 100
-        const val MAX_TAGS = 8
-
-        /** A tag this many times rarer than the commonest is noise. */
-        const val FAINT = 4
 
         const val STUDIO_ALBUM = "primarytype:album AND status:official AND NOT secondarytype:" +
             "(live OR compilation OR demo OR remix OR interview OR spokenword OR audiobook)"

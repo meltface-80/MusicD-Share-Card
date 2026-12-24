@@ -56,7 +56,8 @@ internal object SimilarAnswers {
     data class Candidate(val id: String, val name: String, val fans: Int)
 
     /**
-     * The artists in a Deezer search that carry [artist]'s name, most followed first.
+     * The artists in a Deezer search that carry [artist]'s name: those with exactly that name
+     * first, or Air would be taken for Air Supply, and of these the most followed.
      *
      * Several acts can share a name, and the followers tell the famous one from the
      * rest. They only decide the order: a small act must still be found.
@@ -64,7 +65,10 @@ internal object SimilarAnswers {
     fun deezerCandidates(json: JSONObject?, artist: String): List<Candidate> =
         deezerArtists(json)
             .filter { Normalize.namesOverlap(it.name, artist) }
-            .sortedByDescending { it.fans }
+            .sortedWith(
+                compareByDescending<Candidate> { Normalize.act(it.name) == Normalize.act(artist) }
+                    .thenByDescending { it.fans }
+            )
 
     /** Related acts in Deezer's own order, at most [Similar.MOST]. */
     fun deezerRelated(json: JSONObject?): List<Act> =

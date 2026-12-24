@@ -7,11 +7,14 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A whole lookup of the acts like an act, against one server standing in for ListenBrainz
@@ -79,6 +82,27 @@ class SimilarTest {
         val acts = similar { path -> deezer(path, 4050 to "Talk Talk", *many) }.forArtist("Talk Talk", null)
         assertEquals(Similar.MOST - 1, acts.size)
         assertTrue(acts.none { it.name == "Talk Talk" })
+    }
+
+    @Test
+    fun `Deezer is asked while the id for ListenBrainz is still being looked for`() {
+        val deezerAsked = CountDownLatch(1)
+        val acts = similar { path ->
+            if (path.startsWith("/search/artist")) deezerAsked.countDown()
+            if (path.startsWith("/similar-artists/json")) ok(listenBrainz) else deezer(path, 7 to "The Blue Nile")
+        }.forArtist("Talk Talk") { "mbid".takeIf { deezerAsked.await(5, TimeUnit.SECONDS) } }
+        assertEquals(3, acts.size)
+    }
+
+    @Test
+    fun `a ListenBrainz that hangs is not waited for`() {
+        val from = System.nanoTime()
+        val acts = similar { path ->
+            if (path.startsWith("/similar-artists/json")) MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+            else deezer(path, 7 to "The Blue Nile")
+        }.forArtist("Talk Talk", "mbid")
+        assertEquals(listOf("The Blue Nile"), acts.map { it.name })
+        assertTrue("it was waited for", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from) < 5_000)
     }
 
     // ----------------------------------------------------------- ListenBrainz

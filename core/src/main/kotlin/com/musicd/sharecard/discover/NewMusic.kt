@@ -7,6 +7,7 @@ import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.library.interleave
 import com.musicd.sharecard.library.recordKey
 import com.musicd.sharecard.meta.CacheStore
+import com.musicd.sharecard.meta.RecordFacts
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.TtlCache
 import okhttp3.OkHttpClient
@@ -38,8 +39,8 @@ class NewMusic(
     private val genres: GenreLookup? = null,
     /** Finds records like the ones played. Null leaves them out. */
     private val alike: Alike? = null,
-    /** The MusicBrainz id of the act that made a record, where the card has found it. */
-    private val actId: (PlayHistory.Heard) -> String? = { null },
+    /** What is known of a record that was played, or null when nobody answers. */
+    private val facts: (PlayHistory.Heard) -> RecordFacts? = { null },
     /** Where sleeves are kept across a restart. */
     store: CacheStore = CacheStore.NONE,
     /** For the tests: an answer without a request, and a fixed date. */
@@ -191,7 +192,7 @@ class NewMusic(
     private fun likeWhatWasPlayed(heard: List<PlayHistory.Heard>, look: Look): List<Pick> {
         val engine = alike ?: return emptyList()
         val lists = heard.filter { it.album.isNotBlank() }.take(ALIKE_TO).map { played ->
-            engine.to(played.album, played.artist, actId(played)).mapNotNull { record ->
+            engine.to(played.album, played.artist) { facts(played) }.mapNotNull { record ->
                 val fits = look.focus.isEmpty ||
                     look.focus.admits(record.tags) && look.focus.years.admit(record.released)
                 val album = record.album?.takeIf { fits && !look.isPlayed(record.artist) } ?: return@mapNotNull null

@@ -34,6 +34,8 @@ ListenBrainz and Deezer.
 
 - One, and a broad one: the genre in `Genres` that the record's most chosen MusicBrainz
   genre belongs to. The owner asked for the parent and not the style.
+- It is read from the row that has the date. Seen: a search row carries the same tags, with the
+  same votes, as the record asked for by its id.
 
 ## The write-up
 
@@ -64,12 +66,28 @@ named after its band got the page of the band, which names the act as well as an
 - When MusicBrainz does not answer, the album most people keep on Deezer stands in, without a
   year: Deezer dates the edition it sells. That is not remembered.
 - Seen: ListenBrainz answers 400 to a dataset name it does not have, and lists those it does.
-  `Similar.ALGORITHM` is one from that list.
-  Without a MusicBrainz id it is not asked.
+  `Similar.ALGORITHM` is one from that list. Without a MusicBrainz id it is not asked, and it is
+  not waited for past two and a half seconds.
 - Deezer refuses with a 200 and an error in it, "Quota limit exceeded". Everything that asks
   it shares `Deezer.gate`, which spaces out the starts and lets the answers overlap.
-- The first row of a search is not the answer. Rows that carry the name are tried with the
-  most followed first, and a namesake with no related acts is not the end.
+- The first row of a search is not the answer. Rows that carry the name are tried, those with
+  exactly that name first and of them the most followed: Air is not Air Supply. A namesake
+  with no related acts is not the end.
+
+## How long it takes
+
+- MusicBrainz is the slow one. Seen on several days: it refuses two searches in three for
+  everybody (503, `X-RateLimit-Zone: search`), however far apart they are, and a record asked for
+  by its id one time in three. A refusal takes 50 ms, and on a bad day one hangs for ten
+  seconds. So a question is asked again each second for eight, and cut short after four
+  (`JsonHost.Again`). Asking less is what helps: one question gives the date, the genre, the
+  act's id and the styles.
+- Everybody is asked at the same time, and what each says has a shelf of its own. One answer for
+  all was only as quick as the slowest, and was forgotten whole when MusicBrainz was busy.
+- `/api/extras` answers three times at most: with what is remembered (`fast`), after a second with
+  what has come in (`soon`), and when everybody is done. The page draws again only for more.
+- `Once` lets the card, the suggestions and Discover share a lookup that is still going.
+- The card stops at three acts. Discover wants more of them, and goes on from there.
 
 ## Failing
 

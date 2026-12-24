@@ -46,6 +46,30 @@ test("a score not looked up before is added to a card that was remembered", asyn
   await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("9.4"));
 });
 
+test("the words do not wait for the date, and what is whole is not asked for again", async () => {
+  const words = { release: "", bio: "An album.", genre: "", reading: [], links: [], whole: false };
+  let late = true;
+  const answer = async (/** @type {any} */ _, /** @type {URL} */ u) => {
+    if (u.pathname !== "/api/extras") return undefined;
+    if (u.searchParams.has("fast")) return { json: { ...words, bio: "" } };
+    await pause(400);
+    if (late && u.searchParams.has("soon")) return { json: words };
+    return { json: { ...words, release: "1991-09-23", genre: "Rock", whole: true } };
+  };
+  const page = await app.open({ ...record, answer }, { before: spyOnCanvas });
+  await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("RELEASED 23 SEP 1991"));
+  const drawn = await page.evaluate(() => /** @type {any} */ (window).drawn);
+  assert.ok(drawn.indexOf("An album.") < drawn.indexOf("RELEASED 23 SEP 1991"));
+  assert.equal(drawn.filter((/** @type {string} */ t) => t === "Screamadelica").length, 3, "drawn once for each answer");
+
+  late = false;
+  app.asked.length = 0;
+  await page.reload();
+  await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("RELEASED 23 SEP 1991"));
+  await pause(200);
+  assert.equal(app.asked.filter((a) => a.startsWith("GET /api/extras")).length, 2, "nothing was missing");
+});
+
 test("a card remembered whole is not looked up again", async () => {
   const page = await app.open({ ...record, extras: { whole: true } });
   await page.waitForSelector("#similar a");

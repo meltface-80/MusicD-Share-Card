@@ -3,12 +3,15 @@ package com.musicd.sharecard.meta
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.Once
+import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.library.interleave
 import com.musicd.sharecard.strOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 /**
  * Acts like an act, the closest first. Two services are asked and neither needs an account:
@@ -40,26 +43,34 @@ class Similar(
     private val notes = AttemptLog(MAX_NOTES, TAG)
     private val lbGate = RateGate(LB_INTERVAL_MS)
 
+    /** ListenBrainz is the better for being there, and is not worth waiting long for. */
+    private val impatient = http.newBuilder().callTimeout(LB_PATIENCE_MS, TimeUnit.MILLISECONDS).build()
+    private val asking = Once<String, List<Act>>()
+
+    /** The same for an act whose id is known already, or not at all. */
+    fun forArtist(credit: String, mbid: String?): List<Act> = forArtist(credit) { mbid }
+
     /**
      * Up to [MOST] acts like the first act credited in [credit], or empty.
      *
      * Without an [mbid] ListenBrainz is not asked. Looking one up by name could find
-     * another act that shares it, and every suggestion would then be about them.
+     * another act that shares it, and every suggestion would then be about them. Finding the id
+     * may take a while, and Deezer is asked meanwhile.
      */
-    fun forArtist(credit: String, mbid: String?): List<Act> {
+    fun forArtist(credit: String, mbid: () -> String?): List<Act> {
         val artist = Normalize.primaryArtist(credit)
         if (artist.isBlank()) return emptyList()
-        cache.peek(key(artist))?.let { return it }
-        val fromListenBrainz = if (mbid.isNullOrBlank()) {
-            notes.note("$artist -> no MusicBrainz id, so ListenBrainz was not asked")
-            emptyList()
-        } else {
-            runCatching { viaListenBrainz(mbid) }.getOrElse { emptyList() }
+        return cache.peek(key(artist)) ?: asking.get(key(artist)) {
+            cache.peek(key(artist)) ?: lookUp(artist, mbid)
         }
-        val fromDeezer = runCatching { viaDeezer(artist) }.getOrNull()
-        val acts = together(fromListenBrainz, fromDeezer.orEmpty()).filter { key(it.name) != key(artist) }
+    }
+
+    private fun lookUp(artist: String, mbid: () -> String?): List<Act> {
+        val (listenBrainz, deezer) =
+            atOnce(listOf({ viaListenBrainz(artist, mbid()) }, { viaDeezer(artist) })).map { it.getOrNull() }
+        val acts = together(listenBrainz.orEmpty(), deezer.orEmpty()).filter { key(it.name) != key(artist) }
         // Nobody answering is not the same as nobody being like them.
-        if (acts.isNotEmpty() || fromDeezer != null) cache.put(key(artist), acts)
+        if (acts.isNotEmpty() || deezer != null) cache.put(key(artist), acts)
         return acts
     }
 
@@ -89,10 +100,14 @@ class Similar(
 
     // ------------------------------------------------------- the two services
 
-    private fun viaListenBrainz(mbid: String): List<Act> {
+    private fun viaListenBrainz(artist: String, mbid: String?): List<Act> {
+        if (mbid.isNullOrBlank()) {
+            notes.note("$artist -> no MusicBrainz id, so ListenBrainz was not asked")
+            return emptyList()
+        }
         val url = "$listenBrainz/similar-artists/json?artist_mbids=" + urlEncode(mbid) +
             "&algorithm=" + urlEncode(ALGORITHM)
-        val answer = lbGate.run { fetch(url) }
+        val answer = lbGate.start { fetch(url, impatient) }
         if (!answer.ok) {
             notes.note(
                 "listenbrainz($mbid) -> HTTP ${answer.status}" +
@@ -150,10 +165,10 @@ class Similar(
      */
     private data class Answer(val status: Int, val body: String?, val ok: Boolean)
 
-    private fun fetch(url: String): Answer {
+    private fun fetch(url: String, by: OkHttpClient = http): Answer {
         val request = Request.Builder().url(url).header("User-Agent", userAgent).build()
         return try {
-            http.newCall(request).execute().use { response ->
+            by.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.d(TAG, "$url -> ${response.code}")
                     val why = runCatching { response.peekBody(MAX_ERROR_BYTES).string() }.getOrNull()
@@ -226,6 +241,8 @@ class Similar(
 
         const val LB_INTERVAL_MS = 250L
 
+        /** Seen: half a second as a rule, and now and then nearly five. */
+        const val LB_PATIENCE_MS = 2_500L
 
         /** How many search rows to look through for the name. */
         const val SEARCH_ROWS = 10

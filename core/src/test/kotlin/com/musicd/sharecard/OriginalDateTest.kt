@@ -39,11 +39,13 @@ class OriginalDateTest {
         id: String, date: String, title: String = "Iron Maiden", act: String = "Iron Maiden",
         type: String = "Album", also: String = ""
     ) = """{"id":"$id","score":100,"title":"$title","first-release-date":"$date","primary-type":"$type",
-            "secondary-types":[$also],"artist-credit":[{"artist":{"id":"a-$act","name":"$act"}}]}"""
+            "secondary-types":[$also],"tags":[{"name":"$id","count":1}],
+            "artist-credit":[{"artist":{"id":"a-$act","name":"$act"}}]}"""
 
+    /** The date, and the row it is from: each is tagged with its own id, and nothing is mixed. */
     private fun released(title: String, artist: String, vararg found: String): Pair<String?, String?> {
         rows = found.joinToString(",")
-        return metadata.musicBrainz.release(title, artist).let { it.released to it.group }
+        return metadata.musicBrainz.release(title, artist).let { it.released to it.tags.singleOrNull() }
     }
 
     /** The first rows MusicBrainz gives, in its order. */

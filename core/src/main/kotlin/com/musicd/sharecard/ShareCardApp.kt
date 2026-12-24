@@ -160,7 +160,7 @@ class ShareCardApp(
         newMusic = NewMusic(
             metaHttp, agent, history, editorial,
             similar = similar, genres = genres, alike = alike,
-            actId = { metadata.cachedExtras(it.album, it.artist)?.artistMbid }, store = cacheStore
+            facts = { metadata.record(it.album, it.artist) }, store = cacheStore
         ),
         editorial = editorial,
         events = events,

@@ -47,11 +47,12 @@ internal fun cardApi(
     roonBrowse: RoonBrowse? = null,
     lmsQueue: LmsQueue? = null,
     events: EventLog? = null,
-    spotify: Spotify? = null
+    spotify: Spotify? = null,
+    metadata: Metadata? = null
 ): CardApi {
     val http = metadataHttpClient()
     return CardApi(
-        sources, Metadata(http, "test", shelf), Pitchfork(http, "test", store = shelf), ArtProxy(http),
+        sources, metadata ?: Metadata(http, "test", shelf), Pitchfork(http, "test", store = shelf), ArtProxy(http),
         assets, "1.0.0",
         hostNotes = hostNotes, pin = pin, updater = updater, qobuz = qobuz,
         alike = alike, settingsStore = settings, roonBrowse = roonBrowse,
@@ -93,6 +94,11 @@ internal fun shelfWith(name: String, vararg entries: Pair<String, String>) = obj
     override fun load(namespace: String) = if (namespace == name) stamped else emptyMap()
     override fun put(namespace: String, key: String, value: String) {}
     override fun remove(namespace: String, key: String) {}
+}
+
+/** Everything on both shelves. */
+internal infix fun CacheStore.and(other: CacheStore) = object : CacheStore by this {
+    override fun load(namespace: String) = this@and.load(namespace) + other.load(namespace)
 }
 
 /** A Sonos household of two rooms, both silent until a test starts one. */

@@ -14,11 +14,15 @@ import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * What the internet says about a record. None of it is allowed to hold a card
  * back, so each slow lookup is its own route, and `fast=1` answers from the caches
- * without opening a socket.
+ * without opening a socket. With `soon=1` it answers after a moment with what has come
+ * in by then, and the lookups go on.
  */
 internal class LookupRoutes(
     private val metadata: Metadata,
@@ -29,27 +33,33 @@ internal class LookupRoutes(
     private val queue: QueueRoutes
 ) {
 
+    private val threads = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "sharecard-lookup").apply { isDaemon = true }
+    }
+
     /**
      * The release date, the blurb, the score and the links for one record.
      *
      * A source that is switched off is not asked. The metadata lookup runs even
-     * without Wikipedia, because the release date comes with it.
+     * without Wikipedia, because the release date comes with it. Whatever is found is
+     * kept, so the answer is read from there however long the finding took.
      */
     fun extras(request: Request): Response {
         val album = request.param("album").orEmpty()
         val artist = request.param("artist").orEmpty()
         if (album.isEmpty()) return Json.error(400, "No album named.")
-        val fast = request.param("fast") == "1"
+        val patience = when {
+            request.param("fast") == "1" -> 0
+            request.param("soon") == "1" -> SOON_MS
+            else -> LOOKING_MS
+        }
 
         val chosen = settingsStore.read()
-        val extras = if (fast) metadata.cachedExtras(album, artist)
-        else metadata.extras(album, artist)
+        val reviewed = chosen.reviewEnabled(Reviews.PITCHFORK)
+        if (patience > 0) lookUp(album, artist, reviewed, patience)
+        val extras = metadata.cachedExtras(album, artist)
         val bio = extras?.album?.takeIf { chosen.reviewEnabled(Reviews.WIKIPEDIA) }
-        val review = when {
-            !chosen.reviewEnabled(Reviews.PITCHFORK) -> null
-            fast -> pitchfork.cachedReviewFor(album, artist)
-            else -> pitchfork.reviewFor(album, artist)
-        }
+        val review = if (reviewed) pitchfork.cachedReviewFor(album, artist) else null
 
         val links = StreamingLinks.forAlbum(artist, album)
         // The services this device opens records in. Not filtered by the
@@ -76,21 +86,23 @@ internal class LookupRoutes(
                 .put("preferred", JSONArray(preferred.map {
                     linkJson(it).putOrNull("queue", queueFor(it.service, request))
                 }))
-                .put("whole", !fast || nothingLeftToAsk(chosen, extras, album, artist))
+                .put("whole", patience == LOOKING_MS || extras?.whole == true &&
+                    (!reviewed || pitchfork.hasLookedUp(album, artist)))
         )
     }
 
-    /**
-     * Whether asking again without `fast` could add anything. A source switched on
-     * after this record was remembered has not been asked about it yet.
-     */
-    private fun nothingLeftToAsk(
-        chosen: Settings,
-        extras: Metadata.AlbumExtras?,
-        album: String,
-        artist: String
-    ): Boolean = extras != null &&
-        (!chosen.reviewEnabled(Reviews.PITCHFORK) || pitchfork.hasLookedUp(album, artist))
+    /** Asks everybody at the same time, and waits for them no longer than [patience]. */
+    private fun lookUp(album: String, artist: String, reviewed: Boolean, patience: Long) {
+        val until = System.currentTimeMillis() + patience
+        val asked = listOfNotNull<() -> Any?>(
+            { metadata.extras(album, artist) },
+            if (reviewed) ({ pitchfork.reviewFor(album, artist) }) else null
+        ).map { threads.submit(Callable(it)) }
+        for (answer in asked) {
+            // Late or failed, it is missing from the answer and nothing more.
+            runCatching { answer.get(until - System.currentTimeMillis(), TimeUnit.MILLISECONDS) }
+        }
+    }
 
     /**
      * The chips that are only a link, so they cost no lookup. A label is always a
@@ -147,10 +159,7 @@ internal class LookupRoutes(
         return Json.obj(JSONObject().putOrNull("url", url))
     }
 
-    /**
-     * Three records like this one, each by another act. The artist's own id is a
-     * by-product of this record's metadata, so that is looked up first.
-     */
+    /** Three records like this one, each by another act. */
     fun similarActs(request: Request): Response {
         val artist = request.param("artist").orEmpty()
         val album = request.param("album").orEmpty()
@@ -161,7 +170,7 @@ internal class LookupRoutes(
         val reviewed = settingsStore.read().reviewEnabled(Reviews.ALLMUSIC)
         val fast = request.param("fast") == "1"
         val records = if (fast) lookup.cached(album, artist)
-        else lookup.oneEach(album, artist, metadata.extras(album, artist).artistMbid)
+        else lookup.oneEach(album, artist) { metadata.record(album, artist) }
 
         return Json.obj(
             JSONObject()
@@ -192,5 +201,13 @@ internal class LookupRoutes(
     private fun linkFor(act: String, album: String?, service: String): StreamingLinks.Link? {
         val links = StreamingLinks.forAlbum(act, album ?: act)
         return links.firstOrNull { it.service == service } ?: links.firstOrNull()
+    }
+
+    private companion object {
+        /** What a card may be kept waiting for the rest of its words. */
+        const val SOON_MS = 1_000L
+
+        /** Longer than any lookup takes, for one that never ends. */
+        const val LOOKING_MS = 45_000L
     }
 }
