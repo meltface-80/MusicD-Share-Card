@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -173,7 +174,11 @@ class PhoneFirstTest {
         assertEquals(0, card.getJSONArray("notices").length())
     }
 
-    // ------------------------------------------- the app Discover opens
+    // ------------------------------------------- the apps Discover opens
+
+    private fun preferred(answer: JSONObject): Map<String, String> = answer.getJSONArray("preferred")
+        .let { all -> (0 until all.length()).map(all::getJSONObject) }
+        .associate { it.getString("name") to it.getString("url") }
 
     private fun extras(api: CardApi, service: String?) = api.get(
         "/api/extras",
@@ -182,14 +187,11 @@ class PhoneFirstTest {
     ).json
 
     @Test
-    fun `the service this device chose is linked whether or not it has a chip`() {
+    fun `the services this device chose are linked in its order, whether or not they have a chip`() {
         val api = api(granted, services = setOf("deezer"))
-        val answer = extras(api, "spotify")
-        assertEquals("Spotify", answer.getJSONObject("preferred").getString("name"))
-        assertEquals(
-            "https://open.spotify.com/search/The%20The%20Ensoulment",
-            answer.getJSONObject("preferred").getString("url")
-        )
+        val answer = extras(api, "spotify,qobuz")
+        assertEquals(listOf("Spotify", "Qobuz"), preferred(answer).keys.toList())
+        assertEquals("https://open.spotify.com/search/The%20The%20Ensoulment", preferred(answer)["Spotify"])
         // The chips under the card are still the household's own choice.
         assertEquals(1, answer.getJSONArray("links").length())
         assertEquals("deezer", answer.getJSONArray("links").getJSONObject(0).getString("service"))
@@ -198,8 +200,9 @@ class PhoneFirstTest {
     @Test
     fun `nothing chosen, or a name nobody knows, is nobody's button`() {
         val api = api(granted)
-        assertTrue(extras(api, null).isNull("preferred"))
-        assertTrue(extras(api, "napster").isNull("preferred"))
+        assertEquals(emptyMap<String, String>(), preferred(extras(api, null)))
+        assertEquals(emptyMap<String, String>(), preferred(extras(api, "")))
+        assertEquals(setOf("TIDAL"), preferred(extras(api, "napster,tidal")).keys)
     }
 
     @Test

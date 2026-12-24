@@ -50,9 +50,9 @@ internal class LookupRoutes(
         }
 
         val links = StreamingLinks.forAlbum(artist, album)
-        // The one service this device opens records in. Not filtered by the
+        // The services this device opens records in. Not filtered by the
         // Services screen, which is about the chips under every card.
-        val preferred = request.param("service")?.let { wanted ->
+        val preferred = request.param("service").orEmpty().split(",").mapNotNull { wanted ->
             links.firstOrNull { it.service == wanted }
         }
 
@@ -71,7 +71,7 @@ internal class LookupRoutes(
                     "links",
                     JSONArray(links.filter { chosen.serviceEnabled(it.service) }.map(::linkJson))
                 )
-                .put("preferred", preferred?.let(::linkJson) ?: JSONObject.NULL)
+                .put("preferred", JSONArray(preferred.map(::linkJson)))
                 .put("whole", !fast || nothingLeftToAsk(chosen, extras, album, artist))
         )
     }

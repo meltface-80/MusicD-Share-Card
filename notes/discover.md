@@ -35,7 +35,7 @@ those genres). The owner asked for this: new releases alone were not what Discov
   says that something could not be looked up.
 - An unknown genre is let through when only things to leave out were chosen, and not when
   something was asked for.
-- The focus and the bookmarks are in the page's storage, like the choice of music app. There
+- The focus and the bookmarks are in the page's storage, like the choice of music apps. There
   is no route that writes them.
 
 ## Any year

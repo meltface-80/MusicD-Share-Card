@@ -26,11 +26,13 @@
 - AllMusic is a search link: its album ids cannot be built from a name.
 - A review chip is named after whoever wrote it, from a fixed list, never from a record.
 
-## The preferred service
+## The chosen apps
 
 - It is kept in the browser's own storage, so each device has its own and no route has to
   write. Storage can throw, so every use of it is guarded.
-- Holding a service's chip under the card chooses it. Discover asks, because nobody finds a
+- The owner asked for two at most, and each has a button on a record. The suggestions have room
+  for one link, so they go to the first that has one: Roon does not.
+- Holding a service's chip under the card puts it first. Discover asks, because nobody finds a
   long press. It is not limited to the services switched on in Settings.
 - `/api/qobuz?picked=1` is the one exception to "switched off means not looked up".
 

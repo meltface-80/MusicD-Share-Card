@@ -64,7 +64,7 @@ function extras(house, u) {
     bioUrl: fast ? null : "https://en.wikipedia.org/x", genre: fast ? null : "Rock",
     reading: [{ name: "AllMusic", url: "https://www.allmusic.com/x" }],
     links: links.filter((l) => (house.on || []).includes(l.service)),
-    preferred: links.find((l) => l.service === u.searchParams.get("service")) || null,
+    preferred: (u.searchParams.get("service") || "").split(",").flatMap((id) => links.filter((l) => l.service === id)),
     whole: !fast,
     ...house.extras
   };

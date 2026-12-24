@@ -55,7 +55,7 @@ of 2019, by the year each record first came out and not its latest reissue. With
 genre, it finds records of every kind from those decades.
 
 **Bookmark** keeps a focus under a name, and it becomes a button beside Focus. Tap it to
-use it, and again to go back to everything. Like the choice of music app, the focus and
+use it, and again to go back to everything. Like the choice of music apps, the focus and
 the bookmarks are kept on each device.
 
 <img src="docs/screenshots/focus.jpg" width="360" alt="Focus: the genres in a list, Jazz wanted and Metal left out, with the styles of Alt. and Indie open under it">
@@ -64,11 +64,11 @@ Cover art comes from the record rather than from the article beside it — the
 picture at the top of a review is usually a press shot, and a press shot under
 an album title is worse than no picture at all.
 
-Tap any sleeve and the first button is **your** music app: *Find on Spotify*,
-*Find on Qobuz*, *Find on TIDAL*, whichever you chose. It asks the first time,
-**Change app** is beside it, and it is also under **Settings → Music app**. The
-choice is kept on that device, so your phone and an iPad browsing the same page
-can differ. On the phone itself **Roon** is on the list too, with one difference
+Tap any sleeve and the first buttons are **your** music apps, one or two of them:
+*Find on Spotify*, *Find on Qobuz*, *Find on TIDAL*, whichever you chose. It asks
+the first time, **Change apps** is under them, and it is also under **Settings →
+Music apps**. The choice is kept on that device, so your phone and an iPad browsing
+the same page can differ. On the phone itself **Roon** is on the list too, with one difference
 worth knowing: Roon publishes no link to an album, so the button opens Roon, or
 Roon ARC when you are away from your Core, with the record's name copied ready
 to paste into its search.
@@ -148,7 +148,7 @@ Changing any of this from another device asks for a PIN, shown on the app's own
 screen. The device itself never needs it.
 
 <p>
-  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music app, Reviews, Zones, Webhooks, Updates and Diagnostics">
+  <img src="docs/screenshots/settings.jpg" width="330" alt="Settings: Services, Music apps, Reviews, Zones, Webhooks, Updates and Diagnostics">
   <img src="docs/screenshots/zones.jpg" width="330" alt="The Zones screen: a switch for each room found, with the source named under it">
 </p>
 
@@ -263,9 +263,9 @@ are the ones ListenBrainz and Deezer put closest to this one, and the album is t
 theirs that most people on MusicBrainz file under the same styles as this record. No account
 and no key.
 
-**Hold a service chip** — Qobuz, TIDAL, whichever — and it takes a tick. That's
-where the suggestions link to from then on. It's remembered per device, so your
-phone and the iPad can differ. There's no settings screen for it.
+They open in the first app chosen under **Settings → Music apps**. **Hold a service
+chip** under the card — Qobuz, TIDAL, whichever — to put that one first. It takes a
+tick, and it's remembered per device, so your phone and the iPad can differ.
 
 ## Discord
 

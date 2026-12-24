@@ -28,6 +28,9 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
     }
     await page.click("#settings-app");
     await page.click("[data-app=amazon]");
+    await page.click("[data-app=apple]");
+    await page.click("[data-app=roon]");
+    await fits("a third app refused");
     await page.click("#tab-new");
     await page.waitForSelector(".newtile");
     await fits("discover");

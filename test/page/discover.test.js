@@ -21,13 +21,25 @@ async function openRecord(page) {
 
 const lead = (/** @type {any} */ page) => page.locator("#actions > .primary");
 
+/** From a record, by its own button. @param {any} page @param {string[]} apps tapped in this order */
+async function choose(page, ...apps) {
+  await page.click("#actions >> text=/^(Choose your music app|Change apps)$/");
+  for (const id of apps) await page.click(`[data-app=${id}]`);
+  await page.click("#set-back");
+  await page.waitForSelector(".newone");
+}
+
+/** The apps with a tick to be seen. @param {any} page @returns {Promise<string[]>} */
+const ticked = (page) => page.$$eval("[data-app] > .set-tick", (/** @type {Element[]} */ all) =>
+  all.filter((tick) => getComputedStyle(tick).visibility === "visible")
+    .map((tick) => tick.parentElement?.dataset.app));
+
 test("a record asks once which app to open in, and then leads with it", async () => {
   const page = await app.open(house);
   await openRecord(page);
   assert.equal(await lead(page).textContent(), "Choose your music app");
   assert.equal(await page.locator("a.preferred").count(), 0, "nothing is ticked before anything is chosen");
-  await lead(page).click();
-  await page.click("[data-app=tidal]");
+  await choose(page, "tidal");
   await page.waitForSelector("text=Find on TIDAL");
   assert.equal(await lead(page).getAttribute("href"), "https://tidal.example/search",
     "though TIDAL is switched off for the cards");
@@ -38,8 +50,7 @@ test("a record asks once which app to open in, and then leads with it", async ()
 test("Qobuz opens the album and not its shop's search", async () => {
   const page = await app.open(house);
   await openRecord(page);
-  await lead(page).click();
-  await page.click("[data-app=qobuz]");
+  await choose(page, "qobuz");
   await page.waitForSelector('#actions a.primary[href="https://open.qobuz.com/album/abc"]');
   assert.ok(app.asked.some((a) => a.includes("/api/qobuz") && a.includes("picked=1")));
   await page.waitForSelector("text=Wikipedia");
@@ -47,11 +58,70 @@ test("Qobuz opens the album and not its shop's search", async () => {
   assert.equal(await page.textContent("a.preferred"), "Qobuz");
 });
 
+test("two apps can be chosen, and a record has a button for each", async () => {
+  const page = await app.open(house);
+  await openRecord(page);
+  await choose(page, "spotify", "tidal");
+  await page.waitForSelector("text=Find on TIDAL");
+  assert.deepEqual(await page.$$eval("#actions > .primary", (/** @type {HTMLAnchorElement[]} */ all) =>
+    all.map((a) => [a.textContent, a.href])),
+  [["Find on Spotify", "https://spotify.example/search"], ["Find on TIDAL", "https://tidal.example/search"]]);
+  const tops = await page.$$eval("#actions > *", (/** @type {Element[]} */ all) =>
+    all.map((b) => b.getBoundingClientRect().top));
+  assert.ok(tops[0] === tops[1] && tops[1] < tops[2] && tops[2] === tops[3], "two rows of two: " + tops);
+  await page.waitForSelector("text=Wikipedia");
+  assert.deepEqual(await page.$$eval("a.preferred", (/** @type {Element[]} */ all) => all.map((a) => a.textContent)),
+    ["Spotify"], "TIDAL has no chip here");
+  assert.deepEqual(await cutOff(page), []);
+});
+
+test("a third app is refused with the reason, and one can be taken off for it", async () => {
+  const page = await app.open(house);
+  await page.waitForSelector("#stage > img");
+  await page.click("#settings");
+  await page.click("#settings-app");
+  await page.waitForSelector("[data-app]");
+  const first = () => page.textContent("#app-first");
+  assert.match(await first(), /open in Qobuz/, "which is where they go until somebody chooses");
+  const height = () => page.$eval("[data-app=spotify]", (/** @type {Element} */ row) => row.getBoundingClientRect().height);
+  const tall = await height();
+  await page.click("[data-app=spotify]");
+  await page.click("[data-app=roon]");
+  await page.click("[data-app=deezer]");
+  assert.deepEqual(await ticked(page), ["spotify", "roon"]);
+  assert.match(await page.textContent("#err"), /Two at most/);
+  assert.match(await first(), /open in Spotify/);
+  assert.equal(await height(), tall, "a row does not move the next one when it is chosen");
+  await page.click("[data-app=spotify]");
+  assert.equal(await page.textContent("#err"), "");
+  assert.match(await first(), /open in Qobuz/, "Roon has no link for a suggestion");
+  await page.click("[data-app=deezer]");
+  await page.reload();
+  await page.waitForSelector("#stage > img");
+  await page.click("#settings");
+  await page.click("#settings-app");
+  await page.waitForSelector("[data-app]");
+  assert.deepEqual(await ticked(page), ["deezer", "roon"], "kept on this device");
+});
+
+test("holding a chip puts it first and keeps the other app", async () => {
+  const page = await app.open({ ...house, on: ["spotify", "qobuz", "tidal"] });
+  await openRecord(page);
+  await choose(page, "spotify", "qobuz");
+  await page.waitForSelector("text=Wikipedia");
+  const buttons = () => page.$$eval("#actions > .primary", (/** @type {Element[]} */ all) => all.map((a) => a.textContent));
+  const hold = (/** @type {string} */ id) => page.dispatchEvent(`#links a[data-service=${id}]`, "contextmenu");
+  await hold("qobuz");
+  assert.deepEqual(await buttons(), ["Find on Qobuz", "Find on Spotify"], "the two change places");
+  assert.equal(await page.locator("a.preferred").count(), 2);
+  await hold("tidal");
+  assert.deepEqual(await buttons(), ["Find on TIDAL", "Find on Spotify"], "a new one takes the first one's place");
+});
+
 test("Roon is opened with the names, and says so when it is not there", async () => {
   const page = await app.open(house);
   await openRecord(page);
-  await lead(page).click();
-  await page.click("[data-app=roon]");
+  await choose(page, "roon");
   await page.click("text=Open Roon");
   assert.deepEqual(await page.evaluate(() => /** @type {any} */ (window).calls), ["roon Ty Segall|Love Rudiments 1"]);
   assert.match(await page.textContent("#hint"), /copied/);

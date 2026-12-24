@@ -3,6 +3,13 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.39
+
+- **Settings → Music apps** takes two apps now, and a record in Discover has a button for each.
+  Tap an app to choose it, and again to take it off.
+- The suggestions under the card open in the one you chose first, and that screen says which it
+  is. Holding a service under the card puts it first.
+
 ## 1.0.38
 
 - **Focus** has years: a **From** and a **To** at the top, by the decade. From the 1980s to

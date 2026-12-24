@@ -8,8 +8,11 @@ import { state } from "./state.js";
 import { canOpenRoon } from "./shell.js";
 import { recall, remember } from "./storage.js";
 
-const SERVICE_KEY = "sharecard.preferredService";
-const ROON_KEY = "sharecard.discoverInRoon";
+/** The names of the chosen apps, the first choice first. */
+const APPS_KEY = "sharecard.preferredService";
+
+/** Each gets a button on a record, and there is room for two. */
+const MOST_APPS = 2;
 
 /** Where a suggestion goes until somebody chooses. */
 const DEFAULT_SERVICE = "qobuz";
@@ -17,38 +20,51 @@ const DEFAULT_SERVICE = "qobuz";
 /** How long a chip is held to choose its service. */
 const HOLD_MS = 500;
 
-/** The service a suggestion links to. */
+/** The apps Discover opens a record in. None while nobody has chosen. @returns {string[]} */
+export function musicApps() {
+  return recall(APPS_KEY).split(",").filter((app) => app && (app !== "roon" || canOpenRoon()));
+}
+
+/** The service a suggestion links to. Roon has no link to give one. */
 export function preferredService() {
-  return recall(SERVICE_KEY) || DEFAULT_SERVICE;
+  return musicApps().find((app) => app !== "roon") || DEFAULT_SERVICE;
 }
 
-/** The app Discover opens a record in, or "" while nobody has chosen one. */
-export function discoverApp() {
-  return canOpenRoon() && recall(ROON_KEY) ? "roon" : recall(SERVICE_KEY);
+/** Choose an app, or leave it off again. @param {string} app @returns {boolean} false when two are chosen already */
+export function toggleApp(app) {
+  const apps = musicApps();
+  const chosen = apps.includes(app);
+  if (!chosen && apps.length >= MOST_APPS) return false;
+  remember(APPS_KEY, (chosen ? apps.filter((a) => a !== app) : [...apps, app]).join(","));
+  return true;
 }
 
-export function preferRoon() {
-  remember(ROON_KEY, "1");
-}
-
-/** @param {string} service @returns {boolean} whether that changed where suggestions go */
+/**
+ * Put a service first. One chosen already changes places with the other; a new one
+ * takes the place of the service suggestions went to.
+ * @param {string} service @returns {boolean} whether that changed where suggestions go
+ */
 export function preferService(service) {
   const was = preferredService();
-  remember(ROON_KEY, "");
-  remember(SERVICE_KEY, service);
+  const apps = musicApps();
+  const leaves = apps.includes(service) ? service : was;
+  remember(APPS_KEY, [service, ...apps.filter((a) => a !== leaves)].join(","));
   markPreferred();
   return service !== was;
 }
 
-/** Tick the chosen service's chip, or the default's when the chosen one is not under this record. */
+/**
+ * Tick the chosen services on a record from Discover. Under the card, tick the one
+ * suggestions go to, or the default when that one is not under this record.
+ */
 export function markPreferred() {
-  const chosen = state.record ? discoverApp() : preferredService();
+  const chosen = preferredService();
   /** @type {HTMLElement[]} */
   const chips = [...linksEl.querySelectorAll("a")].filter((a) => a.dataset.service);
   const shown = chips.some((c) => c.dataset.service === chosen);
-  const ticked = shown || state.record ? chosen : DEFAULT_SERVICE;
+  const ticked = state.record ? musicApps() : [shown ? chosen : DEFAULT_SERVICE];
   for (const chip of chips) {
-    const on = chip.dataset.service === ticked;
+    const on = ticked.includes(chip.dataset.service || "");
     chip.classList.toggle("preferred", on);
     chip.setAttribute("aria-pressed", String(on));
   }
