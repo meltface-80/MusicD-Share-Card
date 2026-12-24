@@ -71,7 +71,7 @@ class LmsSourceTest {
         hosts = { listOf(server.hostName) },
         discover = { discovered },
         port = server.port
-    )
+    ).apply { look() }
 
     @Test
     fun `the players become zones`() {
@@ -150,6 +150,7 @@ class LmsSourceTest {
     @Test
     fun `nothing configured and nothing found says so instead of throwing`() {
         val lms = LmsSource(LmsClient(soapHttpClient()), hosts = { emptyList() }, discover = { emptyList() })
+        lms.look()
         assertTrue(lms.zones().isEmpty())
         assertNull(lms.nowPlaying(null))
         assertTrue(

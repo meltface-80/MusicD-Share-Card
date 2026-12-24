@@ -12,7 +12,7 @@ let sent = 0;
 /** @param {"error" | "info"} level @param {string} text */
 export function note(level, text) {
   // A fault that repeats must not push everything else out of the log.
-  if (sent++ >= MAX_NOTES) return;
+  if (level === "error" && sent++ >= MAX_NOTES) return;
   fetch("/api/log", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -9,7 +9,10 @@ The client is MusicD Remote Lite's, cut down to what is playing and the queue.
   closes an open socket: doing so left six copies of the extension in Roon's list.
 - Only transport is required. Browse is optional, because a Core that refused it would
   leave the app unable to read what is playing.
-- Looking for a Core happens once. It used to repeat every thirty seconds for ever.
+- The rooms come some time after the app has started, so a look at the house gives a Core that
+  can answer by itself a moment (`awaitRooms`). One that waits for Enable is not waited for.
+- Looking for a Core happens once, and ends at the first that answers. It used to repeat
+  every thirty seconds for ever.
 - `now_playing.three_line` is track, artist, album, in that order.
 
 ## Queueing a suggestion

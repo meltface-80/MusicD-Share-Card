@@ -1,11 +1,13 @@
 package com.musicd.sharecard.upnp
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.sonos.Didl
 import com.musicd.sharecard.sonos.NowPlaying
 import com.musicd.sharecard.sonos.SoapClient
 import com.musicd.sharecard.sonos.Ssdp
 import com.musicd.sharecard.sonos.TransportState
+import com.musicd.sharecard.source.KnownAddresses
 import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
@@ -13,6 +15,7 @@ import com.musicd.sharecard.source.StreamHosts
 import com.musicd.sharecard.source.ZoneRef
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * Any DLNA / UPnP MediaRenderer on the network.
@@ -25,12 +28,16 @@ import okhttp3.Request
  */
 class UpnpSource(
     private val soap: SoapClient,
-    private val http: OkHttpClient,
+    http: OkHttpClient,
+    private val known: KnownAddresses = KnownAddresses.none(NAME),
     /** Finds description URLs, which are at no fixed path. */
     private val discover: (String) -> List<String> = { st -> Ssdp.discoverLocations(st) }
 ) : Source {
 
     override val name: String = NAME
+
+    /** A renderer is in the same house, so one that cannot be reached is not waited for long. */
+    private val http = http.newBuilder().connectTimeout(2, TimeUnit.SECONDS).build()
 
     @Volatile
     private var renderers: List<Renderer> = emptyList()
@@ -41,48 +48,39 @@ class UpnpSource(
     @Volatile
     private var notes: List<String> = emptyList()
 
-    @Volatile
-    private var scannedAt: Long = 0
-
-    override fun refresh() {
-        scannedAt = 0
-        scan()
+    /** Only until the first search: after that the renderers themselves are known. */
+    override fun askKnown() {
+        if (renderers.isEmpty()) describe(known.read(), ArrayList())
     }
 
-    /**
-     * Looks for renderers, at most once in [RESCAN_MS]. An empty sweep is
-     * remembered like any other answer, or a house without a renderer would be
-     * searched again on every request.
-     */
-    @Synchronized
-    private fun scan() {
-        if (System.currentTimeMillis() - scannedAt < RESCAN_MS) return
-        scannedAt = System.currentTimeMillis()
-        val found = ArrayList<Renderer>()
+    /** A search can miss one that is there, so those known already are asked beside what it found. */
+    override fun search(pressed: Boolean) {
         val lines = ArrayList<String>()
-
-        val locations = runCatching { discover(MEDIA_RENDERER_ST) }
+        val found = runCatching { discover(MEDIA_RENDERER_ST) }
             .onFailure { lines += "search failed: ${it.message}" }
             .getOrDefault(emptyList())
             .distinct()
-        lines += "SSDP found ${locations.size} renderer description(s)"
+        lines += "SSDP found ${found.size} renderer description(s)"
+        describe(found + known.read(), lines)
+    }
 
-        for (location in locations) {
-            val description = fetch(location)?.let { Description.parse(it, location) }
-            if (description == null) {
-                lines += "$location: no usable device description"
-                continue
+    /** Takes the renderers from what is described at [locations]. */
+    private fun describe(locations: List<String>, lines: MutableList<String>) {
+        val asked = locations.distinct()
+        val answers = atOnce(asked.map { at -> { fetch(at)?.let { Description.parse(it, at) } } }, AT_ONCE)
+        val found = LinkedHashMap<String, Pair<String, Renderer>>()
+        for ((location, answer) in asked.zip(answers)) {
+            val description = answer.getOrNull()
+            val renderer = description?.renderer
+            lines += when {
+                renderer == null -> "$location: no usable device description"
+                description.isSonos -> "${renderer.host}: Sonos, left to the Sonos source"
+                else -> "${renderer.host}: ${renderer.friendlyName}"
             }
-            val renderer = description.renderer
-            if (description.isSonos) {
-                lines += "${renderer.host}: Sonos, left to the Sonos source"
-                continue
-            }
-            if (found.none { it.udn == renderer.udn }) found += withQueueActions(renderer)
-            lines += "${renderer.host}: ${renderer.friendlyName}"
+            if (renderer != null && !description.isSonos) found.putIfAbsent(renderer.udn, location to renderer)
         }
-
-        renderers = found
+        renderers = found.values.map { it.second }
+        known.keep(found.values.map { it.first })
         notes = lines
     }
 
@@ -114,20 +112,16 @@ class UpnpSource(
         null
     }
 
-    override fun zones(): List<ZoneRef> {
-        scan()
-        return renderers.map {
-            ZoneRef(
-                source = name,
-                id = ZoneRef.idFor(name, it.udn),
-                name = it.friendlyName,
-                rooms = listOf(it.friendlyName)
-            )
-        }
+    override fun zones(): List<ZoneRef> = renderers.map {
+        ZoneRef(
+            source = name,
+            id = ZoneRef.idFor(name, it.udn),
+            name = it.friendlyName,
+            rooms = listOf(it.friendlyName)
+        )
     }
 
     override fun nowPlaying(zoneId: String?): Playing? {
-        scan()
         val candidates =
             if (zoneId != null) renderers.filter { it.udn == zoneId } else renderers
         var fallback: Playing? = null
@@ -194,10 +188,7 @@ class UpnpSource(
     override fun artHosts(): Collection<String> =
         renderers.map { it.host } + streamHosts.hosts()
 
-    override fun diagnostics(): List<String> {
-        scan()
-        return notes + renderers.flatMap(::report)
-    }
+    override fun diagnostics(): List<String> = notes + renderers.map(::withQueueActions).flatMap(::report)
 
     private fun report(renderer: Renderer): List<String> {
         val types = renderer.services.map { it.type }
@@ -239,7 +230,7 @@ class UpnpSource(
         const val MEDIA_RENDERER_ST = "urn:schemas-upnp-org:device:MediaRenderer:1"
         const val AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
 
-        const val RESCAN_MS = 60_000L
+        const val AT_ONCE = 8
 
         /** Well past where a title, an artist and an album have all appeared. */
         const val MAX_RAW = 600

@@ -82,6 +82,24 @@ class RoonClient(
 
     val coreHost: String? get() = host
 
+    /** Whether rooms may still come without anybody doing anything about it. */
+    private val roomsAreComing: Boolean
+        get() = zones().isEmpty() && when (status.stage) {
+            RoonStage.DISCOVERING, RoonStage.CONNECTING, RoonStage.PAIRED -> true
+            RoonStage.AWAITING_APPROVAL -> coreId?.let(store::tokenFor) != null
+            else -> false
+        }
+
+    val knowsACore: Boolean get() = store.lastCore() != null
+
+    /** Gives a Core that is being looked for or connected to a moment to say which rooms it has. */
+    fun awaitRooms(ms: Long) {
+        val until = System.currentTimeMillis() + ms
+        // The search it was just asked for may not have begun, and it is over when this has run.
+        runCatching { net.submit {}.get(ms, TimeUnit.MILLISECONDS) }
+        while (roomsAreComing && System.currentTimeMillis() < until) Thread.sleep(ROOMS_CHECK_MS)
+    }
+
     fun zones(): List<Zone> = zoneStore.all()
 
     fun zone(id: String?): Zone? = zoneStore.byId(id)
@@ -178,24 +196,22 @@ class RoonClient(
     private fun discover() {
         if (!running.get()) return
         publish(RoonStatus(RoonStage.DISCOVERING, detail = "Looking for a Roon Core"))
-        var found = false
         multicastLock.acquire()
-        try {
-            Sood.discover(DISCOVERY_MS, fun(core: Sood.Found) {
-                if (found) return
-                found = true
-                host = core.host
-                port = core.port
-                coreName = core.displayName
-                store.saveLastCore(core.host, core.port)
-                onNet { openSocket(core.host, core.port) }
-            })
+        val core = try {
+            Sood.discover(DISCOVERY_MS)
         } catch (e: Exception) {
             Log.w(TAG, "discovery failed", e)
+            null
         } finally {
             multicastLock.release()
         }
-        if (!found && running.get()) {
+        if (core != null) {
+            host = core.host
+            port = core.port
+            coreName = core.displayName
+            store.saveLastCore(core.host, core.port)
+            openSocket(core.host, core.port)
+        } else if (running.get()) {
             // It stops here and does not look again by itself: on a device that is
             // never switched off, that would sweep the network for ever. Refresh asks
             // for another look.
@@ -341,6 +357,7 @@ class RoonClient(
     private companion object {
         const val TAG = "Roon"
         const val DISCOVERY_MS = 8_000L
+        const val ROOMS_CHECK_MS = 50L
         const val BACKOFF_START_MS = 1_000L
         const val BACKOFF_MAX_MS = 30_000L
     }

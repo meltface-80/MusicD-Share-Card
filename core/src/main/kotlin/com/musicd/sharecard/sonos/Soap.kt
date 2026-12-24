@@ -165,7 +165,7 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
  * real household is a large document and a busy player is slow to produce it.
  */
 fun soapHttpClient(): OkHttpClient = OkHttpClient.Builder()
-    .connectTimeout(4, TimeUnit.SECONDS)
+    .connectTimeout(2, TimeUnit.SECONDS)
     .readTimeout(10, TimeUnit.SECONDS)
     .callTimeout(12, TimeUnit.SECONDS)
     .retryOnConnectionFailure(false)

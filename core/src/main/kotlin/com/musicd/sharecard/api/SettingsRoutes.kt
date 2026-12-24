@@ -87,8 +87,12 @@ internal class SettingsRoutes(
         }
     )
 
-    /** [Sources.allZones], because a room that is off must be here to switch on. */
+    /**
+     * [Sources.allZones], because a room that is off must be here to switch on, and once the house
+     * has been searched, because somebody looks here for a room that is missing.
+     */
     private fun rooms(settings: Settings): JSONArray {
+        sources.search.finish()
         val zones = runCatching { sources.allZones() }
             .onFailure { Log.w(API_TAG, "could not list zones for settings: ${it.message}") }
             .getOrDefault(emptyList())

@@ -31,6 +31,11 @@ export function buildActions(card) {
   // An iPhone saves the picture from a long press, and a WebView's download
   // link writes no file.
   if (!isIOS && !shell) actions.appendChild(downloadLink(card));
+  drawCardHint();
+}
+
+/** What the room has to say, or how to take the card from here. */
+export function drawCardHint() {
   drawHint(state.notice ||
     (isIOS ? "Press and hold the card to copy it, save it to Photos or share it." : ""));
 }

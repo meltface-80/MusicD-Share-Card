@@ -26,10 +26,12 @@ export const SERVICES = [
 
 /** @param {string} album @param {string} artist @param {string} uid @param {string} room @param {string} source */
 const playing = (album, artist, uid, room, source) => ({
-  playing: true, album, artist, source, art: "/api/art?u=x", notices: [], grant: false,
+  playing: true, settled: true, album, artist, source, art: "/api/art?u=x", notices: [], grant: false,
   zone: { uid, name: room, source }
 });
 export const onPhone = playing("Ensoulment", "The The", "android:this", "This device", "Android");
+/** The same record, heard from a speaker: the phone says what it is, and then the speaker where. */
+export const steered = { ...onPhone, settled: false, source: "", zone: { uid: "android:this", name: "", source: "" } };
 export const inKitchen = playing("Spiderland", "Slint", "sonos:k", "Kitchen", "Sonos");
 
 export const PICKS = Array.from({ length: 9 }, (_, i) => ({
@@ -79,7 +81,7 @@ export const GENRES = [
 /** @type {Record<string, (house: House, u: URL) => any>} */
 const ANSWERS = {
   "/api/now-playing": (house, u) => u.searchParams.get("here")
-    ? house.here || { playing: false } : house.full || onPhone,
+    ? house.here || { playing: false, settled: false } : house.full || onPhone,
   "/api/zones": () => ({ selected: null, zones: [onPhone.zone, inKitchen.zone] }),
   "/api/setup": (house) =>
     ({ onDevice: true, mayConfigure: true, pin: "123456", version: "1.0.99", ...house.setup }),

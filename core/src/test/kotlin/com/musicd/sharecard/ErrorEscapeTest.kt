@@ -38,7 +38,7 @@ class ErrorEscapeTest {
     @Test
     fun `a player whose class will not load is reported, not fatal`() {
         val h = household()
-        h.refresh()
+        h.look()
         assertTrue("the household is simply unreachable", !h.reachable)
         assertTrue(
             "and it says what happened: ${h.lastTopologyErrors}",

@@ -33,6 +33,7 @@ import com.musicd.sharecard.sonos.SoapClient
 import com.musicd.sharecard.sonos.SonosPlayer
 import com.musicd.sharecard.sonos.SonosSource
 import com.musicd.sharecard.sonos.soapHttpClient
+import com.musicd.sharecard.source.KnownAddresses
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyStore
@@ -85,7 +86,10 @@ class ShareCardApp(
     private val soap = SoapClient(soapHttpClient())
     private val metaHttp = metadataHttpClient()
 
-    val household = Household(playerAt = { ip -> SonosPlayer(ip, soap) }, seedHosts = seedHosts)
+    val household = Household(
+        playerAt = { ip -> SonosPlayer(ip, soap) }, seedHosts = seedHosts,
+        known = KnownAddresses(cacheStore, SonosSource.NAME)
+    )
 
     val roon = RoonClient(
         store = tokenStore,
@@ -102,7 +106,8 @@ class ShareCardApp(
 
     /** One of each, shared with the queue, so that one search finds the server for both. */
     private val lmsClient = LmsClient(soapHttpClient())
-    private val lms = LmsSource(lmsClient, hosts = { seedHosts })
+    private val lms =
+        LmsSource(lmsClient, hosts = { seedHosts }, known = KnownAddresses(cacheStore, "Lyrion"))
 
     /**
      * The order settles which answer to believe when two are equally good. Roon and
@@ -114,7 +119,7 @@ class ShareCardApp(
             RoonSource(roon),
             lms,
             SonosSource(household),
-            UpnpSource(soap, metaHttp),
+            UpnpSource(soap, metaHttp, KnownAddresses(cacheStore, "UPnP")),
             DeviceSource(deviceAudio) { settingsStore.read().zoneEnabled(DeviceSource.ZONE_ID) }
         )
     )

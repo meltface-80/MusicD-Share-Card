@@ -34,10 +34,20 @@ UPnP. `Sources` chooses between them.
 
 ## Finding things
 
-- Looking happens once. A search that found nothing is an answer and is remembered like
-  any other; forgetting it cost 37 seconds on every page load. Refresh looks again.
-- Sources are asked at the same time, one thread for each source and never one for each
-  room: `Household` keeps its layout unlocked, and two threads would both search.
+- `HouseSearch` is the only place that starts a search, and no question waits for one. Seen
+  on one phone: 7 seconds of searching for speakers that answer in 40 milliseconds.
+- A look has two halves. `askKnown` asks the devices found before, at the addresses
+  `KnownAddresses` keeps on the disk, and is waited for. `search` looks for others, and
+  goes on by itself.
+- So an answer is what is known now, and says with `settled` whether it is the last word. If
+  it is not, the page asks again with `found=1`, which waits for the search to end.
+- Looking happens once a minute at most, and only when somebody asks. A search that found
+  nothing is an answer and is remembered like any other; forgetting it cost 37 seconds on
+  every page load. Refresh looks again.
+- An address is forgotten only when a search finds others. A speaker that is switched off is
+  asked again when the app is next opened.
+- Every network interface is searched at the same time. A phone often has two, and one
+  after the other cost three seconds each.
 - Broadcast and multicast are the first thing a mesh network breaks. Addresses typed into
   `SeedHosts` are tried by Sonos, UPnP and Lyrion alike.
 - `notice()` speaks only when there is something to do: a Core waiting for approval, a

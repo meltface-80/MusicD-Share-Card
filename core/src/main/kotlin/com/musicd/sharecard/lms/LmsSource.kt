@@ -1,6 +1,7 @@
 package com.musicd.sharecard.lms
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.source.KnownAddresses
 import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
@@ -19,7 +20,8 @@ class LmsSource(
     private val hosts: () -> List<String> = { emptyList() },
     /** Servers that answered the broadcast. Injected so a test opens no socket. */
     private val discover: () -> List<LmsDiscovery.Server> = { LmsDiscovery.discover() },
-    private val port: Int = LmsClient.DEFAULT_PORT
+    private val port: Int = LmsClient.DEFAULT_PORT,
+    private val known: KnownAddresses = KnownAddresses.none(NAME)
 ) : Source {
 
     override val name: String = NAME
@@ -34,77 +36,56 @@ class LmsSource(
     @Volatile
     private var notes: List<String> = emptyList()
 
-    @Volatile
-    private var scannedAt: Long = 0
+    /** Only until the first search: after that the server itself is known. */
+    override fun askKnown() {
+        if (base == null) settleOn(known.read(), emptyList())
+    }
 
-    override fun refresh() {
-        scannedAt = 0
-        base = null
-        scan()
+    /** The server known already is asked beside those that answer: a broadcast is easily lost. */
+    override fun search(pressed: Boolean) {
+        val found = ArrayList<String>()
+        val servers = runCatching { discover() }
+            .onFailure { found += "broadcast failed: ${it.message}" }
+            .getOrDefault(emptyList())
+        servers.mapTo(found) { "broadcast: ${it.name.ifEmpty { it.host }} at ${it.host}:${it.port}" }
+        val typed = runCatching { hosts() }.getOrDefault(emptyList()).map { "http://$it:$port" }
+        settleOn(servers.map { "http://${it.host}:${it.port}" } + known.read() + listOfNotNull(base) + typed, found)
     }
 
     /**
-     * Finds a server and remembers it until it stops answering. Not finding one
-     * is remembered too: most houses have none, and searching again on every
-     * question would put a broadcast into every request.
+     * Takes the first of [servers] that has players. With none of them the old one is forgotten
+     * too, or every later read would fail against a machine that has gone.
      */
-    @Synchronized
-    private fun scan() {
-        val known = base
-        if (System.currentTimeMillis() - scannedAt < RESCAN_MS) return
-        scannedAt = System.currentTimeMillis()
-
-        val found = ArrayList<String>()
-        val candidates = LinkedHashSet<String>()
-        known?.let { candidates += it }
-        for (server in runCatching { discover() }.getOrElse {
-            found += "broadcast failed: ${it.message}"
-            emptyList()
-        }) {
-            candidates += "http://${server.host}:${server.port}"
-            found += "broadcast: ${server.name.ifEmpty { server.host }} at ${server.host}:${server.port}"
-        }
-        for (host in runCatching { hosts() }.getOrDefault(emptyList())) {
-            candidates += "http://$host:$port"
-        }
-        if (candidates.isEmpty()) {
-            notes = found + "no server found, and no address configured"
-            players = emptyList()
-            return
-        }
-
-        for (candidate in candidates) {
-            val answered = client.players(candidate)
+    private fun settleOn(servers: List<String>, found: List<String>) {
+        val asked = ArrayList<String>()
+        for (server in servers.distinct()) {
+            val answered = client.players(server)
             if (answered.isEmpty()) {
-                found += "$candidate -> no players"
+                asked += "$server -> no players"
                 continue
             }
-            base = candidate
+            base = server
             players = answered
-            notes = found + "$candidate -> ${answered.size} player(s)"
+            known.keep(listOf(server))
+            notes = found + asked + "$server -> ${answered.size} player(s)"
             return
         }
-        // The old server is forgotten too, or every later read would fail
-        // against a machine that has gone.
         base = null
         players = emptyList()
-        notes = found + "asked ${candidates.size}, none answered"
+        notes = found + asked +
+            if (asked.isEmpty()) "no server found, and no address configured" else "asked ${asked.size}, none answered"
     }
 
-    override fun zones(): List<ZoneRef> {
-        scan()
-        return players.map {
-            ZoneRef(
-                source = name,
-                id = ZoneRef.idFor(name, it.id),
-                name = it.name,
-                rooms = listOf(it.name)
-            )
-        }
+    override fun zones(): List<ZoneRef> = players.map {
+        ZoneRef(
+            source = name,
+            id = ZoneRef.idFor(name, it.id),
+            name = it.name,
+            rooms = listOf(it.name)
+        )
     }
 
     override fun nowPlaying(zoneId: String?): Playing? {
-        scan()
         val server = base ?: return null
         // A named player is a lock: never answer for a neighbour instead.
         val candidates = if (zoneId != null) players.filter { it.id == zoneId } else players
@@ -135,21 +116,15 @@ class LmsSource(
         null
     }
 
-    /** The server to send a command to, looking for it first. Null when there is none. */
-    fun serverBase(): String? {
-        scan()
-        return base
-    }
+    /** The server to send a command to, or null while none has answered. */
+    fun serverBase(): String? = base
 
     /** Only the server: the players serve no artwork. */
     override fun artHosts(): Collection<String> =
         listOfNotNull(base?.substringAfter("://")?.substringBefore(':'))
 
-    override fun diagnostics(): List<String> {
-        scan()
-        return notes + players.map {
-            "  ${it.name} (${it.id})" + if (it.connected) "" else " — not connected"
-        }
+    override fun diagnostics(): List<String> = notes + players.map {
+        "  ${it.name} (${it.id})" + if (it.connected) "" else " — not connected"
     }
 
     /** Silent, because a house with no Lyrion in it is the ordinary case. */
@@ -158,7 +133,5 @@ class LmsSource(
     private companion object {
         const val TAG = "Lms"
         const val NAME = "Lyrion"
-
-        const val RESCAN_MS = 60_000L
     }
 }

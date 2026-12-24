@@ -88,11 +88,11 @@ object Sood {
     }
 
     /**
-     * Blocks for [timeoutMs] and reports every Core that answers. The query is repeated,
-     * because the first one is easily lost. On Android the caller must hold a multicast
-     * lock, or no reply arrives.
+     * The first Core that answers, or null when none has within [timeoutMs]. The query is
+     * repeated, because the first one is easily lost. On Android the caller must hold a
+     * multicast lock, or no reply arrives.
      */
-    fun discover(timeoutMs: Long, onFound: (Found) -> Unit) {
+    fun discover(timeoutMs: Long): Found? {
         val socket = MulticastSocket()
         try {
             socket.timeToLive = 32
@@ -107,7 +107,6 @@ object Sood {
 
             val deadline = System.currentTimeMillis() + timeoutMs
             var nextSend = 0L
-            val seen = HashSet<String>()
             val buf = ByteArray(2048)
 
             while (System.currentTimeMillis() < deadline) {
@@ -117,11 +116,10 @@ object Sood {
                     nextSend = now + 1500
                 }
                 val found = receive(socket, buf) ?: continue
-                if (!seen.add(found.uniqueId)) continue
-
                 Log.i(TAG, "found core ${found.uniqueId} at ${found.host}:${found.port}")
-                onFound(found)
+                return found
             }
+            return null
         } finally {
             socket.close()
         }

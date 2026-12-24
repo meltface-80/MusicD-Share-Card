@@ -63,6 +63,13 @@
   font-size: 14px;
   text-align: center;
 }
+/* Most answers are here sooner than this, and a spinner that only flashes says nothing. */
+.waiting { animation: appear 160ms 140ms both; }
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+
 .spinner {
   width: 26px;
   height: 26px;

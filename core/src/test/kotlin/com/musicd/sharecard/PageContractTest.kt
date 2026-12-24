@@ -47,10 +47,11 @@ class PageContractTest {
     @Test
     fun `every field of a room is read`() {
         val keys = keysIn(SourceText.function(api, "chooserJson")) -
-            setOf("choose", "rooms", "notices", "grant")
+            setOf("choose", "settled", "rooms", "notices", "grant")
         assertTrue("$keys", keys.size >= 5)
         assertRead("the chooser", "(?:room|r)", keys)
         assertTrue("the server decides when to choose", page.contains("playing.choose"))
+        assertTrue("and when to stop asking", page.contains("playing.settled"))
     }
 
     @Test

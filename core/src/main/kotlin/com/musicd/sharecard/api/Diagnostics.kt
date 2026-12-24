@@ -80,7 +80,8 @@ class Diagnostics(
                 .put("notes", Json.strings(scan?.notes.orEmpty()))
         )
 
-        sources.refresh()
+        sources.search.begin()
+        sources.search.finish()
         report.put("sources", Json.strings(sources.diagnostics()))
         report.put("notices", Json.strings(sources.notices()))
 

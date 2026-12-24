@@ -5,8 +5,12 @@ shell copies them into plain data and `:core` decides.
 
 - To the person holding the phone, the phone comes first: `Sources.here()` is asked
   before the rooms are even listed, over loopback only, and needs no network. It counts
-  only while this phone is making the sound. A phone steering a speaker reports a remote
-  playback type (documented, not seen).
+  only while this phone is making the sound.
+- A phone steering a speaker reports a remote playback type. Seen with Spotify Connect to a
+  WiiM: title, artist, album and cover are all there in 10 ms. So the card is drawn from
+  them at once (`Sources.elsewhere`), with no room named, and the room follows when a
+  speaker says that it plays the same record (`heardIn`). The two are one room: before
+  that, they were offered as a choice.
 - Everywhere else it is the last source, and one room, "This device", however many apps
   hold a session.
 - Spotify and Qobuz were both seen giving title, artist, album and cover.

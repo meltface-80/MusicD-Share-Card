@@ -2,7 +2,7 @@
 /* The Playing tab: the phone first, the house after it, and what Android withholds. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { cutOff, inKitchen, onPhone, pause, start } from "./support.js";
+import { cutOff, inKitchen, onPhone, pause, start, steered } from "./support.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
@@ -16,6 +16,71 @@ test("this phone's card is drawn before the network has answered", async () => {
   await page.waitForSelector("#zone", { state: "visible", timeout: 5000 });
   assert.match(await page.textContent("#now"), /This device/, "the house does not take the card over");
   assert.deepEqual(page.faults, []);
+});
+
+test("a record this phone plays on a speaker is drawn at once, and the speaker named when it answers", async () => {
+  const speaker = { ...onPhone, zone: { uid: "upnp:w", name: "WiiM", source: "UPnP" }, source: "UPnP" };
+  const page = await app.open({ lan: 1500, here: steered, full: speaker });
+  const card = await page.waitForSelector("#stage img", { timeout: 1400 });
+  assert.equal(await page.textContent("#now"), "", "no room is made up meanwhile");
+  await page.waitForFunction(() => document.getElementById("now")?.textContent === "Playing in WiiM · via UPnP");
+  assert.ok(await card.evaluate((/** @type {Element} */ img) => img.isConnected), "and the card is not drawn again for it");
+  assert.equal(app.asked.filter((a) => a.startsWith("GET /api/similar?fast")).length, 1);
+  assert.deepEqual(page.faults, []);
+});
+
+test("nothing yet is waited on until the house has been searched", async () => {
+  const page = await app.open({ async answer(_, u) {
+    if (u.pathname === "/api/zones") {
+      const found = u.searchParams.has("found");
+      if (found) await pause(600);
+      return { json: { zones: found ? [onPhone.zone, inKitchen.zone] : [], searching: !found, selected: null } };
+    }
+    if (u.pathname !== "/api/now-playing") return undefined;
+    if (!u.searchParams.has("found")) return { json: { playing: false, settled: false, reason: "No players found" } };
+    await pause(600);
+    return { json: inKitchen };
+  } });
+  await pause(300);
+  assert.match(await page.textContent("#stage"), /Looking for what’s playing/, "it does not say that nothing is there");
+  await page.waitForSelector("#stage img");
+  assert.match(await page.textContent("#now"), /Kitchen/);
+  await page.waitForSelector("#zone", { state: "visible" });
+  assert.deepEqual(app.asked.filter((a) => a.includes("now-playing")),
+    ["GET /api/now-playing?here=1", "GET /api/now-playing?", "GET /api/now-playing?found=1"]);
+});
+
+test("Refresh leaves the card up until there is another, and searches once", async () => {
+  const page = await app.open({ here: onPhone });
+  await page.waitForSelector("#similar a");
+  const old = await page.$("#stage img");
+  app.asked.length = 0;
+  app.set({ lan: 700, full: inKitchen });
+  await page.click("#refresh");
+  await pause(400);
+  assert.ok(await old.evaluate((/** @type {Element} */ img) => img.isConnected), "the card is still there");
+  assert.ok(await page.isDisabled("#refresh"));
+  await page.waitForSelector('#stage img[alt="Share card for Spiderland by Slint"]');
+  assert.match(await page.textContent("#now"), /Kitchen/);
+  await page.waitForSelector("#similar a");
+  assert.deepEqual(app.asked.filter((a) => a.includes("refresh=1")).sort(),
+    ["GET /api/now-playing?refresh=1", "GET /api/zones?refresh=1"]);
+
+  app.set({ full: { playing: false, settled: true, reason: "Nothing is playing." } });
+  await page.click("#refresh");
+  await page.waitForFunction(() => document.getElementById("stage")?.textContent === "Nothing is playing.");
+  assert.ok(!(await page.isVisible("#similar")), "nothing is left of the last card");
+  assert.equal(await page.textContent("#now"), "");
+});
+
+test("the list of rooms is left alone when it has not changed", async () => {
+  const page = await app.open({ here: onPhone });
+  await page.waitForSelector("#zone", { state: "visible" });
+  const row = await page.$("#zone option >> nth=1");
+  await page.click("#refresh");
+  await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById("refresh")).disabled));
+  await pause(200);
+  assert.ok(await row.evaluate((/** @type {Element} */ option) => option.isConnected));
 });
 
 test("a room that is picked is the room that is shown", async () => {

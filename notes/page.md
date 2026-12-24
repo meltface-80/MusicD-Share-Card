@@ -35,6 +35,10 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
 
 - A screen calls `claimStage` before it waits for anything, or a card still loading paints
   over it. A screen that is not about a record takes the card's rows down.
+- Each answer about what is playing is shown as it comes. The same record again changes only
+  the room under the card; it is drawn again only when the lookups have more to say.
+- Refresh leaves the card up until there is another to put in its place.
+- The spinner fades in late, or it would flash before every quick answer.
 - "Whatever's playing" is an empty string, and falsy. The server's `selected` only seeds a
   page that has just opened; after that the picker is right.
 - An error is written after a redraw, because drawing clears that line.

@@ -1,6 +1,8 @@
 package com.musicd.sharecard.sonos
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.library.atOnce
+import com.musicd.sharecard.source.KnownAddresses
 
 /**
  * One group of rooms, which is the unit that actually plays: a grouped room has
@@ -52,12 +54,17 @@ class Household(
     private val playerAt: (String) -> Transport,
     /** Addresses to try before searching, for networks that filter multicast. */
     seedHosts: List<String> = emptyList(),
+    private val known: KnownAddresses = KnownAddresses.none("Sonos"),
     private val discover: () -> List<String> = { Ssdp.discover() },
     /** The multicast-free fallback. Injected so a test needs no network. */
     private val scan: () -> SonosScan.Result = { SonosScan.scan() }
 ) {
 
-    private val seeds = LinkedHashSet<String>(seedHosts)
+    /** Replaced and never changed, because a search adds to it while questions are answered. */
+    @Volatile
+    private var seeds: Set<String> = LinkedHashSet(seedHosts)
+
+    private val remembered by lazy { known.read() }
 
     /** What the last discovery did, for the diagnostics page. */
     @Volatile
@@ -75,75 +82,65 @@ class Household(
     @Volatile
     private var zones: List<Zone> = emptyList()
 
-    /** When a sweep last ran, whether or not it found anything. See [refresh]. */
-    @Volatile
-    private var sweptAt: Long = 0
-
     /** The group the user last chose, so a refresh does not wander. */
     @Volatile
     var preferredZoneUid: String? = null
 
     val knownHosts: List<String>
-        get() = (zones.mapNotNull { it.ip.takeIf(String::isNotEmpty) } + seeds).distinct()
+        get() = (zones.mapNotNull { it.ip.takeIf(String::isNotEmpty) } + seeds + remembered).distinct()
 
     /**
-     * Re-reads the household, searching for a player only when it has to.
-     *
-     * An empty sweep is remembered like any other answer. Without that, a house
-     * with no Sonos in it is swept again on every request, which costs seconds
-     * each time. [force] is what the Refresh button sends.
+     * Reads the household again from a player already known, and says whether one answered. Who
+     * is grouped with whom changes far more often than who is here, and this is one request.
      */
-    @Synchronized
-    fun refresh(force: Boolean = false): List<Zone> {
-        if (!force && System.currentTimeMillis() - sweptAt < TOPOLOGY_TTL_MS) return zones
-        sweptAt = System.currentTimeMillis()
+    fun askKnown(): Boolean = read(fetchTopology(knownHosts))
 
-        // Known addresses first: somebody who typed one in did so because
-        // discovery does not work on their network.
-        var state = if (knownHosts.isEmpty()) null else fetchTopology()
-
-        if (state.isNullOrEmpty()) {
-            val notes = ArrayList<String>()
-            if (knownHosts.isNotEmpty()) {
-                notes += "${knownHosts.size} known address(es) did not answer; searching"
-            }
-            val byMulticast = discover()
-            notes += "SSDP found ${byMulticast.size} player(s)"
-            seeds += byMulticast
-
-            // Only after multicast has come back empty: this is hundreds of
-            // connects where one datagram would have done.
-            if (byMulticast.isEmpty()) {
-                notes += "SSDP found nothing; scanning this device's own subnets for port ${Sonos.PORT}"
-                val scanned = scan()
-                notes += scanned.notes
-                seeds += scanned.hosts
-            }
-            lastDiscovery = notes
-            state = fetchTopology()
+    /** Searches for a player, for when none that is known answers. */
+    fun search() {
+        val notes = ArrayList<String>()
+        if (knownHosts.isNotEmpty()) {
+            notes += "${knownHosts.size} known address(es) did not answer; searching"
         }
+        var found = discover()
+        notes += "SSDP found ${found.size} player(s)"
 
-        if (state.isNullOrEmpty()) {
-            // Keep the last good picture: one failed look is far more often a
-            // moment of wifi than a household that has gone away.
-            reachable = false
+        // Only after multicast has come back empty: this is hundreds of
+        // connects where one datagram would have done.
+        if (found.isEmpty()) {
+            notes += "SSDP found nothing; scanning this device's own subnets for port ${Sonos.PORT}"
+            val scanned = scan()
+            notes += scanned.notes
+            found = scanned.hosts
+        }
+        lastDiscovery = notes
+        seeds = seeds + found
+        // Nobody new to ask, so what the known ones said when they were asked still stands.
+        if (found.isEmpty() || !read(fetchTopology(found))) {
             Log.w(
                 TAG,
                 "no player answered. tried ${knownHosts.size} host(s): ${knownHosts.take(8)}. " +
                     "discovery: $lastDiscovery"
             )
-            return zones
         }
-        reachable = true
+    }
 
-        val parsed = parseZoneGroupState(state)
-        if (parsed.isEmpty()) return zones
+    /**
+     * Takes in one player's description of the household. Without one the last good picture is
+     * kept: a failed look is far more often a moment of wifi than a household that has gone.
+     */
+    private fun read(topology: String?): Boolean {
+        reachable = topology != null
+        if (topology == null) return false
+        val parsed = parseZoneGroupState(topology)
+        if (parsed.isEmpty()) return true
 
         zones = parsed
         // Every address is kept, so the next look does not need multicast.
-        seeds += parsed.mapNotNull { it.ip.takeIf(String::isNotEmpty) }
+        val addresses = parsed.mapNotNull { it.ip.takeIf(String::isNotEmpty) }
+        seeds = seeds + addresses
+        known.keep(addresses)
         Log.i(TAG, "topology: ${parsed.size} zones, ${groups().size} groups")
-        return zones
+        return true
     }
 
     /** Why each host failed to describe the household, on the last attempt. */
@@ -151,28 +148,29 @@ class Household(
     var lastTopologyErrors: List<String> = emptyList()
         private set
 
-    private fun fetchTopology(): String? {
+    /**
+     * The household as the first of [hosts] describes it. The others are asked only when that one
+     * does not, and then together: speakers that are switched off are not waited for in turn.
+     */
+    private fun fetchTopology(hosts: List<String>): String? {
         val errors = ArrayList<String>()
-        for (host in knownHosts) {
-            val answer = try {
-                playerAt(host).zoneGroupState()
-            } catch (e: Throwable) {
+        for (some in listOf(hosts.take(1), hosts.drop(1))) {
+            val answers = atOnce(some.map { host -> { playerAt(host).zoneGroupState() } }, AT_ONCE)
+            for ((host, answer) in some.zip(answers)) {
+                val why = answer.exceptionOrNull()?.let(::reason)
+                    ?: if (answer.getOrNull().isNullOrEmpty()) "answered, but with an empty topology" else continue
                 // A warning, because this is what "no players found" is made of.
-                val why = (e as? SoapError)?.detail
-                    ?: "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
                 Log.w(TAG, "$host would not describe the household: $why")
                 errors += "$host — $why"
-                null
             }
-            if (!answer.isNullOrEmpty()) {
-                lastTopologyErrors = errors
-                return answer
-            }
-            if (answer != null) errors += "$host — answered, but with an empty topology"
+            lastTopologyErrors = errors
+            answers.firstNotNullOfOrNull { it.getOrNull()?.takeIf(String::isNotEmpty) }?.let { return it }
         }
-        lastTopologyErrors = errors
         return null
     }
+
+    private fun reason(e: Throwable): String =
+        (e as? SoapError)?.detail ?: "${e.javaClass.simpleName}: ${e.message ?: "no message"}"
 
     /** The playable groups, in a stable order. */
     fun groups(): List<Group> {
@@ -267,7 +265,7 @@ class Household(
     private companion object {
         const val TAG = "Household"
 
-        /** Rooms rarely move between two cards, and a regroup shows up within this. */
-        const val TOPOLOGY_TTL_MS = 60_000L
+        /** How many speakers are asked side by side when the first of them is silent. */
+        const val AT_ONCE = 8
     }
 }
