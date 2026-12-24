@@ -11,8 +11,7 @@ data class Years(val from: Int? = null, val to: Int? = null) {
     /** Whether a record [released] then may be shown. One nobody can date cannot be said to be from here. */
     fun admit(released: String?): Boolean {
         if (isAny) return true
-        val year = released?.take(YEAR_DIGITS)?.toIntOrNull() ?: return false
-        return isWithin(year - year.mod(DECADE))
+        return isWithin(decadeOf(released) ?: return false)
     }
 
     /** The decades to look in, as of [year]. None when any will do. */
@@ -26,6 +25,10 @@ data class Years(val from: Int? = null, val to: Int? = null) {
         private const val FIRST = 1950
         private const val DECADE = 10
         private const val YEAR_DIGITS = 4
+
+        /** The first year of the decade a record [released] then is from, or null for no known year. */
+        fun decadeOf(released: String?): Int? =
+            released?.take(YEAR_DIGITS)?.toIntOrNull()?.let { it - it.mod(DECADE) }
 
         /** The decades there are to choose from, as of [year]. */
         fun upTo(year: Int): List<Int> = (FIRST..year step DECADE).toList()

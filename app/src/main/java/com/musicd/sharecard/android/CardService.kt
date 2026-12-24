@@ -91,6 +91,7 @@ class CardService : Service() {
         history = FilePlayHistory(File(filesDir, "history.json")),
         events = AppLog.events,
         spotifyStore = SpotifyFile(this),
+        libraryDir = File(filesDir, "library"),
         songWatch = SongWatcher(this),
         isInstalled = ::hasApp
     )

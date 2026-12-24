@@ -1,6 +1,7 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.spotify.AddWhen
 import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyState
@@ -12,6 +13,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
  * Spotify's two servers, as its documentation describes them. Nothing here has met the real ones.
@@ -55,7 +57,14 @@ internal class FakeSpotify {
 
     /** What is in the library: albums by id, newest first, and playlists as they are given. */
     val saved = mutableListOf<String>()
+
+    /** When an album was saved, and when it came out, for those where it matters. */
+    val savedAt = mutableMapOf<String, String>()
+    val released = mutableMapOf<String, String>()
     var playlists = listOf<JSONObject>()
+
+    /** Before the part of the library from some place on is given. */
+    var beforePart: (Int) -> Unit = {}
 
     /** How many answers about what is playing still know nothing of the last command. */
     var behind = 0
@@ -105,7 +114,9 @@ internal class FakeSpotify {
             }
             line.startsWith("POST /v1/me/player/queue") -> MockResponse().setResponseCode(204)
             "/v1/me/library" in line -> library(line)
-            line.startsWith("GET /v1/me/albums") -> part(request, saved.map { JSONObject().put("album", record(it)) })
+            line.startsWith("GET /v1/me/albums") -> part(request, saved.map {
+                JSONObject().put("added_at", savedAt[it] ?: "2020-01-01T00:00:00Z").put("album", record(it))
+            })
             line.startsWith("GET /v1/me/playlists") -> part(request, playlists)
             line.startsWith("GET /v1/search") -> MockResponse().setBody(found().toString())
             line.startsWith("GET /v1/albums/") -> MockResponse().setBody(songs(request).toString())
@@ -122,6 +133,7 @@ internal class FakeSpotify {
 
     private fun part(request: RecordedRequest, all: List<JSONObject>): MockResponse {
         val url = checkNotNull(request.requestUrl)
+        beforePart(url.queryParameter("offset")!!.toInt())
         val items = all.drop(url.queryParameter("offset")!!.toInt()).take(url.queryParameter("limit")!!.toInt())
         return MockResponse().setBody(JSONObject().put("total", all.size).put("items", JSONArray(items)).toString())
     }
@@ -203,15 +215,19 @@ internal class FakeSpotify {
 
     private fun record(id: String) = JSONObject().put("uri", "spotify:album:$id")
         .put("name", albums[id]?.first.orEmpty()).put("artists", acts(albums[id]?.second.orEmpty()))
-        .put("release_date", "1990-06-26").put("total_tracks", albums[id]?.third ?: 0)
+        .put("release_date", released[id] ?: "1990-06-26").put("total_tracks", albums[id]?.third ?: 0)
         .put("images", JSONArray(listOf(640, 300, 64).map {
             JSONObject().put("width", it).put("url", "https://i.scdn.co/image/$id" + if (it == 640) "" else "-$it")
         }))
 
     private fun acts(names: String) = JSONArray(names.split(" & ").map { JSONObject().put("name", it) })
 
-    fun account(store: SpotifyStore, songs: SongWatch = SongWatch.NONE) = Spotify(
-        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, accounts, api, pause = { waits++ }
+    fun account(
+        store: SpotifyStore, songs: SongWatch = SongWatch.NONE,
+        genres: GenreLookup = GenreLookup({ null }), dir: File? = null
+    ) = Spotify(
+        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, genres, dir, accounts, api,
+        pause = { waits++ }
     )
 
     /** How often it was left alone for a moment before it was asked again. */

@@ -13,8 +13,8 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
-/** Spotify could not do it, said in words for the person who asked. */
-internal class SpotifyRefused(why: String) : Exception(why) {
+/** Spotify could not do it, said in words for the person who asked. When it [isPassing] it may in a moment. */
+internal class SpotifyRefused(why: String, val isPassing: Boolean = false) : Exception(why) {
     val why: String get() = message.orEmpty()
 }
 

@@ -17,7 +17,7 @@ const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { .
   extras: { preferred: [{ service: "spotify", name: "Spotify", url: "https://spotify.example/s", queue: "android:this" }] },
   answer: (/** @type {string} */ _, /** @type {URL} */ u) => ({
     "/api/spotify": { json: { connected: true, onDevice: true, library: true } },
-    "/api/spotify/library": { json: { total: 2, next: null, items: [
+    "/api/spotify/library": { json: { matches: 2, note: "", more: false, have: 1, items: [
       { uri: "spotify:album:a", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
         released: "1991", isPlaylist: false, saved: true },
       { uri: "spotify:playlist:p", album: "Sunday morning, slowly", artist: "Ada", released: "1,204 songs", isPlaylist: true, saved: true }

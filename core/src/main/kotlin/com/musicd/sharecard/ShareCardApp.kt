@@ -76,6 +76,8 @@ class ShareCardApp(
     /** The log on disk that a saved diagnostics file carries. */
     events: EventLog? = null,
     spotifyStore: SpotifyStore = SpotifyStore.inMemory(),
+    /** Where what is saved at Spotify is written down. */
+    libraryDir: File? = null,
     /** Tells when this phone's music moves to another song. */
     songWatch: SongWatch = SongWatch.NONE,
     /** Whether Android has an app, by its package name. */
@@ -112,7 +114,13 @@ class ShareCardApp(
     private val lms =
         LmsSource(lmsClient, hosts = { seedHosts }, known = KnownAddresses(cacheStore, "Lyrion"))
 
-    private val spotify = Spotify(metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch)
+    private val metadata = Metadata(metaHttp, agent, cacheStore)
+
+    /** What it finds for the library is kept with that, so its own shelf lives as long as the app does. */
+    private val spotify = Spotify(
+        metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch,
+        libraryGenres = GenreLookup(metadata::askMusicBrainz), libraryDir = libraryDir
+    )
 
     /**
      * The order settles which answer to believe when two are equally good. Roon and
@@ -135,8 +143,6 @@ class ShareCardApp(
     val updater: Updater? = updateInstaller?.let {
         Updater(metaHttp, version, UPDATE_MANIFEST_URL, it.downloadDir, it.install, NEWEST_COMMIT_URL)
     }
-
-    private val metadata = Metadata(metaHttp, agent, cacheStore)
 
     /** Shared with Discover, so an act looked up for one is already known to the other. */
     private val similar = Similar(metaHttp, agent, store = cacheStore)

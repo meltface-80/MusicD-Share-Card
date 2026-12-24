@@ -1,13 +1,9 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.api.CardApi
-import com.musicd.sharecard.spotify.SpotifyApi
-import com.musicd.sharecard.spotify.SpotifyLibrary
-import com.musicd.sharecard.spotify.SpotifyLibrary.Shelf
 import com.musicd.sharecard.spotify.SpotifySignIn
 import com.musicd.sharecard.spotify.SpotifyStore
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,10 +11,16 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 /** The person's Spotify library: choosing from it, playing out of it, and saving to it. */
 class LibraryApiTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private val spotify = FakeSpotify().apply {
         albums["goo"] = Triple("Goo", "Sonic Youth & Somebody", 5)
@@ -35,10 +37,14 @@ class LibraryApiTest {
     private fun api(store: SpotifyStore = this.store) = cardApi(pin = { PIN }, spotify = spotify.account(store))
     private val api = api()
 
-    private fun shelf(of: String, from: Int = 0, refresh: Boolean = false) = api.get(
-        "/api/spotify/library",
-        mapOf("shelf" to of, "from" to "$from") + if (refresh) mapOf("refresh" to "1") else emptyMap(), ON_DEVICE
-    ).json
+    /** All of it, as the page asks: once, and again for as long as there is more to come. */
+    private fun shelf(of: String, api: CardApi = this.api): JSONObject {
+        fun ask(vararg more: Pair<String, String>) =
+            api.get("/api/spotify/library", mapOf("shelf" to of, *more), ON_DEVICE).json
+        var now = ask()
+        while (now.getBoolean("more")) now = ask("have" to now.getInt("have").toString())
+        return now
+    }
 
     private fun items(answer: JSONObject) =
         answer.getJSONArray("items").let { all -> List(all.length()) { all.getJSONObject(it) } }
@@ -80,44 +86,30 @@ class LibraryApiTest {
     }
 
     @Test
-    fun `a large library comes in parts, each read once until somebody asks again`() {
-        spotify.saved.clear()
-        for (n in 1..120) {
-            spotify.albums["n$n"] = Triple(if (n == 3) "" else "Album $n", "Act", 1)
-            spotify.saved += "n$n"
-        }
-        val first = shelf("albums")
-        assertEquals("one that was taken down is left out", 49, items(first).size)
-        assertEquals(120, first.getInt("total"))
-        assertEquals(50, first.getInt("next"))
-        assertEquals("Album 51", items(shelf("albums", 50)).first().getString("album"))
-        val last = shelf("albums", 100)
-        assertEquals(20, items(last).size)
-        assertTrue(last.isNull("next"))
-        shelf("albums")
-        assertEquals(3, asked("/me/albums").size)
-        shelf("albums", refresh = true)
-        shelf("albums", 50)
-        assertEquals("the parts after it are read again as well", 5, asked("/me/albums").size)
+    fun `one that was taken down is left out`() {
+        spotify.albums["dirty"] = Triple("", "Sonic Youth", 3)
+        val shelf = shelf("albums")
+        assertEquals(1, items(shelf).size)
+        assertEquals(1, shelf.getInt("total"))
+        assertEquals("", shelf.getString("note"))
+        val lists = """{"total":2,"items":[null,{"uri":"spotify:playlist:p","name":"Drive"}]}"""
+        spotify.instead = { if ("playlists" in it) MockResponse().setBody(lists) else null }
+        assertEquals("nor does one of no use at all get in the way", 1, items(shelf("playlists")).size)
     }
 
     @Test
-    fun `it is read again an hour later, though not in the middle of it`() {
-        for (n in 1..60) spotify.saved += "n$n".also { spotify.albums[it] = Triple("Album", "Act", 1) }
-        var now = 0L
-        val http = OkHttpClient()
-        val signIn = SpotifySignIn(http, store, { "" }, spotify.accounts)
-        val web = SpotifyApi(http, signIn, spotify.api)
-        val library = SpotifyLibrary(web, web, signIn) { now }
-        library.page(Shelf.ALBUMS, 0)
-        now += 61 * 60_000
-        library.page(Shelf.ALBUMS, 50)
-        library.page(Shelf.ALBUMS, 50)
-        assertEquals(2, asked("/me/albums").size)
-        library.page(Shelf.ALBUMS, 0)
-        assertEquals(3, asked("/me/albums").size)
-        library.page(Shelf.ALBUMS, 50)
-        assertEquals("and the rest with it", 4, asked("/me/albums").size)
+    fun `it is kept on the phone until somebody signs out`() {
+        val dir = File(folder.root, "library")
+        fun start() = cardApi(pin = { PIN }, spotify = spotify.account(store, dir = dir))
+        assertEquals(2, items(shelf("albums", start())).size)
+        assertEquals(listOf("albums.tsv"), dir.list().orEmpty().toList())
+        spotify.instead = { if ("/me/albums" in it) FakeSpotify.refuses(500) else null }
+        val again = start()
+        val kept = shelf("albums", again)
+        assertEquals("Spotify is not needed to see it", 2, items(kept).size)
+        assertTrue(kept.getString("note").contains("500"))
+        post("/api/spotify", """{"do":"disconnect"}""", again)
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
     }
 
     // -------------------------------------------------- what was allowed
@@ -179,14 +171,24 @@ class LibraryApiTest {
     @Test
     fun `an album is saved and taken out, and the shelf knows of it`() {
         fun names() = items(shelf("albums")).map { it.getString("album") }
-        assertEquals(listOf("Goo", "Dirty (Remastered)"), names())
+        assertEquals(listOf("Goo", "Dirty"), names())
         val out = post("/api/spotify/save", """{"uri":"spotify:album:goo","saved":false}""").json
         assertFalse(out.getBoolean("saved"))
         assertEquals(listOf("DELETE /v1/me/library?uris=spotify%3Aalbum%3Agoo"), asked("DELETE"))
-        assertEquals(listOf("Dirty (Remastered)"), names())
+        spotify.beforePart = { Thread.sleep(SLOW_MS) }
+        fun atOnce() = items(api.get("/api/spotify/library", mapOf("shelf" to "albums"), ON_DEVICE).json)
+            .map { it.getString("album") }
+        assertEquals("before Spotify was asked again", listOf("Dirty"), atOnce())
+        assertEquals(listOf("Dirty"), names())
         val back = post("/api/spotify/save", """{"album":"Goo","artist":"Sonic Youth","saved":true}""").json
         assertEquals("found by its names", "spotify:album:goo", back.getString("uri"))
-        assertEquals(listOf("Goo", "Dirty (Remastered)"), names())
+        assertEquals(listOf("Goo", "Dirty"), names())
+        for (saved in listOf(false, true)) post("/api/spotify/save", """{"uri":"spotify:album:goo","saved":$saved}""")
+        assertEquals("a change of mind", listOf("Goo", "Dirty"), atOnce())
+        spotify.albums["evol"] = Triple("EVOL", "Sonic Youth", 9)
+        names()
+        post("/api/spotify/save", """{"uri":"spotify:album:evol","saved":true}""")
+        assertEquals(listOf("EVOL", "Goo", "Dirty"), names())
         assertEquals(400, post("/api/spotify/save", """{"uri":"spotify:playlist:x","saved":true}""").status)
         assertEquals(400, post("/api/spotify/save", """{"album":"Nothing","artist":"Nobody","saved":true}""").status)
     }
@@ -230,5 +232,6 @@ class LibraryApiTest {
 
     private companion object {
         const val PIN = "482913"
+        const val SLOW_MS = 200L
     }
 }

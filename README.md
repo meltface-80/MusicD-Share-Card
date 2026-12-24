@@ -301,16 +301,31 @@ commands from other apps. Spotify says which, and then the reason is there in pl
 ## Your Spotify library
 
 With Spotify connected there is a third tab on the phone, **Library**. It has the albums you saved
-and your playlists, and you can search either by any part of a name.
+and your playlists.
 
 - **Tap an album** to play it now, add it to the end of the one that is on, or read about it.
 - **Tap a playlist** to play it, or to open it in Spotify.
+- **Search** by any part of a name. Accents and dots do not matter: *rem* finds R.E.M.
+- **Focus** keeps the albums to some genres, styles or decades, or to what you saved lately. It says
+  how many you have of each.
+- **Sort** by when you saved it, album, artist, release date or at random. Tap the same one again to
+  turn it round.
+- **Bookmarks** keep a focus and an order under a name of your own, one tap away.
 
-It is read when you open it and kept for an hour. **Refresh** reads it again. If you connected
-Spotify before version 1.0.49, the tab asks you to sign in once more, because Spotify wants your
-permission for it.
+The first time, all of it is read from Spotify: a few seconds for hundreds of albums, two or three
+minutes for ten thousand. You can use what is there already. It is kept on the phone, and after
+that only what changed is asked for, when you open the tab after an hour or press **Refresh**.
 
-<img src="docs/screenshots/library.jpg" width="360" alt="Library: Albums and Playlists to choose from and a search field at the top, then nine sleeves with the album and the artist">
+Genres and original release dates come from MusicBrainz, the first time you open Focus or sort by
+release date. That is once for every album, and half an hour or more for many thousands. It goes on
+while you do something else.
+
+If you connected Spotify before version 1.0.49, the tab asks you to sign in once more, because
+Spotify wants your permission for it. Signing out of Spotify in Settings removes what was kept.
+
+<img src="docs/screenshots/library.jpg" width="360" alt="Library: Albums and Playlists to choose from and a search field at the top, Focus, Sort and bookmarks under them, then nine sleeves with the album and the artist">
+
+<img src="docs/screenshots/library-focus.jpg" width="360" alt="The library's Focus: saved in the last month to the last year, decades from and to, and the genres with how many albums there are of each">
 
 ## If something looks wrong
 

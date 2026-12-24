@@ -18,6 +18,10 @@ const SIZE = { width: 412, height: 915 };
 const EDGE = 12;
 
 /** [album, artist, year, ground, ink, the shape on its sleeve] */
+/** How many albums there are of each genre, style and decade in the picture of the library's focus. */
+const COUNTS = { rock: 41, "rock:Hard Rock": 12, alt: 58, "alt:Shoegaze": 9, "alt:Post-Punk": 16, "alt:Dream Pop": 7, "alt:Grunge": 11, "alt:Indie Rock": 21, jazz: 17, electronic: 23, metal: 14, soul: 11, pop: 26,
+  1970: 38, 1980: 47, 1990: 61, 2000: 29, 2010: 12 };
+
 const RECORDS = /** @type {[string, string, string, string, string, string][]} */ ([
   ["Harbour Lights", "The Night Ferries", "1994", "#16324f", "#f2c14e", "moon"],
   ["Small Weather", "Ada Quill", "2011", "#e8dcc4", "#b5482f", "bars"],
@@ -96,7 +100,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.49" },
+  setup: { version: "1.0.50" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -111,8 +115,9 @@ const house = {
       "/api/zones": { json: { selected: null, zones: ROOMS } },
       "/api/spotify": { json: { connected: true, onDevice: true, library: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
-      "/api/spotify/library": { json: { total: RECORDS.length, next: null, items: RECORDS.map((r, n) =>
+      "/api/spotify/library": { json: { matches: RECORDS.length, note: "", more: false, have: 1, items: RECORDS.map((r, n) =>
         ({ uri: "spotify:album:" + n, album: r[0], artist: r[1], released: r[2], isPlaylist: false, saved: true, art: art(n) })) } },
+      "/api/spotify/library/genres": { json: { counts: COUNTS, note: "", more: false, have: 1 } },
       "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7", saved: true,
         buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
@@ -184,6 +189,11 @@ async function bookmark(name, chips) {
 await page.click("#tab-library");
 await page.waitForSelector(".newtile");
 await shot("library", ".newtile");
+await page.click("#library-focus");
+await page.click(".focus-chip[data-genre=jazz]:not([data-style])");
+await page.waitForSelector(".focus-chip[data-count]");
+await shot("library-focus", "#stage");
+await page.click("#focus-clear");
 await page.click("#tab-new");
 await page.click("#focus-open");
 await page.waitForSelector(".genre");

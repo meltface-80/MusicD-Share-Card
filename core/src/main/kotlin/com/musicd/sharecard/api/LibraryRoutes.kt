@@ -4,7 +4,11 @@ import com.musicd.sharecard.api.Json.putOrNull
 import com.musicd.sharecard.bool
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
+import com.musicd.sharecard.spotify.Filed
 import com.musicd.sharecard.spotify.Kept
+import com.musicd.sharecard.spotify.Library
+import com.musicd.sharecard.spotify.LibraryView
+import com.musicd.sharecard.spotify.LibraryView.Sort
 import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyAlbums
 import com.musicd.sharecard.spotify.SpotifyLibrary.Shelf
@@ -17,30 +21,59 @@ import org.json.JSONObject
 internal class LibraryRoutes(private val spotify: Spotify?, private val access: Access) {
 
     /**
-     * One part of a shelf, and with `next` where the rest starts. `refresh=1` reads it again.
-     * It is somebody's own collection, so it is not for the whole house.
+     * `many` of a shelf from place `at` on, in the order and with the focus asked for, of what is
+     * known of it now. While there is `more` to come, a question that says `have` back is answered
+     * when that has changed. `refresh=1` has Spotify asked what is new.
      */
-    fun read(request: Request): Response = access.guard(request) {
-        connected(spotify) { spotify ->
-            val shelf = Shelf.of(request.param("shelf").orEmpty())
-                ?: return@connected Json.error(400, "There is no such shelf.")
-            if (!spotify.library.isAllowed) return@connected Json.obj(JSONObject().put("signIn", true))
-            val from = request.param("from")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-            val page = spotify.library.page(shelf, from, again = request.param("refresh") == "1")
-            Json.obj(
-                JSONObject().put("items", Json.array(page.items.map { item(shelf, it) }))
-                    .put("total", page.total).put("next", page.next ?: JSONObject.NULL)
-            )
+    fun read(request: Request): Response = ownLibrary(request) { library ->
+        val shelf = Shelf.of(request.param("shelf").orEmpty())
+            ?: return@ownLibrary Json.error(400, "There is no such shelf.")
+        val look = library.look(
+            shelf, viewOf(request, shelf), number(request, "have"), request.param("refresh") == "1", PATIENCE_MS
+        )
+        val some = look.items.drop(number(request, "at") ?: 0).take(number(request, "many") ?: MANY)
+        val items = some.map { if (shelf == Shelf.ALBUMS) album(it) else playlist(it.kept) }
+        Json.obj(told(look).put("items", Json.array(items)).put("matches", look.items.size))
+    }
+
+    /** How many of the saved albums are of each genre, style and decade, by the names a focus has for them. */
+    fun genres(request: Request): Response = ownLibrary(request) { library ->
+        val (look, counts) = library.genres(number(request, "have"), PATIENCE_MS)
+        Json.obj(told(look).put("counts", JSONObject(counts)))
+    }
+
+    private fun told(look: Library.Look) = JSONObject()
+        .put("total", look.total).put("note", look.note).put("more", look.isMore).put("have", look.have)
+
+    /** It is somebody's own collection, so it is not for the whole house. */
+    private fun ownLibrary(request: Request, act: (Library) -> Response): Response = access.guard(request) {
+        connected(spotify) {
+            if (it.library.isAllowed) act(it.library) else Json.obj(JSONObject().put("signIn", true))
         }
     }
 
+    /** A playlist is no record, so it has no genre, and nobody says when it was saved. */
+    private fun viewOf(request: Request, shelf: Shelf): LibraryView {
+        val order = LibraryView(
+            sort = Sort.of(request.param("sort")), isDown = request.param("way") != "up",
+            seed = number(request, "seed") ?: 0, find = request.param("find").orEmpty()
+        )
+        if (shelf == Shelf.PLAYLISTS) return if (order.sort == Sort.RELEASED) order.copy(sort = Sort.ADDED) else order
+        return order.copy(focus = focusIn(request), savedWithin = number(request, "saved") ?: 0)
+    }
+
+    private fun number(request: Request, name: String) = request.param(name)?.toIntOrNull()?.coerceAtLeast(0)
+
+    private fun album(it: Filed) = item(it.kept).put("album", it.name).put("released", it.released)
+
+    private fun playlist(kept: Kept) =
+        item(kept).put("album", kept.name).put("released", songs(kept.songs)).put("isPlaylist", true)
+
     /** Named as Discover's records are, so that one of these opens on the same screen. */
-    private fun item(shelf: Shelf, kept: Kept) = JSONObject()
+    private fun item(kept: Kept) = JSONObject()
         .put("uri", kept.uri)
-        .put("album", kept.name)
         .put("artist", kept.by)
-        .put("released", if (shelf == Shelf.PLAYLISTS) songs(kept.songs) else kept.released)
-        .put("isPlaylist", shelf == Shelf.PLAYLISTS)
+        .put("isPlaylist", false)
         .put("saved", true)
         .putOrNull("art", kept.artUrl.takeIf { it.isNotEmpty() }?.let(::artLink))
 
@@ -58,6 +91,9 @@ internal class LibraryRoutes(private val spotify: Spotify?, private val access: 
     }
 
     companion object {
+        private const val PATIENCE_MS = 20_000L
+        private const val MANY = 60
+
         private val ADDRESS = Regex("spotify:(album|playlist):[0-9A-Za-z]+")
 
         /** The address of the album or playlist a command names, or null where it only gives names. */

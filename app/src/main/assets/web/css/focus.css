@@ -32,32 +32,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.library-bar { align-items: center; }
-.library-search {
-  flex: 1;
-  min-width: 90px;
-  min-height: 36px;
-  padding: 7px 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  /* Any smaller and an iPhone zooms in on it. */
-  font-size: 16px;
-}
-.library-search:focus { border-color: var(--accent); outline: none; }
-.newwall-end .primary {
-  padding: 11px 22px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
 .newwall-note {
   margin: 0;
   padding: 10px 12px;
@@ -121,7 +95,7 @@
 .focus-foot .set-buttons { margin: 0; }
 .focus-foot .set-buttons button { padding: 12px 6px; }
 .focus-foot button:disabled { color: var(--text-faint); cursor: default; }
-#focus-keep {
+.set-fields .set-keep {
   flex: none;
   padding: 0 18px;
   border: 1px solid var(--edge);

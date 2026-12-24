@@ -33,8 +33,10 @@ data class Focus(
      * A record nobody has tagged cannot be said to be what was asked for, but it cannot be
      * said to be what was refused either.
      */
-    fun admits(tags: List<String>): Boolean {
-        val places = placesOf(tags)
+    fun admits(tags: List<String>): Boolean = admitsPlaces(Genres.places(tags))
+
+    /** The same, for a record whose [places] are known. */
+    fun admitsPlaces(places: List<Place>): Boolean {
         val exceptions = places.filter { it.own() == Choice.WITH }.map { it.genre }.toSet()
         val choices = places.map { place ->
             place.own() ?: chosen(place.genre.key).takeUnless { it == Choice.WITHOUT && place.genre in exceptions }
@@ -48,7 +50,7 @@ data class Focus(
 
     /** What to call the genre that let a record with these [tags] in. */
     fun nameFor(tags: List<String>): String? =
-        placesOf(tags).firstOrNull { with.isEmpty() || (it.own() ?: chosen(it.genre.key)) == Choice.WITH }
+        Genres.places(tags).firstOrNull { with.isEmpty() || (it.own() ?: chosen(it.genre.key)) == Choice.WITH }
             ?.let { it.style ?: it.genre.title }
 
     /** The words to search tags for, to find what was asked for and little else. */
@@ -79,13 +81,6 @@ data class Focus(
             if (years.isAny) "" else "/${years.from ?: ""}-${years.to ?: ""}"
 
     private fun Place.own(): Choice? = style?.let { chosen(genre.key + ":" + it) }
-
-    /** "Rock" beside "hard rock" says nothing more, so a genre is dropped where a style of it is. */
-    private fun placesOf(tags: List<String>): List<Place> {
-        val places = tags.mapNotNull(Genres::place).distinct()
-        val styled = places.filter { it.style != null }.map { it.genre }.toSet()
-        return places.filter { it.style != null || it.genre !in styled }
-    }
 
     companion object {
         val NONE = Focus()
