@@ -1,7 +1,7 @@
 {
-  "version": "1.0.47",
-  "url": "https://raw.githubusercontent.com/meltface-80/MusicD-Share-Card/main/dist/musicd-share-card-1.0.47.apk",
-  "sha256": "f3a70ae076a56390eb5050440c3b63cc19071802d673a4a19b684fa1754e7c5a",
+  "version": "1.0.48",
+  "url": "https://raw.githubusercontent.com/meltface-80/MusicD-Share-Card/main/dist/musicd-share-card-1.0.48.apk",
+  "sha256": "20093cde20b8356f6704b574ef0504aae026f24dd227c2f0b7e3f38ac60a35c5",
   "signed": true,
-  "notes": "Built from 7b73325bf022cf2f28ba5f2b5c7154051b925824."
+  "notes": "Built from 467d1447537b7843eded1ac2100af8515d03948c."
 }
