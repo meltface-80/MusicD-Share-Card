@@ -113,46 +113,51 @@ object Sood {
             while (System.currentTimeMillis() < deadline) {
                 val now = System.currentTimeMillis()
                 if (now >= nextSend) {
-                    for (target in targets) {
-                        try {
-                            socket.send(DatagramPacket(query, query.size, target, PORT))
-                        } catch (e: Exception) {
-                            Log.d(TAG, "send to $target failed: ${e.message}")
-                        }
-                    }
+                    for (target in targets) send(socket, query, target)
                     nextSend = now + 1500
                 }
+                val found = receive(socket, buf) ?: continue
+                if (!seen.add(found.uniqueId)) continue
 
-                val packet = DatagramPacket(buf, buf.size)
-                try {
-                    socket.receive(packet)
-                } catch (e: SocketTimeoutException) {
-                    continue
-                }
-
-                val props = parseReply(packet.data, packet.length) ?: continue
-                val uniqueId = props["unique_id"] ?: continue
-                val httpPort = props["http_port"]?.toIntOrNull() ?: continue
-                val host = props["_replyaddr"] ?: packet.address.hostAddress ?: continue
-                if (!seen.add(uniqueId)) continue
-
-                Log.i(TAG, "found core $uniqueId at $host:$httpPort")
-                onFound(Found(host, httpPort, uniqueId, props["name"] ?: props["display_name"]))
+                Log.i(TAG, "found core ${found.uniqueId} at ${found.host}:${found.port}")
+                onFound(found)
             }
         } finally {
-            try { socket.close() } catch (_: Exception) { }
+            socket.close()
         }
+    }
+
+    private fun send(socket: MulticastSocket, query: ByteArray, target: InetAddress) {
+        try {
+            socket.send(DatagramPacket(query, query.size, target, PORT))
+        } catch (e: Exception) {
+            Log.d(TAG, "send to $target failed: ${e.message}")
+        }
+    }
+
+    /** The next answer, or null when none came in time or it was not from a Core. */
+    private fun receive(socket: MulticastSocket, buf: ByteArray): Found? {
+        val packet = DatagramPacket(buf, buf.size)
+        try {
+            socket.receive(packet)
+        } catch (expected: SocketTimeoutException) {
+            return null
+        }
+        val props = parseReply(packet.data, packet.length).orEmpty()
+        val uniqueId = props["unique_id"]
+        val port = props["http_port"]?.toIntOrNull()
+        val host = props["_replyaddr"] ?: packet.address.hostAddress
+        return if (uniqueId == null || port == null || host == null) null
+        else Found(host, port, uniqueId, props["name"] ?: props["display_name"])
     }
 
     private fun subnetBroadcasts(): List<InetAddress> {
         val out = ArrayList<InetAddress>()
         try {
-            for (iface in NetworkInterface.getNetworkInterfaces()) {
-                if (!iface.isUp || iface.isLoopback) continue
-                for (addr in iface.interfaceAddresses) {
-                    addr.broadcast?.let { out += it }
-                }
-            }
+            NetworkInterface.getNetworkInterfaces().asSequence()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.interfaceAddresses }
+                .mapNotNullTo(out) { it.broadcast }
         } catch (e: Exception) {
             Log.d(TAG, "enumerating interfaces failed: ${e.message}")
         }

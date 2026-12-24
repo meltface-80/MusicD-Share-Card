@@ -32,7 +32,7 @@ class EventLog(
     override fun write(level: Char, tag: String, message: String, error: Throwable?) {
         try {
             append(level, tag, message, error)
-        } catch (t: Throwable) {
+        } catch (expected: Throwable) {
             // Nowhere to say so: this is the place things are said.
             synchronized(this) {
                 runCatching { out?.close() }

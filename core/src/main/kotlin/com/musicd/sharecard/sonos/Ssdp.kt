@@ -149,7 +149,7 @@ object Ssdp {
             val packet = DatagramPacket(buffer, buffer.size)
             try {
                 socket.receive(packet)
-            } catch (e: SocketTimeoutException) {
+            } catch (expected: SocketTimeoutException) {
                 continue
             } catch (e: Exception) {
                 Log.w(TAG, "receive failed: ${e.message}")

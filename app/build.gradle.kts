@@ -13,9 +13,8 @@ android {
         applicationId = "com.musicd.sharecard"
         minSdk = 26
         targetSdk = 36
-        // Bumping versionName is what publishes a new APK into dist/ and
-        // repoints the README at it — see the workflow. versionCode must rise
-        // with it or Android refuses to install over the previous build.
+        // A new versionName on the default branch is what publishes. versionCode
+        // must rise with it, or Android refuses the update.
         versionCode = 89
         versionName = "1.0.32"
     }
@@ -24,20 +23,9 @@ android {
         buildConfig = true
     }
 
-    /**
-     * The release key, and why it cannot be the debug one.
-     *
-     * Android refuses to install an APK over one signed with a different key,
-     * and the debug keystore is generated per machine — a CI runner is fresh
-     * every time, so every published build would carry a NEW certificate and
-     * every "update" would be refused. That happened three times running in the
-     * app this one is built from; it is not a hypothetical.
-     *
-     * So the key comes from the environment (a CI secret), and there is no
-     * fallback that silently signs with something else: a release build with no
-     * key configured is unsigned, which fails loudly at install time rather than
-     * producing an APK that looks fine and can never be updated.
-     */
+    // Only the key in the CI secrets may sign a release: Android refuses an
+    // update signed with another. Without it the build is left unsigned, which
+    // the workflow refuses to publish.
     val keystorePath = System.getenv("SHARECARD_KEYSTORE")
     if (!keystorePath.isNullOrBlank()) {
         signingConfigs.create("release") {
@@ -61,9 +49,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    testOptions {
-        unitTests.isReturnDefaultValues = true
-        unitTests.isIncludeAndroidResources = true
+    lint {
+        warningsAsErrors = true
+        // These follow what others have published lately, so they would turn a build
+        // red with nothing changed here.
+        disable += setOf(
+            "AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable", "OldTargetApi"
+        )
     }
 
     packaging {
@@ -78,21 +70,15 @@ android {
 
 kotlin {
     compilerOptions {
+        allWarningsAsErrors.set(true)
         jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
 dependencies {
-    // Everything that is not Android lives in :core, where it is unit-tested on
-    // a plain JVM. This module is the shell: a WebView, a foreground service,
-    // and the clipboard.
+    // Everything that decides something, and has tests.
     implementation(project(":core"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    // FileProvider only. Putting an image on the clipboard means handing over a
-    // content:// URI, and that needs a provider.
+    // For FileProvider, which hands the card to the clipboard.
     implementation("androidx.core:core:1.13.1")
-
-    testImplementation("junit:junit:4.13.2")
-    // The real org.json, ahead of android.jar's stub which throws on every call.
-    testImplementation("org.json:json:20240303")
 }

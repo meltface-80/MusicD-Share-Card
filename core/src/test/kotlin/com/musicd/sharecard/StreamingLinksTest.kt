@@ -75,10 +75,10 @@ class StreamingLinksTest {
         assertEquals("fr-fr", StreamingLinks.storefront(Locale.FRANCE))
         assertEquals("jp-ja", StreamingLinks.storefront(Locale.JAPAN))
         // There is no be-en, but Qobuz does sell in Belgium.
-        assertEquals("be-fr", StreamingLinks.storefront(Locale("en", "BE")))
+        assertEquals("be-fr", StreamingLinks.storefront(Locale.forLanguageTag("en-BE")))
         // Not sold there, and a device that does not say where it is.
-        assertEquals("us-en", StreamingLinks.storefront(Locale("en", "ZW")))
-        assertEquals("us-en", StreamingLinks.storefront(Locale("en")))
+        assertEquals("us-en", StreamingLinks.storefront(Locale.forLanguageTag("en-ZW")))
+        assertEquals("us-en", StreamingLinks.storefront(Locale.forLanguageTag("en")))
     }
 
     @Test

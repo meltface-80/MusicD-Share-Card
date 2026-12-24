@@ -78,7 +78,7 @@ internal class Description(val renderer: Renderer, val isSonos: Boolean) {
         /** A relative URL is relative to the document's own address. */
         private fun resolve(documentUrl: String, url: String): String? = try {
             URI(documentUrl).resolve(url).toString()
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             null
         }
     }

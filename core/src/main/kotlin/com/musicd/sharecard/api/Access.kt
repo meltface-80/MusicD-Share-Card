@@ -29,7 +29,8 @@ class Access(private val pin: () -> String) {
         if (mayConfigure(request)) change() else refused(request)
 
     internal fun refused(request: Request): Response {
-        Log.w(API_TAG, "refused ${request.method} ${request.path} from ${request.remoteAddress}: no PIN, or the wrong one")
+        val asked = "${request.method} ${request.path} from ${request.remoteAddress}"
+        Log.w(API_TAG, "refused $asked: no PIN, or the wrong one")
         return Json.error(401, "Enter the PIN shown on the device running Share Card.")
     }
 

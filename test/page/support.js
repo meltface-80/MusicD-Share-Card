@@ -148,6 +148,7 @@ export async function start() {
       house = next;
       asked.length = 0;
       const page = await (await browser.newContext({ viewport: size, ...context })).newPage();
+      page.setDefaultTimeout(15_000);
       page.faults = /** @type {string[]} */ ([]);
       page.on("pageerror", (/** @type {Error} */ e) => page.faults.push(String(e)));
       if (shell) await page.addInitScript(androidApp);

@@ -119,7 +119,7 @@ internal object HttpWire {
     private fun formDecode(s: String): String =
         try {
             URLDecoder.decode(s, "UTF-8")
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             s
         }
 
@@ -127,7 +127,7 @@ internal object HttpWire {
     fun decodePath(s: String): String =
         try {
             URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             s
         }
 

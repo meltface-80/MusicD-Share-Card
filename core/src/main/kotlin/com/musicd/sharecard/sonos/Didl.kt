@@ -132,7 +132,7 @@ object Didl {
         if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) return raw
         return try {
             URI(playerBaseUrl.trimEnd('/') + "/").resolve(raw).toString()
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             // Usually an unescaped character. The card draws without a cover.
             ""
         }

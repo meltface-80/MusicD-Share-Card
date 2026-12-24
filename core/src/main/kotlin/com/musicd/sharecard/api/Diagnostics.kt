@@ -4,6 +4,7 @@ import com.musicd.sharecard.Log
 import com.musicd.sharecard.sonos.SonosScan
 import com.musicd.sharecard.sonos.Ssdp
 import com.musicd.sharecard.source.Sources
+import com.musicd.sharecard.source.ZoneRef
 import org.json.JSONObject
 
 /**
@@ -40,23 +41,16 @@ class Diagnostics(
     fun run(): JSONObject {
         val report = JSONObject()
 
-        // First, because a crash explains more than anything below it.
-        val app = noted(hostNotes)
-        if (app.isNotEmpty()) report.put("app", Json.strings(app))
-        val reviews = noted(reviewNotes)
-        if (reviews.isNotEmpty()) report.put("reviews", Json.strings(reviews))
-        val similar = noted(similarNotes)
-        if (similar.isNotEmpty()) report.put("similar", Json.strings(similar))
-        val art = noted(artNotes)
-        if (art.isNotEmpty()) report.put("art", Json.strings(art))
-        val queue = noted(queueNotes)
-        if (queue.isNotEmpty()) report.put("queue", Json.strings(queue))
-        val discover = noted(newMusicNotes)
-        if (discover.isNotEmpty()) report.put("discover", Json.strings(discover))
-        val device = noted(deviceNotes)
-        if (device.isNotEmpty()) report.put("device", Json.strings(device))
-        val update = noted(updateNotes)
-        if (update.isNotEmpty()) report.put("update", Json.strings(update))
+        // The app's own first, because a crash explains more than anything below it.
+        val sections = listOf(
+            "app" to hostNotes, "reviews" to reviewNotes, "similar" to similarNotes,
+            "art" to artNotes, "queue" to queueNotes, "discover" to newMusicNotes,
+            "device" to deviceNotes, "update" to updateNotes
+        )
+        for ((name, notes) in sections) {
+            val lines = runCatching(notes).getOrDefault(emptyList())
+            if (lines.isNotEmpty()) report.put(name, Json.strings(lines))
+        }
 
         // The networks this device is on. None at all is the whole answer.
         val subnets = runCatching { SonosScan.localSubnets() }.getOrDefault(emptyList())
@@ -91,32 +85,25 @@ class Diagnostics(
         report.put("notices", Json.strings(sources.notices()))
 
         val zones = sources.zones()
-        report.put(
-            "zones",
-            Json.array(
-                zones.map { zone ->
-                    // inZone, because nowPlaying would answer for an idle room
-                    // with whatever another one is playing.
-                    val playing = runCatching { sources.inZone(zone.id) }.getOrNull()
-                    JSONObject()
-                        .put("name", zone.name)
-                        .put("source", zone.source)
-                        .put("answered", playing != null)
-                        .put("state", playing?.state?.name ?: "no answer")
-                        .put("album", playing?.album.orEmpty())
-                        .put("artist", playing?.artist.orEmpty())
-                        .put("track", playing?.track.orEmpty())
-                        .put("art", playing?.artUrl.orEmpty())
-                }
-            )
-        )
+        report.put("zones", Json.array(zones.map { row(it) }))
 
         report.put("advice", advice(subnets, sweep, scan, zones.size))
         return report
     }
 
-    private fun noted(notes: () -> List<String>): List<String> =
-        runCatching(notes).getOrDefault(emptyList())
+    /** One room. Asked with inZone, because nowPlaying would answer for a silent one with another. */
+    private fun row(zone: ZoneRef): JSONObject {
+        val playing = runCatching { sources.inZone(zone.id) }.getOrNull()
+        return JSONObject()
+            .put("name", zone.name)
+            .put("source", zone.source)
+            .put("answered", playing != null)
+            .put("state", playing?.state?.name ?: "no answer")
+            .put("album", playing?.album.orEmpty())
+            .put("artist", playing?.artist.orEmpty())
+            .put("track", playing?.track.orEmpty())
+            .put("art", playing?.artUrl.orEmpty())
+    }
 
     /** The next thing to try. The first statement that is true is the likeliest cause. */
     private fun advice(

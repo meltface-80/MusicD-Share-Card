@@ -85,7 +85,7 @@ object SonosScan {
             socket.connect(InetSocketAddress(host, Sonos.PORT), CONNECT_TIMEOUT_MS)
             true
         }
-    } catch (e: Exception) {
+    } catch (expected: Exception) {
         false
     }
 

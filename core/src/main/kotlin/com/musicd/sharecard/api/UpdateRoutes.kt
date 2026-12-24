@@ -29,9 +29,9 @@ internal class UpdateRoutes(
         it.status().put("onDevice", access.isLoopback(request.remoteAddress))
     }
 
-    fun check(request: Request): Response = withUpdater { it.check() }
+    fun check(): Response = withUpdater { it.check() }
 
-    fun install(request: Request): Response = withUpdater { updater ->
+    fun install(): Response = withUpdater { updater ->
         updater.apply { runnable -> downloads.execute(runnable) }
     }
 

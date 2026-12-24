@@ -56,21 +56,17 @@ open class FileCacheStore(private val dir: File) : CacheStore {
 
     private fun entries(namespace: String): MutableMap<String, String> {
         val map = held.getOrPut(namespace) { LinkedHashMap() }
-        if (loaded.add(namespace)) {
-            try {
-                val file = fileFor(namespace)
-                if (file.isFile) {
-                    val json = JSONObject(file.readText())
-                    for (key in json.keys()) {
-                        json.strOrNull(key)?.let { map[key] = it }
-                    }
-                }
-            } catch (t: Throwable) {
-                // Starting empty costs a slow lookup per album. Failing would cost
-                // the card.
-                Log.w(TAG, "could not read the $namespace cache: $t")
-                map.clear()
+        if (!loaded.add(namespace)) return map
+        try {
+            val file = fileFor(namespace)
+            if (file.isFile) {
+                val json = JSONObject(file.readText())
+                for (key in json.keys()) json.strOrNull(key)?.let { map[key] = it }
             }
+        } catch (t: Throwable) {
+            // Starting empty costs a slow lookup per album. Failing would cost the card.
+            Log.w(TAG, "could not read the $namespace cache: $t")
+            map.clear()
         }
         return map
     }

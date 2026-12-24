@@ -92,9 +92,9 @@ class CardApi(
         "/api/settings" to readOrWrite(settings::read, settings::write),
         "/api/webhooks" to readOrWrite(webhook::list, webhook::add),
         "/api/update/status" to read(update::status),
-        "/api/update/check" to update.ifSupported(write(POST_ONLY, update::check)),
-        "/api/update/apply" to update.ifSupported(write(POST_ONLY, update::install)),
-        "/api/debug" to read(log::report),
+        "/api/update/check" to update.ifSupported(write(POST_ONLY, { update.check() })),
+        "/api/update/apply" to update.ifSupported(write(POST_ONLY, { update.install() })),
+        "/api/debug" to read { log.report() },
         "/api/log" to readOrWrite(log::save, log::note)
     )
 

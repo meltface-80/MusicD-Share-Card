@@ -59,70 +59,49 @@ object Moo {
         return out.toByteArray()
     }
 
+    /** Null for anything that is not one whole message. */
     fun parse(buf: ByteArray): Message? {
-        if (buf.isEmpty()) return null
+        val (lines, bodyStart) = head(buf) ?: return null
+        val first = firstLine(lines.first()) ?: return null
 
-        var verb: String? = null
-        var service: String? = null
-        var name: String? = null
-        var requestId: String? = null
-        var contentLength: Int? = null
         val headers = HashMap<String, String>()
+        for (line in lines.drop(1)) {
+            val colon = line.indexOf(':')
+            if (colon < 0) return null
+            headers[line.substring(0, colon)] = line.substring(colon + 1).trimStart()
+        }
+        val requestId = headers.remove("Request-Id") ?: return null
+        val length = headers.remove("Content-Length")?.toIntOrNull() ?: 0
+        if (length > buf.size - bodyStart) return null
+        val body = if (length > 0) buf.copyOfRange(bodyStart, bodyStart + length) else null
+        return Message(first.verb, first.service, first.name, requestId, headers, body)
+    }
 
+    /** The lines above the blank one, and where the body starts. Null without a blank line. */
+    private fun head(buf: ByteArray): Pair<List<String>, Int>? {
+        val lines = ArrayList<String>()
         var start = 0
-        var i = 0
-        var inHeaders = false
-
-        while (i < buf.size) {
-            if (buf[i].toInt() != 0x0A) { i++; continue }
-
-            val line = String(buf, start, i - start, Charsets.UTF_8)
-
-            if (!inHeaders) {
-                // MOO/1 <VERB> <rest>
-                if (!line.startsWith("MOO/")) return null
-                val sp1 = line.indexOf(' ')
-                if (sp1 < 0) return null
-                val sp2 = line.indexOf(' ', sp1 + 1)
-                if (sp2 < 0) return null
-                verb = line.substring(sp1 + 1, sp2)
-                val rest = line.substring(sp2 + 1)
-                if (verb == VERB_REQUEST) {
-                    val slash = rest.indexOf('/')
-                    if (slash < 0) return null
-                    service = rest.substring(0, slash)
-                    name = rest.substring(slash + 1)
-                } else {
-                    name = rest
-                }
-                inHeaders = true
-            } else if (line.isEmpty()) {
-                // A blank line ends the headers, and the body follows.
-                if (requestId == null) return null
-                val body = contentLength?.let { len ->
-                    if (len <= 0) null
-                    else {
-                        val bodyStart = i + 1
-                        if (bodyStart + len > buf.size) return null
-                        buf.copyOfRange(bodyStart, bodyStart + len)
-                    }
-                }
-                return Message(verb!!, service, name ?: "", requestId, headers, body)
-            } else {
-                val colon = line.indexOf(':')
-                if (colon < 0) return null
-                val key = line.substring(0, colon)
-                val value = line.substring(colon + 1).trimStart()
-                when (key) {
-                    "Request-Id" -> requestId = value
-                    "Content-Length" -> contentLength = value.toIntOrNull()
-                    else -> headers[key] = value
-                }
-            }
-
-            i++
-            start = i
+        for (i in buf.indices) {
+            if (buf[i] != LINE_FEED) continue
+            if (i == start && lines.isNotEmpty()) return lines to i + 1
+            lines += String(buf, start, i - start, Charsets.UTF_8)
+            start = i + 1
         }
         return null
     }
+
+    private class FirstLine(val verb: String, val service: String?, val name: String)
+
+    /** `MOO/1 <VERB> <rest>`, where the rest of a request is `<service>/<name>`. */
+    private fun firstLine(line: String): FirstLine? {
+        val words = line.split(' ', limit = 3)
+        if (!line.startsWith("MOO/") || words.size < 3) return null
+        val (_, verb, rest) = words
+        if (verb != VERB_REQUEST) return FirstLine(verb, null, rest)
+        val slash = rest.indexOf('/')
+        return if (slash < 0) null
+        else FirstLine(verb, rest.substring(0, slash), rest.substring(slash + 1))
+    }
+
+    private const val LINE_FEED: Byte = 0x0A
 }

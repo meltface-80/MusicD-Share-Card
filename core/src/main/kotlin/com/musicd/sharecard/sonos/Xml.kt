@@ -82,7 +82,7 @@ internal object Xml {
             val builder = synchronized(factory) { factory.newDocumentBuilder() }
             builder.parse(ByteArrayInputStream(trimmed.toByteArray(Charsets.UTF_8)))
                 .documentElement
-        } catch (e: Throwable) {
+        } catch (expected: Throwable) {
             // Throwable: an unfamiliar parser can answer with an Error.
             null
         }

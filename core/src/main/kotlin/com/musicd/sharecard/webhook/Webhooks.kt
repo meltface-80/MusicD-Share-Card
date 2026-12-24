@@ -74,34 +74,30 @@ object WebhookUrls {
         "ptb.discord.com"
     )
 
+    private const val WEBHOOK_PATH = "/api/webhooks/"
+
     /** The URL if it is a Discord webhook, or a refusal that says what is wrong. */
     fun validate(raw: String): String {
         val url = raw.trim()
         if (url.isEmpty()) throw WebhookRejected("Paste the webhook URL from Discord.")
 
         val uri = runCatching { URI(url) }.getOrNull()
-            ?: throw WebhookRejected("That is not a URL.")
-
-        if (!uri.scheme.equals("https", ignoreCase = true)) {
-            throw WebhookRejected("A webhook URL must start with https://")
-        }
-        val host = uri.host?.lowercase()
-            ?: throw WebhookRejected("That URL names no host.")
-        if (host !in HOSTS) {
-            throw WebhookRejected(
-                "Only Discord webhooks are supported. That URL points at $host."
-            )
-        }
-        if (!uri.path.startsWith("/api/webhooks/")) {
-            throw WebhookRejected(
+        val host = uri?.host?.lowercase()
+        val path = uri?.path.orEmpty()
+        val ends = path.removePrefix(WEBHOOK_PATH).split('/').filter { it.isNotEmpty() }
+        val wrong = when {
+            uri == null -> "That is not a URL."
+            !uri.scheme.equals("https", ignoreCase = true) -> "A webhook URL must start with https://"
+            host == null -> "That URL names no host."
+            host !in HOSTS -> "Only Discord webhooks are supported. That URL points at $host."
+            !path.startsWith(WEBHOOK_PATH) ->
                 "That is a Discord link but not a webhook. In Discord: Edit Channel → " +
                     "Integrations → Webhooks → Copy Webhook URL."
-            )
+            ends.size < 2 || ends[1].length < 8 ->
+                "That webhook URL looks truncated — copy the whole thing."
+            else -> null
         }
-        val parts = uri.path.removePrefix("/api/webhooks/").split('/').filter { it.isNotEmpty() }
-        if (parts.size < 2 || parts[1].length < 8) {
-            throw WebhookRejected("That webhook URL looks truncated — copy the whole thing.")
-        }
+        if (wrong != null) throw WebhookRejected(wrong)
         return url
     }
 

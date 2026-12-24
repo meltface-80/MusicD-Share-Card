@@ -37,30 +37,39 @@ internal object FreshReleases {
         val seen = HashSet<String>()
         val rows = rowsOf(JSONObject(body))
         for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i) ?: continue
-            val artist = row.strOrNull("artist_credit_name") ?: row.strOrNull("artist_name") ?: continue
-            val album = row.strOrNull("release_name") ?: row.strOrNull("title") ?: continue
-            if (artist.isBlank() || album.isBlank()) continue
-            val seed = wanted.firstOrNull { Normalize.namesOverlap(it.artist, artist) } ?: continue
-            // Before the one-per-act rule, or an act's single would use up the place
-            // of the album they released in the same week. A live record or a
-            // soundtrack has "Album" here and says the rest in a secondary type, so
-            // those are kept.
-            if (!AlbumsOnly.accepts(row.strOrNull("release_group_primary_type"), refused)) continue
-            if (!seen.add(Normalize.text(artist))) continue
-            val pick = NewMusic.Pick(
-                artist = artist,
-                album = album,
-                released = row.strOrNull("release_date").orEmpty(),
-                art = coverArtUrl(row),
-                why = if (seed.played) "Because you played ${seed.because}"
-                else "Similar to ${seed.because}",
-                heard = seed.played
-            )
-            if (seed.played) played += pick else like += pick
+            val pick = rows.optJSONObject(i)?.let { pickFrom(it, wanted, refused) } ?: continue
+            if (!seen.add(Normalize.text(pick.artist))) continue
+            if (pick.heard) played += pick else like += pick
         }
         return played.take(NewMusic.MAX_SAME_ACT) + like + played.drop(NewMusic.MAX_SAME_ACT)
     }
+
+    /** Null for a row that names no record, an act nobody asked for, or not an album. */
+    private fun pickFrom(
+        row: JSONObject,
+        wanted: List<NewMusic.Seed>,
+        refused: MutableMap<String, Int>?
+    ): NewMusic.Pick? {
+        val artist = named(row, "artist_credit_name", "artist_name") ?: return null
+        val album = named(row, "release_name", "title") ?: return null
+        val seed = wanted.firstOrNull { Normalize.namesOverlap(it.artist, artist) } ?: return null
+        // Before the one-per-act rule, or an act's single would use up the place of
+        // the album they released in the same week. A live record or a soundtrack has
+        // "Album" here and says the rest in a secondary type, so those are kept.
+        if (!AlbumsOnly.accepts(row.strOrNull("release_group_primary_type"), refused)) return null
+        return NewMusic.Pick(
+            artist = artist,
+            album = album,
+            released = row.strOrNull("release_date").orEmpty(),
+            art = coverArtUrl(row),
+            why = if (seed.played) "Because you played ${seed.because}"
+            else "Similar to ${seed.because}",
+            heard = seed.played
+        )
+    }
+
+    private fun named(row: JSONObject, vararg fields: String): String? =
+        fields.firstNotNullOfOrNull { row.strOrNull(it) }?.takeIf { it.isNotBlank() }
 
     private fun rowsOf(root: JSONObject): JSONArray =
         root.optJSONObject("payload")?.optJSONArray("releases")

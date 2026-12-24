@@ -43,7 +43,10 @@ class ModuleSeamTest {
 
     private fun scanCore(): Hidden {
         val out = Hidden()
-        val topLevel = Regex("""^(?:internal |private |public )?(?:abstract |open |sealed |data )?(?:class|object|interface) (\w+)""")
+        val topLevel = Regex(
+            """^(?:internal |private |public )?(?:abstract |open |sealed |data )?""" +
+                """(?:class|object|interface) (\w+)"""
+        )
         val companion = Regex("""^\s*(internal |private )?companion object""")
         val member = Regex("""^\s*(internal|private) (?:fun|val|var|const val|class|object) (\w+)""")
         val anyMember = Regex("""^\s*(?:internal |private |public )?(?:fun|val|var|const val|class|object) (\w+)""")

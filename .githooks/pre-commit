@@ -1,0 +1,8 @@
+#!/bin/sh
+# The quick checks, before every commit. CI runs these and all the tests.
+# Turned on for a clone with:  git config core.hooksPath .githooks
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+[ -x tools/lint/node_modules/.bin/eslint ] || npm run --silent tools
+npm run --silent gates

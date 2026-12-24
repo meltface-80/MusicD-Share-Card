@@ -107,31 +107,10 @@ class RoonBrowse(private val socket: () -> MooSocket?) {
         zone: String,
         what: String
     ): Outcome {
-        var current = albumRow
-        var actionList: JSONObject? = null
-        for (level in 1..MAX_DESCENT) {
-            val opened = request(moo, browseItem(current, key, zone))
-            RoonRows.refused(opened, expectList = true)
-                ?.let { return fail(what, "opening level $level: $it ${raw(opened)}", it) }
-            val screen = load(moo, key)
-
-            actionList = RoonRows.pickActionList(screen)
-            if (actionList != null) break
-
-            val deeper = RoonRows.pickSameRecord(screen, current.str("title"))
-                ?: return fail(
-                    what,
-                    "level $level has no action_list and nothing to open: ${RoonRows.titles(screen)}",
-                    "Roon offered no actions for that record."
-                )
-            notes.note("$what -> level $level was a wrapper, opening ${deeper.str("title")}")
-            current = deeper
+        val actionList = when (val opened = openAlbum(moo, key, albumRow, zone, what)) {
+            is Opened.Actions -> opened.row
+            is Opened.Stopped -> return opened.outcome
         }
-        if (actionList == null) return fail(
-            what,
-            "no action_list within $MAX_DESCENT levels of the search result",
-            "Roon offered no actions for that record."
-        )
 
         val menu = request(moo, browseItem(actionList, key, zone))
         RoonRows.refused(menu, expectList = true)
@@ -152,6 +131,38 @@ class RoonBrowse(private val socket: () -> MooSocket?) {
 
         notes.note("$what -> QUEUED${done.strOrNull("message")?.let { " ($it)" }.orEmpty()}")
         return Outcome(true, "Added to the end of the queue in Roon.")
+    }
+
+    /** How the walk down from a search result ended. */
+    private sealed interface Opened {
+        class Actions(val row: JSONObject) : Opened
+        class Stopped(val outcome: Outcome) : Opened
+    }
+
+    private fun openAlbum(
+        moo: MooSocket,
+        key: String,
+        albumRow: JSONObject,
+        zone: String,
+        what: String
+    ): Opened {
+        fun stopped(why: String, detail: String) = Opened.Stopped(fail(what, why, detail))
+        var current = albumRow
+        for (level in 1..MAX_DESCENT) {
+            val opened = request(moo, browseItem(current, key, zone))
+            RoonRows.refused(opened, expectList = true)
+                ?.let { return stopped("opening level $level: $it ${raw(opened)}", it) }
+            val screen = load(moo, key)
+            RoonRows.pickActionList(screen)?.let { return Opened.Actions(it) }
+
+            current = RoonRows.pickSameRecord(screen, current.str("title"))
+                ?: return stopped(
+                    "level $level has no action_list and nothing to open: ${RoonRows.titles(screen)}",
+                    NO_ACTIONS
+                )
+            notes.note("$what -> level $level was a wrapper, opening ${current.str("title")}")
+        }
+        return stopped("no action_list within $MAX_DESCENT levels of the search result", NO_ACTIONS)
     }
 
     private fun fail(what: String, why: String, detail: String): Outcome {
@@ -196,6 +207,7 @@ class RoonBrowse(private val socket: () -> MooSocket?) {
 
         /** One level is what a real Core has been seen to need. */
         const val MAX_DESCENT = 3
+        const val NO_ACTIONS = "Roon offered no actions for that record."
 
         /** How many rows to read of a list. */
         const val PAGE = 100

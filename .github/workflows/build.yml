@@ -1,9 +1,7 @@
 name: Build
 
-# The APK is built here rather than by hand: GitHub's runners already carry the
-# Android SDK, so this is the shortest path from a commit to something
-# installable. Every push produces an artifact, and a new version on the default
-# branch is published to dist/ and given its own tag and release.
+# Every push is checked and built. A new version on the default branch is put into
+# dist/, where the app looks for updates, and given its own tag and release.
 on:
   push:
     branches: ["**"]
@@ -15,6 +13,37 @@ permissions:
   contents: write
 
 jobs:
+  gates:
+    name: Quality gates and page tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/lint/package-lock.json
+
+      - run: npm run tools
+
+      - name: File length, lint, types, stylesheets, contrast
+        run: npm run gates
+
+      - name: Install the browser the page tests use
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: The page, in a real browser
+        run: npm test
+
+      - name: Icons, publishing, releases and uploads
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check pillow
+          npm run release
+
   core:
     name: Core tests (JVM)
     runs-on: ubuntu-latest
@@ -29,58 +58,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # The Sonos protocol layer, the zone selection and the whole API live in
-      # :core, which is a plain Kotlin/JVM module — so the part of the app most
-      # worth testing is tested without an emulator or an Android SDK.
+      - name: Kotlin style and complexity
+        run: ./gradlew detekt -Psharecard.coreOnly=true --no-daemon
+
       - name: Run the core test suite
         timeout-minutes: 15
         run: ./gradlew :core:test --no-daemon --stacktrace
 
-      # The bundled front-end is JavaScript with no build step, so nothing else
-      # would notice a call to something that no longer exists — and the person
-      # who would find out is looking at a blank card with no console.
-      - name: Lint the bundled front-end for undefined references
-        run: |
-          npm install --no-save --silent eslint
-          npx eslint --config tools/eslint.config.mjs app/src/main/assets/web/*.js
-
-      # CSS has no errors to report: a rule the browser cannot parse is dropped
-      # in silence. Nothing else in this repo reads the stylesheet.
-      - name: Check the stylesheet parses as intended
-        run: node tools/check-css.js
-
-      # The card is a canvas drawing and there is no browser in CI, so what is
-      # checked is the pair of promises that would break quietly: the blurb
-      # stays readable on a white sleeve, and it is never truncated.
-      - name: Check the share card's blurb
-        run: node tools/check-sharecard.js
-
-      # Sixteen PNGs cut from one render, read by nothing in this repo — only by
-      # a launcher and a Home Screen, neither of which is here. An output edited
-      # by hand, or a half-regenerated set after the source changed, would show
-      # up as two platforms displaying different icons and nowhere else.
-      - name: Check the icons are what the source produces
-        run: |
-          python3 -m pip install --quiet --disable-pip-version-check pillow
-          python3 tools/check-icons.py
-
-      # One publisher, and it is the default branch. Two of them means a
-      # conflict in dist/latest.json, README.md and docs/index.html on every
-      # pull request, which is how this repo spent several releases.
-      - name: Check only the default branch publishes
-        run: sh tools/check-publish.sh
-
-      # Every published version gets a tag and a release. What makes them is
-      # public the moment it runs, so it is driven through each case here,
-      # against throwaway repositories and a stand-in for gh.
-      - name: Check a published version is tagged once
-        run: sh tools/check-release.sh
-
-      # A copy of a build may not be what stops it: the account's artifact
-      # storage filled up, and a run that had passed everything went red.
-      - name: Check a refused upload cannot fail a build
-        run: sh tools/check-uploads.sh
-
+      # A copy may not be what stops a build, so every upload may fail.
       - name: Upload test report
         if: always()
         continue-on-error: true
@@ -92,9 +77,8 @@ jobs:
   apk:
     name: APK
     runs-on: ubuntu-latest
-    needs: core
-    # A build that hangs must fail with logs rather than sit until the six-hour
-    # default expires: the logs are only retrievable once the job ends.
+    needs: [gates, core]
+    # A hung build must end by itself: its log can only be read afterwards.
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -104,41 +88,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Install exactly what the build needs, here, where the download is
-      # visible in the log — rather than leaving Gradle to fetch it mid-task
-      # where a stall looks identical to a slow compile.
-      #
-      # `tools` IS NOT IN THAT LIST AND MUST NOT GO BACK. It is the OBSOLETE
-      # SDK Tools bundle — the old `android` script, the standalone AVD manager
-      # and monitor — superseded by cmdline-tools years ago and now REMOVED
-      # from Google's repository. Nothing here ever used it: Gradle wants
-      # platform-tools, a platform and build-tools, and the Android Gradle
-      # Plugin drives cmdline-tools, which this action installs itself.
-      #
-      # It broke this job on 2026-09-14 with the runner's cmdline-tools at
-      # 16.0: sdkmanager fetched the remote repository, answered `Warning:
-      # Failed to find package 'tools'` and exited 1, thirteen seconds in and
-      # before a line of this app was compiled. The run before it, forty
-      # minutes earlier, was green on the same YAML — so when a build that
-      # nobody changed goes red at a step that installs somebody else's
-      # software, read the log for the package name before reading the diff.
+      # Fetched here, where it shows in the log, and not by Gradle halfway through.
+      # The old `tools` package must not be asked for: Google has removed it.
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # The signing key, from a repository secret.
-      #
-      # It has to be the SAME key every build or Android will not install the
-      # result over the copy already on the device — a debug key is generated
-      # per machine, so every runner would produce a different certificate and
-      # every "update" would be refused.
-      #
-      # A missing secret is not a broken build on a branch: the APK still
-      # compiles and every check still runs. On the default branch it IS one,
-      # because the only thing left to do there is publish, and the publish step
-      # refuses an unsigned build.
+      # It has to be the same key every time, or Android refuses the update. On a
+      # branch a build without it still proves that everything compiles.
       - name: Restore the signing key
         id: signing
         env:
@@ -154,26 +113,12 @@ jobs:
           echo "path=$RUNNER_TEMP/sharecard-release.jks" >> "$GITHUB_OUTPUT"
           echo "have_key=true" >> "$GITHUB_OUTPUT"
 
-      - name: Run the Android unit tests
+      - name: Android lint
         timeout-minutes: 20
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+        run: ./gradlew :app:lintRelease --no-daemon --stacktrace
 
-      # AN INSTALLABLE APK, ALWAYS — whether or not the signing secret exists.
-      #
-      # The release build is deliberately left UNSIGNED when the secret is
-      # missing, because an APK signed with a throwaway key looks fine and can
-      # never be updated over. That is the right call for a published release
-      # and the wrong one for somebody who just wants to try the thing, because
-      # unsigned installs nowhere at all.
-      #
-      # So a debug APK is built alongside it. Gradle signs it with the runner's
-      # own debug key, which means it installs — and it carries the two costs
-      # that come with that, both named in the README: it is `debuggable`, and
-      # the key is different on every runner, so the NEXT debug build has to be
-      # installed over an uninstall rather than as an update.
-      #
-      # Once SHARECARD_KEYSTORE_BASE64 exists, the release APK is the one to
-      # install and this becomes a convenience.
+      # One that installs even when the key is missing. Its own key is different on
+      # every run, so it cannot be updated over.
       - name: Assemble the debug APK
         timeout-minutes: 25
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
@@ -201,27 +146,13 @@ jobs:
           SHARECARD_KEY_ALIAS: sharecard
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      # An unsigned APK installs nowhere, and one signed with the wrong key
-      # installs but never updates. Neither may reach dist/, and the wrong-key
-      # case is invisible until somebody tries to update — so it is checked here
-      # rather than discovered on a device.
+      # The wrong key would only show when somebody tried to update.
       - name: Check the APK is signed with the release key
         if: steps.signing.outputs.have_key == 'true'
         run: |
           apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          if [ -f tools/release-key.sha256 ]; then
-            python3 tools/apk-cert.py "$apk" --expect-file tools/release-key.sha256
-          else
-            # First signed build: record the certificate so every later build is
-            # checked against it. Printed, not committed, so a key change is a
-            # deliberate act rather than a file that quietly follows along.
-            python3 tools/apk-cert.py "$apk"
-            echo "::notice::No tools/release-key.sha256 yet. Commit the SHA-256 printed" \
-                 "above to pin this certificate for future builds."
-          fi
+          python3 tools/apk-cert.py "$apk" --expect-file tools/release-key.sha256
 
-      # An unsigned build is named as such. Somebody downloading a CI artifact
-      # should not get a file that looks like a release and cannot install.
       - name: Name the artifact after the version
         id: name
         env:
@@ -243,56 +174,9 @@ jobs:
           name: ${{ steps.name.outputs.apk }}
           path: ${{ steps.name.outputs.apk }}
 
-      # Keep a directly downloadable APK in the repo, so the README can link
-      # straight at it and sideloading is one tap rather than a trip through the
-      # Actions UI.
-      #
-      # Committed once per versionName, not once per push: the APK is a build
-      # output and git keeps every copy forever, so a commit on every push would
-      # bloat the history for nothing. Bumping versionName is what publishes.
-      #
-      # This pushes with GITHUB_TOKEN, and GitHub deliberately does not fire
-      # workflows for pushes made with it — so this cannot start a build loop.
-      #
-      # ONLY THE SIGNED APK IS EVER PUBLISHED, AND WITHOUT THE KEY THIS FAILS.
-      #
-      # It used to fall back to the debug APK, which made sense before there was
-      # a key and was a trap afterwards. The secret went missing between 1.0.29
-      # and 1.0.30, the only sign of it was a warning and a skipped step on a
-      # green build, and main published a debug APK as the newest version. No
-      # phone with the app could install it, and every one of them was told to
-      # uninstall first. A red build publishes nothing, and says what is missing.
-      #
-      # THE DEFAULT BRANCH IS THE ONLY PUBLISHER, AND THAT IS WHAT STOPS THE
-      # CONFLICTS.
-      #
-      # This used to run on every branch. `dist/latest.json`, `README.md` and
-      # `docs/index.html` are all GENERATED here, from the version and from
-      # GITHUB_REF_NAME — so a branch and main did not merely both write them,
-      # they wrote DIFFERENT bytes into every line carrying a version or a ref.
-      # Two writers, three generated files, and a conflict on all three in every
-      # single pull request. Reported as "this keeps happening": README.md,
-      # dist/latest.json and docs/index.html, release after release, resolved by
-      # hand each time. It is not a merge that keeps going wrong, it is two
-      # branches generating the same files.
-      #
-      # A branch manifest was never read by anything either. The app reads
-      # MAIN's, and a branch url stops resolving the day the branch is deleted —
-      # which is the bug two comments below, the one that shipped twice. So the
-      # branch build still compiles the APK, signs it, checks the signature and
-      # uploads it as a workflow artifact; what it no longer does is commit a
-      # manifest nothing reads, naming a url that will not last.
-      #
-      # WHAT IT COSTS, STATED RATHER THAN HIDDEN: while a pull request is open,
-      # dist/ and the README link on that branch still name the PREVIOUS
-      # version. They are corrected the moment it merges, by main's own run.
-      #
-      # A RUN STARTED BY HAND PUBLISHES TOO, on the default branch and nowhere
-      # else. 1.0.30 merged and GitHub started no build for it, not this one and
-      # not its own Pages build, and with a push as the only way in there was no
-      # way to publish at all. Pressing "Run workflow" on main is as deliberate
-      # as a merge. What
-      # stays out is pull_request, which builds code nobody has accepted.
+      # The brackets matter: && binds tighter than ||, so without them a push to any
+      # branch would publish. A run started by hand is let in because GitHub once
+      # started none for a merge, and a push was then the only way.
       - name: Publish the APK into dist/
         if: >-
           (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -301,133 +185,10 @@ jobs:
         env:
           APK: ${{ steps.name.outputs.apk }}
           HAVE_KEY: ${{ steps.signing.outputs.have_key }}
-        run: |
-          set -euo pipefail
-          if [ "$HAVE_KEY" != "true" ]; then
-            echo "::error::SHARECARD_KEYSTORE_BASE64 is not set, so this build is unsigned and" \
-                 "nothing was published. Put both signing secrets back (docs/signing.md), then" \
-                 "run this workflow again on the default branch." >&2
-            exit 1
-          fi
-          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+        run: bash tools/publish.sh
 
-          # THE APK IS COPIED ONCE PER VERSION; THE DERIVED FILES ARE WRITTEN
-          # EVERY TIME, AND THAT SPLIT IS A FIX.
-          #
-          # This used to exit the moment dist/$APK existed, treating "the file
-          # is here" as "the manifest is right". Those came apart as soon as a
-          # BRANCH published before main did: the branch wrote a manifest whose
-          # url names the branch, the merge carried both the APK and that
-          # manifest onto main, and main's own run then skipped — leaving main
-          # telling every device to fetch the APK from a branch url, which stops
-          # resolving the day that branch is deleted. The app reads main's
-          # manifest, so that is not cosmetic.
-          #
-          # Regenerating them costs nothing (they are derived from the version
-          # and the ref), and the commit below is skipped when nothing actually
-          # changed, so a docs-only push still publishes nothing.
-          copied=no
-          if [ ! -f "dist/$APK" ]; then
-            # One APK in the tree at a time. The old one is superseded rather
-            # than kept: the README links to a single file, and git still has
-            # every previous version in its history.
-            #
-            # mkdir comes AFTER this, not before: `git rm` of the last file in a
-            # directory removes the directory too, so creating it first and
-            # copying afterwards fails with "No such file or directory".
-            git rm -q --ignore-unmatch 'dist/musicd-share-card-*.apk'
-            mkdir -p dist
-            cp "$APK" "dist/$APK"
-            copied=yes
-          fi
-
-          # NOTES NAME THE BUILD, NOT THE PUSH, and that is what keeps a
-          # docs-only push from committing. Regenerating this line from
-          # GITHUB_SHA every time made the manifest differ on every push even
-          # when the APK had not moved — a commit per push, which is the churn
-          # the old early-exit existed to prevent. When the APK is already
-          # committed the note that came with it is still the true one.
-          notes="Built from ${GITHUB_SHA}."
-          if [ "$copied" = "no" ] && [ -f dist/latest.json ]; then
-            previous=$(grep -oP '"notes":\s*"\K[^"]*' dist/latest.json || true)
-            if [ -n "$previous" ]; then notes="$previous"; fi
-          fi
-          # Hash what the url actually names — the committed copy — not the
-          # freshly built one beside it, which need not be byte-identical.
-          sha=$(sha256sum "dist/$APK" | cut -d' ' -f1)
-          # raw.githubusercontent.com and not github.com/.../raw, which only
-          # redirects there. The in-app updater refuses an APK URL whose host
-          # differs from the manifest's own — a manifest that can point the
-          # installer anywhere is a manifest that can install anything — and the
-          # app reads this file from raw.githubusercontent.com.
-          cat > dist/latest.json <<JSON
-          {
-            "version": "$version",
-            "url": "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/dist/$APK",
-            "sha256": "$sha",
-            "signed": true,
-            "notes": "$notes"
-          }
-          JSON
-          sed -i 's/^          //' dist/latest.json
-          # The README's download link is rewritten here rather than by hand,
-          # because a link that has to be remembered is a link that eventually
-          # points at a version that no longer exists. Every mention, not just
-          # the path: the link TEXT names the version too.
-          sed -i -E "s#musicd-share-card-[0-9][0-9A-Za-z._-]*\.apk#$APK#g" README.md docs/index.html
-          # And the project page's version badge, which the filename rewrite
-          # above does not reach.
-          sed -i -E "s#>v[0-9]+\.[0-9]+\.[0-9]+</span>#>v${version}</span>#" docs/index.html
-          git add -A dist README.md docs/index.html
-          # NOTHING CHANGED IS THE ORDINARY CASE, not a failure: every push to a
-          # branch whose version is already published lands here.
-          if git diff --cached --quiet; then
-            echo "dist/ and the links already say $version on ${GITHUB_REF_NAME} — nothing to publish."
-            exit 0
-          fi
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "Publish $APK" -m "Built from ${GITHUB_SHA}."
-
-          # THE BRANCH MAY HAVE MOVED, AND THE THING THAT MOVED IT MAY BE
-          # ANOTHER RUN PUBLISHING THIS SAME VERSION.
-          #
-          # Two pushes a minute apart both build the same versionName, both
-          # write the same APK path, and the loser's rebase hits an add/add
-          # conflict on a file identical in all but its "notes" line — which
-          # reds a build whose only fault was being second. A duplicate publish
-          # is not a failure, so it stands down; anything else still fails
-          # loudly rather than being forced through.
-          for attempt in 1 2 3; do
-            if git push -q origin "HEAD:$GITHUB_REF_NAME"; then
-              echo "published $APK to ${GITHUB_REF_NAME}"
-              exit 0
-            fi
-            echo "the branch moved; rebasing onto it (attempt $attempt)"
-            git fetch -q origin "$GITHUB_REF_NAME"
-            if ! git rebase "origin/$GITHUB_REF_NAME"; then
-              git rebase --abort || true
-              # Read the REMOTE copy rather than resetting onto it, so a genuine
-              # failure still has our commit to report.
-              theirs=$(git show "origin/$GITHUB_REF_NAME:dist/latest.json" 2>/dev/null || true)
-              if printf '%s' "$theirs" | grep -q "\"version\": \"${version}\"" \
-                 && printf '%s' "$theirs" | grep -q "/${GITHUB_REF_NAME}/dist/${APK}"; then
-                echo "another run published $version to ${GITHUB_REF_NAME} first — standing down."
-                exit 0
-              fi
-              echo "the branch moved and it does not carry $version — refusing to guess." >&2
-              exit 1
-            fi
-          done
-          echo "could not publish after three attempts" >&2
-          exit 1
-
-      # EVERY VERSION GETS A TAG AND A RELEASE, made from what the step above
-      # put on the default branch. The script reads it all back from there, so
-      # it is right whether this run published, stood down, or had nothing to do.
-      #
-      # A tag made with GITHUB_TOKEN starts no workflow, which is what stops
-      # this from setting off the tag build below.
+      # It reads back what is on the default branch, so it is right whether this run
+      # published or had nothing to do. A tag made with this token starts no build.
       - name: Tag and release what was published
         if: >-
           (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

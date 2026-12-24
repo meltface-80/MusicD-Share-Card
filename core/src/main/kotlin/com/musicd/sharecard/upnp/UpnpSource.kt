@@ -110,6 +110,7 @@ class UpnpSource(
                 if (response.isSuccessful) response.body?.string() else null
             }
     } catch (e: Exception) {
+        Log.d(TAG, "$url did not answer: ${e.message}")
         null
     }
 

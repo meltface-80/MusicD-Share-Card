@@ -111,7 +111,6 @@ class MainActivity : Activity() {
         requestPermissions(arrayOf(permission), NOTIFICATION_PERMISSION)
     }
 
-    @Deprecated("The replacement needs a library this app does not carry.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == FILE_CHOOSER) {
             chrome.answer(WebChromeClient.FileChooserParams.parseResult(resultCode, data))

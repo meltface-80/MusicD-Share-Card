@@ -103,7 +103,7 @@ class HttpServer(
             while (running.get()) {
                 val request = try {
                     HttpWire.readRequest(input, remote)
-                } catch (e: SocketTimeoutException) {
+                } catch (expected: SocketTimeoutException) {
                     return
                 } catch (e: HttpWire.HttpError) {
                     HttpWire.write(output, Response.text(e.status, e.message ?: "Bad request"), false)

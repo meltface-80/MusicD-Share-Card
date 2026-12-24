@@ -154,8 +154,9 @@ tag, and what changed in each one is in the [changelog](CHANGELOG.md).
 
 The app updates itself. When a newer version is published it says so at the top
 of the page; press **Update** and it downloads it, checks it, and hands it to
-Android to install. The button is only on the device running the app, because
-that is where it installs.
+Android to install. **Settings → Updates** does the same whenever you want to
+look. The button is only on the device running the app, because that is where it
+installs.
 
 Every version from 1.0.31 on is signed with the same key, so a new one installs
 straight over the top and keeps your settings.
@@ -266,12 +267,16 @@ Webhook URL**.
 
 ## If something looks wrong
 
-Press **Find my speakers**. It runs the whole search and tells you what it found,
-what it didn't, and the most likely reason — plus what the Pitchfork and
-suggestion lookups were asked and what they answered. An empty row has several
-causes that look identical from the card, and that page tells them apart.
+Open **Settings → Diagnostics**. It asks every source and tells you what it found,
+what it didn't and the most likely reason, along with what the review and
+suggestion lookups were asked and what they answered.
 
-It's also where the last crash goes, so "it just closed" comes with a trace.
+**Save diagnostics file** puts all of that in a text file in your Downloads
+folder, with the app's log after it: what it did, up to the moment you pressed the
+button, and the trace of the last crash if there was one. The log holds the newest
+4 MB and the file is never larger. PINs, webhook addresses and Roon's token are
+left out. It does say what has been played, so look before you post it somewhere
+public.
 
 ## Licence
 

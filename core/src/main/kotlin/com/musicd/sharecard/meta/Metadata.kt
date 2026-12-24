@@ -74,7 +74,7 @@ class Metadata(
         var answered = true
         fun <T> part(ask: () -> T?): T? = try {
             ask()
-        } catch (e: NoAnswer) {
+        } catch (expected: NoAnswer) {
             answered = false
             null
         } catch (t: Throwable) {

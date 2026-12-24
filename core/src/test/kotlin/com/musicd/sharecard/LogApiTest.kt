@@ -68,7 +68,7 @@ class LogApiTest {
 
     @Test
     fun `the report on screen is the one in the file`() {
-        routes.report(asking)
+        routes.report()
         routes.save(asking)
         assertEquals("the network was searched twice", 1, reports)
     }

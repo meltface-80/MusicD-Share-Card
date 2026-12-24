@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 
 /**
  * An Error must not end the process. `catch (e: Exception)` does not catch one,
@@ -92,7 +92,7 @@ class ErrorEscapeTest {
     }
 
     private fun status(url: String): Int {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
             connectTimeout = 4000
             readTimeout = 4000
         }

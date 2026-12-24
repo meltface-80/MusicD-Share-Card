@@ -113,5 +113,6 @@ test("a server that fails says so, and the page still works", async () => {
     ? { status: 500, json: { error: "it broke" } } : undefined });
   await page.waitForFunction(() => document.getElementById("err")?.textContent === "it broke");
   await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById("refresh")).disabled));
+  assert.equal(await page.textContent("#stage"), "Could not build the card.");
   assert.ok(app.asked.includes("POST /api/log"), "and it is written to the log");
 });

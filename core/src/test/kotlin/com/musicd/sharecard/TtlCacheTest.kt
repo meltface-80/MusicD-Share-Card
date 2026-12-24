@@ -23,7 +23,7 @@ class TtlCacheTest {
         }
 
         override fun put(namespace: String, key: String, value: String) {
-            if (failOnPut) throw IllegalStateException("no space left on device")
+            if (failOnPut) error("no space left on device")
             writes++
             shelves.getOrPut(namespace) { LinkedHashMap() }[key] = value
         }

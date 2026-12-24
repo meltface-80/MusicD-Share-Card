@@ -25,7 +25,7 @@ object Json {
         if (text.isBlank()) return JSONObject()
         return try {
             JSONObject(text)
-        } catch (e: Exception) {
+        } catch (expected: Exception) {
             // The same as no body: the caller finds its fields missing.
             JSONObject()
         }

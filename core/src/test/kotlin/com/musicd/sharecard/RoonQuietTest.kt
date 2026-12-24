@@ -3,7 +3,6 @@ package com.musicd.sharecard
 import com.musicd.sharecard.roon.RoonStage
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Roon says nothing when there is no Roon, and stops looking for it.
@@ -22,12 +21,6 @@ import java.io.File
  * socket and a Core that is not there, and neither exists in this JVM.
  */
 class RoonQuietTest {
-
-    private fun read(path: String): String {
-        val file = File("../$path")
-        assertTrue("cannot find $path at ${file.absolutePath}", file.isFile)
-        return file.readText()
-    }
 
     private val client by lazy {
         SourceText.core("roon")

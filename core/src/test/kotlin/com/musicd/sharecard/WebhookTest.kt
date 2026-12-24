@@ -55,7 +55,7 @@ class WebhookTest {
             var refused = false
             try {
                 WebhookUrls.validate(bad)
-            } catch (e: WebhookRejected) {
+            } catch (expected: WebhookRejected) {
                 refused = true
             }
             assertTrue("should have been refused: $bad", refused)
@@ -200,7 +200,7 @@ class WebhookTest {
             var refused = false
             try {
                 WebhookUrls.validateUsername(bad)
-            } catch (e: WebhookRejected) {
+            } catch (expected: WebhookRejected) {
                 refused = true
             }
             assertTrue("should have been refused: $bad", refused)

@@ -57,9 +57,9 @@ class CreditedActTest {
                     path.startsWith("/w/api.php") -> """
                         {"query":{"search":[{"title":"Western Stars"},{"title":"Bruce Springsteen"}]}}"""
                     path == "/api/rest_v1/page/summary/Western_Stars" -> """
-                        {"type":"standard","extract":"Western Stars is the nineteenth studio album by American singer-songwriter Bruce Springsteen, released in 2019."}"""
+                        {"type":"standard","extract":"Western Stars is an album by Bruce Springsteen."}"""
                     path == "/api/rest_v1/page/summary/Bruce_Springsteen" -> """
-                        {"type":"standard","extract":"Bruce Frederick Joseph Springsteen is an American singer, songwriter and musician."}"""
+                        {"type":"standard","extract":"Bruce Frederick Joseph Springsteen is an American singer."}"""
                     path == "/reviews/albums/bruce-springsteen-western-stars/" ->
                         """<html><head><script type="application/ld+json">
                            {"@type":"Review","ratingValue":"7.1"}

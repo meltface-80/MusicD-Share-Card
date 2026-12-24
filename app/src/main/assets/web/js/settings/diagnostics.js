@@ -6,10 +6,11 @@
  */
 import { actions, button, errEl, escapeHtml, relabel } from "../dom.js";
 import { state } from "../state.js";
-import { errorText, getJson } from "../net.js";
+import { errorText, getJson, pinParam } from "../net.js";
 import { claimStage, panel, show, spinnerHtml } from "../stage.js";
 import { shell } from "../shell.js";
 import { showSettings } from "./menu.js";
+import { pinField, refreshSetup } from "./parts.js";
 
 const TITLE = '<h2 class="set-title">Diagnostics</h2>';
 
@@ -34,11 +35,12 @@ export function offerDiagnostics() {
 async function drawReport(back) {
   const mine = state.token;
   try {
-    const report = await getJson("/api/debug");
+    const [report] = await Promise.all([getJson("/api/debug"), refreshSetup()]);
     if (mine !== state.token) return;
-    show(`<div class="diag">${reportHtml(report)}</div>`);
+    show(`<div class="diag">${pinRow()}${reportHtml(report)}</div>`);
   } catch (e) {
     if (mine !== state.token) return;
+    show(`<div class="diag">${pinRow()}</div>`);
     errEl.textContent = errorText(e);
   }
   // The log can still be saved when the report cannot be made; that is when it
@@ -50,14 +52,23 @@ async function drawReport(back) {
   actions.replaceChildren(save, done);
 }
 
+/** The log says what has been listened to, so another device needs the PIN to save it. */
+function pinRow() {
+  const field = pinField();
+  return field && `<div class="wh-row">${field}</div>`;
+}
+
 /** @param {HTMLButtonElement} b */
 async function saveFile(b) {
   errEl.textContent = "";
   b.disabled = true;
   relabel(b, "Building the file…");
   try {
-    const response = await fetch("/api/log", { cache: "no-store" });
-    if (!response.ok) throw new Error(`The card server answered ${response.status}.`);
+    const response = await fetch("/api/log" + pinParam(), { cache: "no-store" });
+    if (!response.ok) {
+      const refusal = await response.json().catch(() => null);
+      throw new Error(refusal?.error || `The card server answered ${response.status}.`);
+    }
     const name = fileName(new Date());
     if (shell) saveThroughApp(await response.text(), name);
     else download(await response.blob(), name);
@@ -94,8 +105,8 @@ function fileName(now) {
 }
 
 /**
- * Every key the server puts in the report is drawn here; DiagnosticsDrawnTest
- * fails for one that is not.
+ * Every key the server puts in the report is drawn here; PageContractTest fails
+ * for one that is not.
  * @param {any} d
  */
 function reportHtml(d) {

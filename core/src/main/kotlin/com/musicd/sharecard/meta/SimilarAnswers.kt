@@ -65,19 +65,13 @@ internal object SimilarAnswers {
         dateKey: String,
         isAlbum: (JSONObject) -> Boolean
     ): Pair<String?, Int?> {
-        var bestTitle: String? = null
-        var bestYear: Int? = null
-        for (i in 0 until (rows?.length() ?: 0)) {
-            val row = rows?.optJSONObject(i) ?: continue
-            if (!isAlbum(row)) continue
-            val title = row.strOrNull("title")?.takeIf { it.isNotBlank() } ?: continue
-            val year = yearOf(row.str(dateKey)) ?: continue
-            if (bestYear == null || year < bestYear) {
-                bestYear = year
-                bestTitle = title
-            }
+        val albums = (0 until (rows?.length() ?: 0)).mapNotNull { i ->
+            val row = rows?.optJSONObject(i)?.takeIf(isAlbum)
+            val title = row?.strOrNull("title")?.takeIf { it.isNotBlank() }
+            val year = row?.let { yearOf(it.str(dateKey)) }
+            if (title == null || year == null) null else title to year
         }
-        return bestTitle to bestYear
+        return albums.minByOrNull { it.second } ?: (null to null)
     }
 
     private fun yearOf(date: String): Int? = date.take(4).toIntOrNull()?.takeIf { it in 1880..2100 }

@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 
 /**
  * The server over a real socket. The api tests call the handler directly, so
@@ -34,7 +34,7 @@ class ServerTest {
     private class Result(val status: Int, val body: String, val contentType: String?)
 
     private fun get(url: String): Result {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 4000
             readTimeout = 4000
@@ -81,7 +81,7 @@ class ServerTest {
             0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0xFF.toByte()
         )
         val root = serve { Response.bytes(200, "image/png", png) }
-        val connection = (URL("$root/api/art").openConnection() as HttpURLConnection)
+        val connection = (URI("$root/api/art").toURL().openConnection() as HttpURLConnection)
         val got = connection.inputStream.use { it.readBytes() }
         connection.disconnect()
         assertArrayEqualsMessage(png, got)

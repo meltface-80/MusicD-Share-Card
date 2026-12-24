@@ -14,6 +14,18 @@ What changed in each version, newest first. Versions before 1.0.30 are in the
 - A record looked up while MusicBrainz was busy or the phone was offline no longer
   goes without its date for a week. A busy site is asked again, and a lookup that
   got no answer is tried afresh the next time.
+- The card has Mandarin's layout: the sleeve beside the words, the record's genres,
+  the write-up across the foot, and the Mandarin logo in the corner. The app wears
+  the same colours and lettering.
+- Settings has an Updates screen. It says which version you have and which is the
+  newest, and downloads and installs it from there.
+- Diagnostics saves a text file to your Downloads folder: a report on what the app
+  can see, then its log up to the moment you pressed the button. The app keeps the
+  newest 4 MB of log and drops the oldest, and the file is never larger than that.
+  PINs, webhook addresses and Roon's token are left out of it.
+- From another device in the house, saving that file needs the PIN, because it says
+  what has been played.
+- Records on Discover are the size of their sleeves again when there are only a few.
 
 ## 1.0.31
 

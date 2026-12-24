@@ -46,9 +46,9 @@ class PageContractTest {
 
     @Test
     fun `everything the diagnostics report is drawn`() {
-        val keys = Regex("""report\s*\.\s*put\s*\(\s*"([a-zA-Z]+)"""")
-            .findAll(api).map { it.groupValues[1] }.toSet()
-        assertTrue("$keys", keys.size >= 10)
+        val sent = Regex("""report\s*\.\s*put\s*\(\s*"([a-zA-Z]+)"|"([a-zA-Z]+)" to \w+Notes\b""")
+        val keys = sent.findAll(api).map { it.groupValues[1] + it.groupValues[2] }.toSet()
+        assertTrue("$keys", keys.size >= 15)
         assertRead("/api/debug", "d", keys)
     }
 

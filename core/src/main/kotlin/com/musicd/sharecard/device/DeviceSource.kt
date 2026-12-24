@@ -93,7 +93,9 @@ class DeviceSource(
     override fun diagnostics(): List<String> {
         val report = read()
         return when (report.access) {
-            DeviceAudio.Access.UNSUPPORTED -> listOf("this device has no media sessions to read, so there is no zone here")
+            DeviceAudio.Access.UNSUPPORTED -> listOf(
+                "this device has no media sessions to read, so there is no zone here"
+            )
             DeviceAudio.Access.DENIED -> listOf(
                 "notification access is not granted, so this room can answer nothing",
                 "see \"Playing on this device\" below for how to grant it"

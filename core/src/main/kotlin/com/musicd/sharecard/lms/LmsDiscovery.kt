@@ -5,6 +5,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 
 /**
  * Finds a Lyrion server the way its own players do: a UDP broadcast on 3483,
@@ -30,6 +31,7 @@ object LmsDiscovery {
     /** Broadcasts, and collects every answer until the timeout. */
     fun discover(timeoutMs: Int = 1200): List<Server> {
         val found = LinkedHashMap<String, Server>()
+        val deadline = System.currentTimeMillis() + timeoutMs
         try {
             DatagramSocket().use { socket ->
                 socket.broadcast = true
@@ -41,15 +43,10 @@ object LmsDiscovery {
                         InetSocketAddress(InetAddress.getByName("255.255.255.255"), PORT)
                     )
                 )
-                val deadline = System.currentTimeMillis() + timeoutMs
                 val buffer = ByteArray(1500)
                 while (System.currentTimeMillis() < deadline) {
                     val packet = DatagramPacket(buffer, buffer.size)
-                    try {
-                        socket.receive(packet)
-                    } catch (e: Throwable) {
-                        break
-                    }
+                    socket.receive(packet)
                     val host = packet.address?.hostAddress ?: continue
                     val fields = parseReply(packet.data.copyOf(packet.length))
                     if (fields.isEmpty()) continue
@@ -60,6 +57,8 @@ object LmsDiscovery {
                     )
                 }
             }
+        } catch (expected: SocketTimeoutException) {
+            // Everything that is going to answer has.
         } catch (e: Throwable) {
             // No network, or a VPN that refuses broadcast: not worth failing over.
             Log.w(TAG, "broadcast failed: ${e.message}")

@@ -47,3 +47,12 @@ test("the chips are all one size, however long the name on one is", async () => 
     [...new Set(all.map((a) => a.getBoundingClientRect().height))]);
   assert.deepEqual(heights, [44]);
 });
+
+test("a few new records are the size of their sleeves, however tall the phone", async () => {
+  const page = await app.open(house, { size: { width: 412, height: 915 } });
+  await page.click("#tab-new");
+  await page.waitForSelector(".newtile");
+  const spare = await page.$$eval(".newtile", (/** @type {Element[]} */ tiles) => Math.max(...tiles.map((t) =>
+    t.getBoundingClientRect().bottom - (t.lastElementChild?.getBoundingClientRect().bottom ?? 0))));
+  assert.ok(spare < 40, `a tile has ${spare}px of nothing in it`);
+});

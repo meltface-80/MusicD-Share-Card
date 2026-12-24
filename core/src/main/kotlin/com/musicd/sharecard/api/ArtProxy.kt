@@ -113,18 +113,9 @@ class ArtProxy(
         if (h.contains(':')) return false
 
         val looksNumeric = h.all { it.isDigit() || it == '.' }
-        if (!looksNumeric) {
-            return true
-        }
+        if (!looksNumeric) return true
 
-        val parts = h.split('.')
-        if (parts.size != 4) return false
-        // "010" is octal to some resolvers and decimal to others.
-        if (parts.any { it.isEmpty() || (it.length > 1 && it.startsWith("0")) }) return false
-        val octets = parts.map { it.toIntOrNull() ?: return false }
-        if (octets.any { it !in 0..255 }) return false
-
-        val (a, b) = octets
+        val (a, b) = octetsOf(h) ?: return false
         return when {
             isPrivateHost(h) -> false
             a == 0 -> false                        // "this network"
@@ -141,16 +132,8 @@ class ArtProxy(
      */
     internal fun isPrivateHost(host: String): Boolean {
         val h = host.trim().trim('[', ']').lowercase()
-        if (h == "localhost" || h == "::1" || h.startsWith("fe80:") || h == "0:0:0:0:0:0:0:1") {
-            return true
-        }
-        val parts = h.split('.')
-        if (parts.size != 4) return false
-        val octets = parts.map { it.toIntOrNull() ?: return false }
-        if (octets.any { it !in 0..255 }) return false
-        // Octal to some resolvers and decimal to others, so not guessed at.
-        if (parts.any { it.length > 1 && it.startsWith("0") }) return false
-        val (a, b) = octets
+        if (h in LOOPBACK_NAMES || h.startsWith("fe80:")) return true
+        val (a, b) = octetsOf(h) ?: return false
         return when {
             a == 10 -> true                       // 10.0.0.0/8
             a == 127 -> true                      // loopback
@@ -161,7 +144,19 @@ class ArtProxy(
         }
     }
 
+    /**
+     * The four numbers of an unambiguous IPv4 address, or null. "010" is octal to
+     * some resolvers and decimal to others, so it is not guessed at.
+     */
+    private fun octetsOf(host: String): List<Int>? {
+        val parts = host.split('.')
+        if (parts.size != 4 || parts.any { it.length > 1 && it.startsWith("0") }) return null
+        return parts.mapNotNull { it.toIntOrNull()?.takeIf { n -> n in 0..255 } }
+            .takeIf { it.size == 4 }
+    }
+
     private companion object {
+        val LOOPBACK_NAMES = setOf("localhost", "::1", "0:0:0:0:0:0:0:1")
         const val TAG = "Art"
 
         /** Long enough that leaving Discover and coming back costs nothing. */

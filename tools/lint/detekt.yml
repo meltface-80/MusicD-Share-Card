@@ -1,0 +1,55 @@
+# Detekt's own rules, with the differences this code needs. A finding is fixed;
+# none is suppressed in the code.
+
+exceptions:
+  # On Android a class that fails to load is an Error, and a failed request, a
+  # full disk or a speaker's answer must not end the app. The project's rule is
+  # to catch widely at those edges, and to write down what was caught.
+  TooGenericExceptionCaught:
+    active: false
+  # Where the exception is itself the answer, it is called `expected`.
+  SwallowedException:
+    allowedExceptionNameRegex: 'expected'
+  TooGenericExceptionThrown:
+    excludes: ['**/test/**']
+
+style:
+  # A validator refuses each thing that is wrong in its own words.
+  ThrowsCount:
+    max: 4
+  # A function that leaves early at each thing that rules it out is easier to
+  # follow than one nested around them.
+  ReturnCount:
+    max: 5
+    excludeGuardClauses: true
+  LoopWithTooManyJumpStatements:
+    maxJumpCount: 3
+  # Most numbers here are HTTP statuses, octets of an address and offsets in a
+  # packet, where a name would say less than the number.
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 120
+
+empty-blocks:
+  EmptyFunctionBlock:
+    excludes: ['**/test/**']
+
+complexity:
+  CyclomaticComplexMethod:
+    threshold: 20
+    ignoreSimpleWhenEntries: true
+  NestedBlockDepth:
+    threshold: 5
+  ComplexCondition:
+    threshold: 6
+  # The app is assembled by constructors, and each names every part it is given.
+  LongParameterList:
+    constructorThreshold: 12
+    ignoreDefaultParameters: true
+  TooManyFunctions:
+    excludes: ['**/test/**']
+    ignorePrivate: true
+    thresholdInClasses: 15
+    thresholdInObjects: 15
+    thresholdInFiles: 15

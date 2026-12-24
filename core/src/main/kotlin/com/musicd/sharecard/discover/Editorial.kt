@@ -97,17 +97,15 @@ class Editorial(
         )
 
         /** The records in one feed. An item that names none is skipped. */
-        internal fun parse(xml: String, feed: Feed): List<Reviewed> {
-            val out = ArrayList<Reviewed>()
-            for (block in ITEM.findAll(xml)) {
-                val item = block.value
-                val link = tag(item, LINK)?.substringBefore('?')?.substringBefore('#') ?: continue
-                if (!link.contains(feed.mustContain)) continue
-                val title = tag(item, TITLE) ?: continue
-                val (artist, album) = split(title, feed.shape) ?: continue
-                out += Reviewed(artist, album, imageIn(item), feed.name, link)
-            }
-            return out
+        internal fun parse(xml: String, feed: Feed): List<Reviewed> =
+            ITEM.findAll(xml).mapNotNull { reviewIn(it.value, feed) }.toList()
+
+        private fun reviewIn(item: String, feed: Feed): Reviewed? {
+            val link = tag(item, LINK)?.substringBefore('?')?.substringBefore('#') ?: return null
+            if (!link.contains(feed.mustContain)) return null
+            val title = tag(item, TITLE) ?: return null
+            val (artist, album) = split(title, feed.shape) ?: return null
+            return Reviewed(artist, album, imageIn(item), feed.name, link)
         }
 
         /** The artist and the album in a headline, or null when it names no record. */

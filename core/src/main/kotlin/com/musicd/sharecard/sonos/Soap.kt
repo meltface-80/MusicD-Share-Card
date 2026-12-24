@@ -17,8 +17,9 @@ class SoapError(
     val status: Int,
     val detail: String,
     /** The UPnP error code from a SOAP Fault, when the reply carried one. */
-    val upnpCode: Int? = null
-) : Exception(detail)
+    val upnpCode: Int? = null,
+    cause: Throwable? = null
+) : Exception(detail, cause)
 
 /**
  * UPnP SOAP over HTTP.
@@ -62,42 +63,20 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
             .post(body.toRequestBody(XML_MEDIA_TYPE))
             .build()
 
-        val text: String
-        val code: Int
-        try {
-            http.newCall(request).execute().use { response ->
-                code = response.code
-                text = response.body?.string().orEmpty()
-            }
-        } catch (e: Exception) {
-            // The exception type is kept: a timeout and a refused connection
-            // point at different problems.
-            throw SoapError(
-                0,
-                "$action: no reply (${e.javaClass.simpleName}: ${e.message})"
-            )
-        }
-
+        val (code, text) = send(request, action)
         val root = Xml.parse(text)
             ?: throw SoapError(code, "$action: HTTP $code, reply was not XML — ${snippet(text)}")
 
         // Before the status code is judged, or a 500 would hide the UPnP error
         // that says what went wrong.
         faultOf(root)?.let { throw it.withAction(action) }
+        if (code != 200) throw SoapError(code, "$action: HTTP $code — ${snippet(text)}")
 
-        if (code != 200) {
-            throw SoapError(code, "$action: HTTP $code — ${snippet(text)}")
-        }
-
-        val body_ = Xml.find(root, "Body")
-            ?: throw SoapError(code, "$action: no SOAP Body in the reply — ${snippet(text)}")
-
-        val wrapper = Xml.children(body_).firstOrNull {
-            val name = Xml.localName(it)
-            name == "${action}Response" || name == action
+        val inside = Xml.find(root, "Body")?.let { Xml.children(it) }.orEmpty()
         // Some devices use an unexpected wrapper name around a usable reply.
-        } ?: Xml.children(body_).firstOrNull()
-        ?: throw SoapError(code, "$action: empty SOAP Body — ${snippet(text)}")
+        val wrapper = inside.firstOrNull { Xml.localName(it) in setOf("${action}Response", action) }
+            ?: inside.firstOrNull()
+            ?: throw SoapError(code, "$action: no SOAP Body, or an empty one — ${snippet(text)}")
 
         val out = LinkedHashMap<String, String>()
         for (child in Xml.children(wrapper)) {
@@ -105,6 +84,15 @@ class SoapClient(private val http: OkHttpClient = soapHttpClient()) {
         }
         Log.d(TAG, "$action -> ${out.keys}")
         return out
+    }
+
+    /** The status and the text of the reply. */
+    private fun send(request: Request, action: String): Pair<Int, String> = try {
+        http.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
+    } catch (e: Exception) {
+        // The exception type is kept: a timeout and a refused connection point at
+        // different problems.
+        throw SoapError(0, "$action: no reply (${e.javaClass.simpleName}: ${e.message})", cause = e)
     }
 
     /** A SOAP Fault anywhere in the reply, as a [SoapError]. */

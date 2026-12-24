@@ -24,7 +24,7 @@ internal class LogRoutes(
     @Volatile
     private var last: Made? = null
 
-    fun report(request: Request): Response = Json.obj(fresh())
+    fun report(): Response = Json.obj(fresh())
 
     private fun fresh(): JSONObject =
         diagnostics.run().also { last = Made(System.nanoTime(), it) }

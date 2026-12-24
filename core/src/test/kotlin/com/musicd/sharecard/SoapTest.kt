@@ -119,7 +119,10 @@ class SoapTest {
         // Real devices are known to answer with other wrapper names.
         server.enqueue(
             MockResponse().setBody(
-                envelope("<u:GetZoneGroupStateResult xmlns:u=\"x\"><ZoneGroupState>ok</ZoneGroupState></u:GetZoneGroupStateResult>")
+                envelope(
+                    "<u:GetZoneGroupStateResult xmlns:u=\"x\"><ZoneGroupState>ok</ZoneGroupState>" +
+                        "</u:GetZoneGroupStateResult>"
+                )
             )
         )
         assertEquals("ok", call()["ZoneGroupState"])

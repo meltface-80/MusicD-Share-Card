@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * ESLint's recommended rules over the page and the tools. Run from the
+ * ESLint's recommended rules over the page, the tools and their tests. Run from the
  * repository root with `npm run lint`. A finding is fixed, never switched off.
  */
 import js from "@eslint/js";
@@ -16,6 +16,13 @@ export default [
   {
     files: ["tools/**/*.js"],
     languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: globals.node }
+  },
+  {
+    // Part of a page test runs in the page.
+    files: ["test/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2024, sourceType: "module", globals: { ...globals.node, ...globals.browser }
+    }
   },
   {
     rules: {

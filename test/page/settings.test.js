@@ -20,7 +20,7 @@ async function openScreen(house, row, options) {
 }
 
 test("the menu opens over a card that is still loading, and stays", async () => {
-  const page = await app.open({ full: onPhone, lan: 800 });
+  const page = await app.open({ full: onPhone, lan: 300 });
   await page.click("#settings");
   await page.waitForSelector("#settings-updates");
   await page.waitForTimeout(1200);
@@ -100,6 +100,24 @@ test("the diagnostics are drawn and saved as a text file through the app", async
   const download = browser.waitForEvent("download");
   await browser.click("text=Save diagnostics file");
   assert.match((await download).suggestedFilename(), /\.txt$/);
+});
+
+test("another device saves the diagnostics once it has the PIN", async () => {
+  const page = await openScreen({
+    setup: { onDevice: false, mayConfigure: false, pin: null },
+    answer(_, u) {
+      if (u.pathname === "/api/debug") return { json: { advice: "All well", zones: [] } };
+      if (u.pathname !== "/api/log") return undefined;
+      return u.searchParams.get("pin") === "4321" ? { text: "log" }
+        : { status: 401, json: { error: "Enter the PIN" } };
+    }
+  }, "diagnostics", { shell: false });
+  await page.click("text=Save diagnostics file");
+  await page.waitForFunction(() => document.getElementById("err")?.textContent?.includes("Enter the PIN"));
+  const download = page.waitForEvent("download");
+  await page.fill("#wh-pin", "4321");
+  await page.click("text=Save diagnostics file");
+  await download;
 });
 
 test("the log can be saved when the report itself fails", async () => {
