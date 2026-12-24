@@ -17,8 +17,9 @@ import com.musicd.sharecard.source.ZoneRef
  *
  * FINDING IT IS THE FRAGILE PART, so there are two ways and both are reported.
  * Lyrion answers a UDP broadcast on 3483, which is how its own players find it
- * and which nothing behind a mesh router or a guest VLAN will ever see. An address typed into the same file Sonos already uses is the
- * fallback, and on those networks it is the only thing that works.
+ * and which nothing behind a mesh router or a guest VLAN will ever see. An
+ * address typed into the same file Sonos already uses is the fallback, and on
+ * those networks it is the only thing that works.
  */
 class LmsSource(
     private val client: LmsClient,

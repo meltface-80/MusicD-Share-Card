@@ -2555,8 +2555,9 @@
    * shape: every settings change redraws the screen from the server's answer,
    * which recreates the field EMPTY — so the first switch after typing the PIN
    * worked and every one after it was refused. Reported as changes that would
-   * not stick from another device, where the PIN is always required. Measured in a real browser: Spotify off succeeded, Deezer
-   * off a moment later did not.
+   * not stick from another device, where the PIN is always required. Measured
+   * in a real browser: Spotify off succeeded, Deezer off a moment later did
+   * not.
    */
   let heldPin = "";
 

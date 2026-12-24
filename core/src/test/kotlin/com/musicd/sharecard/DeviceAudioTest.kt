@@ -97,9 +97,10 @@ class DeviceAudioTest {
      * `ShareCardApp` took this as `DeviceAudio? = null`, so a host that passed
      * nothing printed no "device" section at all while the honest branch below
      * sat here unit-tested and unreachable. Found by driving the real server,
-     * not by any test: no test of this class can see how a HOST wires it. The parameter is
-     * non-nullable now, so "no probe at all" cannot be expressed — and this
-     * pins the other half, that the value a host gets for free still speaks.
+     * not by any test: no test of this class can see how a HOST wires it. The
+     * parameter is non-nullable now, so "no probe at all" cannot be expressed —
+     * and this pins the other half, that the value a host gets for free still
+     * speaks.
      */
     @Test
     fun `a probe with no shell behind it says it cannot see, rather than nothing`() {
