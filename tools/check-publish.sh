@@ -66,8 +66,20 @@ script=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 
-publish() { # have_key
-  rm -rf "$root/origin.git" "$root/work"
+meanwhile() { # version
+  git clone -q "$root/origin.git" "$root/other"
+  (
+    cd "$root/other"
+    git config user.name o; git config user.email o@o
+    git rm -q 'dist/*.apk'; mkdir -p dist
+    echo other > "dist/musicd-share-card-$1.apk"
+    sed -i "s/1\.0\.1/$1/g" dist/latest.json README.md docs/index.html
+    echo "merged since" > merged.txt
+    git add -A; git commit -qm "Publish $1"; git push -q origin main
+  )
+}
+publish() { # have_key [the version another run publishes while this one builds]
+  rm -rf "$root/origin.git" "$root/work" "$root/other"
   git init -q --bare -b main "$root/origin.git"
   git clone -q "$root/origin.git" "$root/work" 2>/dev/null
   (
@@ -80,11 +92,13 @@ publish() { # have_key
     printf '{\n  "version": "1.0.1",\n  "signed": true,\n  "notes": "Built from x."\n}\n' > dist/latest.json
     echo '[musicd-share-card-1.0.1.apk](dist/musicd-share-card-1.0.1.apk)' | tee README.md > docs/index.html
     git add -A; git commit -qm start; git push -q origin main
+    if [ -n "${2:-}" ]; then meanwhile "$2"; fi
     echo new > app-signed.apk; mv app-signed.apk musicd-share-card-1.0.2.apk
     APK=musicd-share-card-1.0.2.apk HAVE_KEY="$1" GITHUB_REPOSITORY=o/r \
       GITHUB_REF_NAME=main GITHUB_SHA="$(git rev-parse HEAD)" bash "$script"
   ) > "$root/out" 2>&1
 }
+holds() { git -C "$root/origin.git" ls-tree --name-only -r main | grep '^dist/\|^merged' | tr '\n' ' '; }
 offered() { git -C "$root/origin.git" show main:dist/latest.json | sed -n 's/^ *"version": "\(.*\)",$/\1/p'; }
 
 if publish true && [ "$(offered)" = 1.0.2 ] \
@@ -103,6 +117,24 @@ elif [ "$(offered)" != 1.0.1 ]; then
 else
   say "ok   an unsigned build is refused, and what was published stays"
 fi
+
+# 1.0.1 is out and this run is 1.0.2. Two merges close together build side by side.
+if publish true 1.0.1.9 && [ "$(offered)" = 1.0.2 ] \
+   && [ "$(holds)" = "dist/latest.json dist/musicd-share-card-1.0.2.apk merged.txt " ]; then
+  say "ok   an older version published meanwhile makes way, and what was merged stays"
+else
+  bad "a version was not published because an older one was, a moment before:
+$(cat "$root/out")"
+fi
+for newer in 1.0.2 1.0.10; do
+  if publish true "$newer" && [ "$(offered)" = "$newer" ] \
+     && [ "$(holds)" = "dist/latest.json dist/musicd-share-card-$newer.apk merged.txt " ]; then
+    say "ok   $newer published meanwhile stays, and this run stands down"
+  else
+    bad "1.0.2 did not stand down for $newer:
+$(cat "$root/out")"
+  fi
+done
 
 if [ "$fail" -ne 0 ]; then
   printf '\npublish checks FAILED.\n'
