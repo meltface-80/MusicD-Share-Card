@@ -51,7 +51,8 @@ function says(s) {
   if (!s.onDevice) return "Open Share Card on the phone it is installed on to update it.";
   if (s.supported === false) return "This build cannot update itself.";
   if (s.phase.name === "error") return s.phase.error || "The update failed.";
-  if (!s.available) return "This is the newest version.";
+  // The answer is often the same and back at once, which looks like a button that did nothing.
+  if (!s.available) return `This is the newest version. Checked at ${new Date().toLocaleTimeString()}.`;
   return s.blocked || "Your settings are kept. Android asks you to confirm before it installs.";
 }
 

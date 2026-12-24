@@ -55,6 +55,27 @@ class StylePlaylistsTest {
         assertEquals(2, asked.size)
     }
 
+    private fun actsIn(decade: Int) = playlists.of("Shoegaze", decade).map { it.artist }.toSet()
+
+    @Test
+    fun `a decade is looked for by name, however people write it`() {
+        found = listOf(
+            list(9, "Shoegaze"), list(9, "90s Rock"), list(1, "Shoegaze 90s"), list(2, "1990s shoegaze"),
+            list(3, "Shoegaze of the 90's")
+        )
+        assertEquals(setOf("Slowdive", "Wisp", "chokecherry", "Lush"), actsIn(1990))
+        assertTrue(asked.first(), Regex("q=Shoegaze(\\+|%20)90s$").containsMatchIn(asked.first()))
+        found = listOf(list(1, "Shoegaze 00s"), list(9, "Shoegaze 90s"))
+        assertEquals(setOf("Slowdive", "Wisp"), actsIn(2000))
+        assertTrue(asked[4], "2000s" in asked[4])
+    }
+
+    @Test
+    fun `where no playlist is named after the decade, those of the style will do`() {
+        found = listOf(list(1, "Shoegaze"))
+        assertEquals(setOf("Slowdive", "Wisp"), actsIn(1970))
+    }
+
     @Test
     fun `a style is read once a day, and again when nothing came of it`() {
         playlists.of("Shoegaze")

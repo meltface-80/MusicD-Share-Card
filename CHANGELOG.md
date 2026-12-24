@@ -3,6 +3,19 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.38
+
+- **Focus** has years: a **From** and a **To** at the top, by the decade. From the 1980s to
+  the 2010s is 1980 to the end of 2019. Leave either at **Any year** and that end is open.
+- It goes by the year a record first came out, and not by its latest reissue. One whose year
+  nobody knows is left out while years are chosen.
+- The years go with the genres into a bookmark. Chosen without a genre, they bring records of
+  every kind from those decades.
+- **Check again** in Settings → Updates finds a version as soon as it is published. GitHub
+  could go on giving the old answer for five minutes. It also says when it last looked.
+- ListenBrainz refused the question about similar artists. It is asked by a name from its own
+  list now, so the suggestions should no longer rest on Deezer alone.
+
 ## 1.0.37
 
 - The three suggestions under the card are records like the one playing: three different

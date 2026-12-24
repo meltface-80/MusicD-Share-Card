@@ -103,9 +103,12 @@ class NewMusic(
     }
 
     /** One filling of the screen, and whether every genre asked about was answered. */
-    private class Look(val focus: Focus, heard: List<PlayHistory.Heard>) {
+    private inner class Look(val focus: Focus, heard: List<PlayHistory.Heard>) {
         @Volatile var answered = true
         private val played = heard.map { Normalize.act(it.artist) }.toSet()
+
+        /** False when the years asked for are over, and what has just come out cannot be from them. */
+        val wantsNew = focus.years.admit(today())
 
         fun isPlayed(artist: String) = Normalize.act(artist) in played
     }
@@ -130,7 +133,7 @@ class NewMusic(
 
     private fun compute(heard: List<PlayHistory.Heard>, look: Look, limit: Int): List<Pick> {
         val places = listOf(
-            "new by acts like yours" to { inFocus(new.byActsLike(heard), look) },
+            "new by acts like yours" to { if (look.wantsNew) inFocus(new.byActsLike(heard), look) else emptyList() },
             "like what you played" to { likeWhatWasPlayed(heard, look) },
             "of the genres chosen" to { fromCatalogue(look) },
             "new in the genres chosen" to { fromGenres(look, GENRE_DAYS) },
@@ -144,7 +147,7 @@ class NewMusic(
         val out = LinkedHashMap<String, Pick>()
         fill(out, interleave(found.map { picks -> picks.sortedBy { keyOf(plainlyNamed(it)) in seen } }), limit)
         if (out.size < limit) fill(out, fromGenres(look, GENRE_DAYS_AT_MOST), limit)
-        if (out.size < limit) {
+        if (out.size < limit && look.wantsNew) {
             val added = fill(out, inFocus(new.forEverybody(), look), limit)
             notes.note("deezer -> $added new this week")
         }
@@ -165,6 +168,7 @@ class NewMusic(
         val known = genres?.of(picks.map { it.artist to it.album }).orEmpty()
         if (picks.any { keyOf(it) !in known }) look.answered = false
         return picks.filter { focus.admits(known[keyOf(it)]?.tags.orEmpty()) }
+            .filter { focus.years.admit(known[keyOf(it)]?.released ?: plainlyNamed(it).released) }
             .also { notes.note("focus ${focus.key} -> ${it.size} of ${picks.size} kept") }
     }
 
@@ -188,7 +192,8 @@ class NewMusic(
         val engine = alike ?: return emptyList()
         val lists = heard.filter { it.album.isNotBlank() }.take(ALIKE_TO).map { played ->
             engine.to(played.album, played.artist, actId(played)).mapNotNull { record ->
-                val fits = look.focus.isEmpty || look.focus.admits(record.tags)
+                val fits = look.focus.isEmpty ||
+                    look.focus.admits(record.tags) && look.focus.years.admit(record.released)
                 val album = record.album?.takeIf { fits && !look.isPlayed(record.artist) } ?: return@mapNotNull null
                 val why = "Similar to ${played.artist}"
                 Pick(record.artist, album, record.released.orEmpty(), art = null, why = why, heard = false)
@@ -202,6 +207,7 @@ class NewMusic(
             look.focus,
             // The day moves it on as well as Refresh, so tomorrow is not today again.
             turn = LocalDate.parse(today()).toEpochDay().toInt() + refreshes.get(),
+            year = LocalDate.parse(today()).year,
             skip = { look.isPlayed(it.artist) },
             last = { recordKey(it.artist, it.album) in seen }
         ) ?: return emptyList()
@@ -213,7 +219,7 @@ class NewMusic(
     private fun fromGenres(look: Look, days: Long): List<Pick> {
         val focus = look.focus
         val lookup = genres ?: return emptyList()
-        if (focus.with.isEmpty()) return emptyList()
+        if (focus.with.isEmpty() || !look.wantsNew) return emptyList()
         val now = LocalDate.parse(today())
         return runCatching { lookup.newAlbums(focus, now.minusDays(days).toString(), now.toString()) }
             .onFailure {

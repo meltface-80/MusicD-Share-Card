@@ -9,6 +9,7 @@ import com.musicd.sharecard.meta.urlEncode
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * What people file under a style, from any year: the records in the playlists on Deezer that
@@ -22,23 +23,36 @@ internal class StylePlaylists(private val fetch: (String) -> String?, private va
     /** In memory only: it is a good deal of text, and a day old is as good as new. */
     private val shelf = TtlCache<String, List<Filed>>(TTL_MS, KEPT)
 
-    /** The records of [style], the most agreed on first. Empty when Deezer did not answer. */
-    fun of(style: String): List<Filed> {
-        shelf.peek(style)?.let { return it }
-        val found = rowsOf("search/playlist?limit=$SEARCH_ROWS&q=${urlEncode(style)}").orEmpty()
-            .filter { isNamedAfter(style, it.str("title")) && it.optInt("nb_tracks", 0) in SIZES }
+    /**
+     * The records of [style], the most agreed on first. Empty when Deezer did not answer. With
+     * a [decade] the playlists are named after that too, unless there are none that are.
+     */
+    fun of(style: String, decade: Int? = null): List<Filed> {
+        val name = if (decade == null) style else "$style ${spellings(decade).first()}"
+        shelf.peek(name)?.let { return it }
+        val found = rowsOf("search/playlist?limit=$SEARCH_ROWS&q=${urlEncode(name)}").orEmpty()
+            .filter { isNamedAfter(listOf(style), it.str("title")) && it.optInt("nb_tracks", 0) in SIZES }
+            .filter { decade == null || isNamedAfter(spellings(decade), it.str("title")) }
             // One named after the style and nothing else is the likeliest to hold nothing else.
-            .sortedByDescending { Genres.fold(it.str("title")) == Genres.fold(style) }
+            .sortedByDescending { Genres.fold(it.str("title")) == Genres.fold(name) }
             .take(READ)
+        if (decade != null && found.isEmpty()) return of(style)
         val lists = found.mapNotNull { rowsOf("playlist/${it.optLong("id")}/tracks?limit=$TRACKS") }
         val filed = count(lists)
-        note("playlists($style) -> ${lists.size} read, ${filed.size} records")
-        if (filed.isNotEmpty()) shelf.put(style, filed)
+        note("playlists($name) -> ${lists.size} read, ${filed.size} records")
+        if (filed.isNotEmpty()) shelf.put(name, filed)
         return filed
     }
 
-    private fun isNamedAfter(style: String, title: String) =
-        " ${Genres.fold(title)} ".contains(" ${Genres.fold(style)} ")
+    private fun isNamedAfter(names: List<String>, title: String) =
+        names.any { " ${Genres.fold(title)} ".contains(" ${Genres.fold(it)} ") }
+
+    /** What people call a [decade], the usual way first: "80s", "1980s", "80's", and "2010s". */
+    private fun spellings(decade: Int): List<String> {
+        val short = "%02d".format(Locale.ROOT, decade % 100)
+        val both = listOf("${short}s", "${decade}s", "$short's")
+        return if (decade < 2000) both else both.sortedByDescending { it.length }
+    }
 
     private fun count(lists: List<List<JSONObject>>): List<Filed> {
         val tracks = lists.flatMapIndexed { at, rows -> rows.mapNotNull { track(it, at) } }

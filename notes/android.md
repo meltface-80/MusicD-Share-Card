@@ -31,6 +31,9 @@ download link, because a WebView writes no file for one.
 
 - `Updater` reads `dist/latest.json` on `main`, refuses a file on another host, and refuses a
   build that says it is unsigned.
+- Seen: GitHub hands out a file by its branch as it was up to five minutes ago, whatever the
+  request says, so a version just published was not there to "Check again". The newest commit
+  is asked for first (sixty questions an hour, without a key) and the file read by it.
 - The bar and the button are only on the device running the app, because that is where it
   installs.
 - The APK goes to Android the old way (`ACTION_VIEW`), so each update may bring back the

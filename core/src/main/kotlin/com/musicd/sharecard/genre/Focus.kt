@@ -4,14 +4,18 @@ import com.musicd.sharecard.library.interleave
 
 /**
  * What somebody wants Discover narrowed to. Each choice is a genre ("jazz") or one style of
- * it ("alt:Shoegaze"), to have or to leave out.
+ * it ("alt:Shoegaze"), to have or to leave out, and [years] is when a record may be from.
  *
  * A style without a choice of its own goes with its genre, so Alt. & Indie without Emo is
  * two choices and not twenty-six.
  */
-data class Focus(val with: Set<String> = emptySet(), val without: Set<String> = emptySet()) {
+data class Focus(
+    val with: Set<String> = emptySet(),
+    val without: Set<String> = emptySet(),
+    val years: Years = Years.ANY
+) {
 
-    val isEmpty: Boolean get() = with.isEmpty() && without.isEmpty()
+    val isEmpty: Boolean get() = with.isEmpty() && without.isEmpty() && years.isAny
 
     private enum class Choice { WITH, WITHOUT }
 
@@ -44,7 +48,7 @@ data class Focus(val with: Set<String> = emptySet(), val without: Set<String> = 
 
     /** What to call the genre that let a record with these [tags] in. */
     fun nameFor(tags: List<String>): String? =
-        placesOf(tags).firstOrNull { (it.own() ?: chosen(it.genre.key)) == Choice.WITH }
+        placesOf(tags).firstOrNull { with.isEmpty() || (it.own() ?: chosen(it.genre.key)) == Choice.WITH }
             ?.let { it.style ?: it.genre.title }
 
     /** The words to search tags for, to find what was asked for and little else. */
@@ -55,18 +59,24 @@ data class Focus(val with: Set<String> = emptySet(), val without: Set<String> = 
 
     /**
      * The styles asked for, by name, one from each choice in turn. A whole genre is all of its
-     * styles but the ones left out, and [turn] is where among them to begin.
+     * styles but the ones left out, and [turn] is where among them to begin. Years with no
+     * genre are every genre's.
      */
     fun styles(turn: Int = 0): List<String> = interleave(
-        with.sorted().rotated(turn).mapNotNull { token ->
+        with.ifEmpty(::everyGenre).sorted().rotated(turn).mapNotNull { token ->
             val genre = Genres.genre(token.substringBefore(':')) ?: return@mapNotNull null
             if (':' in token) listOf(token.substringAfter(':'))
             else genre.styles.filter { chosen(genre.key + ":" + it) != Choice.WITHOUT }.rotated(turn * STRIDE)
         }
     ).distinct()
 
+    private fun everyGenre(): Set<String> =
+        if (years.isAny) emptySet() else Genres.ALL.map { it.key }.filter { it !in without }.toSet()
+
     /** The same for the same choices, whatever order they were made in. */
-    val key: String get() = with.sorted().joinToString(",") + "/" + without.sorted().joinToString(",")
+    val key: String
+        get() = with.sorted().joinToString(",") + "/" + without.sorted().joinToString(",") +
+            if (years.isAny) "" else "/${years.from ?: ""}-${years.to ?: ""}"
 
     private fun Place.own(): Choice? = style?.let { chosen(genre.key + ":" + it) }
 
@@ -86,8 +96,9 @@ data class Focus(val with: Set<String> = emptySet(), val without: Set<String> = 
         private fun <T> List<T>.rotated(by: Int): List<T> =
             if (isEmpty()) this else by.mod(size).let { drop(it) + take(it) }
 
-        /** From the page's two lists. A name this version does not know is passed over. */
-        fun parse(with: String?, without: String?) = Focus(tokens(with), tokens(without))
+        /** From the page's two lists and two decades. A name this version does not know is passed over. */
+        fun parse(with: String?, without: String?, from: String? = null, to: String? = null) =
+            Focus(tokens(with), tokens(without), Years.parse(from, to))
 
         private fun tokens(list: String?): Set<String> = list.orEmpty().split(",").mapNotNull { token ->
             val genre = Genres.genre(token.substringBefore(':').trim()) ?: return@mapNotNull null

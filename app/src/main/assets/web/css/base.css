@@ -80,3 +80,19 @@ body {
 .err:empty { display: none; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* The room at the top, and the years in Focus. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  padding: 8px 30px 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface-2) no-repeat right 11px center
+    url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23c9a45c' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}

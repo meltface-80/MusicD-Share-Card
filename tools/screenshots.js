@@ -99,7 +99,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.37" },
+  setup: { version: "1.0.38" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", score: 8.7, isBestNewMusic: true,
     reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
@@ -117,7 +117,7 @@ const house = {
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
         ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/",
           review: "https://www.allmusic.com/x", reviewName: "AllMusic" })) } },
-      "/api/genres": { json: { genres: genres() } },
+      "/api/genres": { json: { genres: genres(), decades: [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] } },
       "/api/new": { json: { picks: RECORDS.map((r, n) =>
         ({ album: r[0], artist: r[1], released: WHY[n][1] ?? r[2], why: WHY[n][0], art: art(n) })) } }
     };
@@ -196,6 +196,8 @@ await page.click(".focus-chip[data-genre=metal]");
 await page.click("[data-open=alt]");
 await page.click("[data-style=Shoegaze]");
 await page.click("[data-style='Dream Pop']");
+await page.selectOption("[data-end=from]", "1980");
+await page.selectOption("[data-end=to]", "2010");
 await shot("focus", "#stage");
 
 if (page.faults.length) throw new Error(page.faults.join("\n"));

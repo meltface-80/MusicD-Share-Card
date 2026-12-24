@@ -60,6 +60,33 @@ class NewMusicMixTest {
     }
 
     @Test
+    fun `years hold for every place, and nobody is asked for new records when they are over`() {
+        val asked = ArrayList<String>()
+        val known = JSONObject("""{"release-groups":[{"title":"New by Slowdive","primary-type":"Album",
+            "first-release-date":"2026-09-11","artist-credit":[{"name":"Slowdive"}]}]}""")
+        fun albums(from: String?, to: String?) = newMusic(
+            history, mapOf("listenbrainz" to fresh("Slowdive")), musicBrainz = { known },
+            alike = NewMusicFixtures.alike(like), asked = asked
+        ).screen(Focus.parse(null, null, from, to)).picks.map { it.album }
+
+        assertEquals(listOf("Spooky", "Treasure"), albums("1980", "2010"))
+        assertTrue(asked.none { "listenbrainz" in it || "editorial" in it })
+        assertEquals(listOf("New by Slowdive"), albums("2020", null))
+        assertTrue(albums("1960", "1970").isEmpty())
+    }
+
+    @Test
+    fun `an edition is judged by the day the record first came out`() {
+        val again = """{"payload":{"releases":[{"artist_credit_name":"Slowdive","release_name":"Souvlaki",
+            "release_group_primary_type":"Album","release_date":"2026-09-11"}]}}"""
+        val known = JSONObject("""{"release-groups":[{"title":"Souvlaki","primary-type":"Album",
+            "first-release-date":"1993-05-17","artist-credit":[{"name":"Slowdive"}]}]}""")
+        val engine = screen(CacheStore.NONE, mapOf("listenbrainz" to again)) { known }
+        assertTrue(engine.screen(Focus.parse(null, null, "2020", null)).picks.isEmpty())
+        assertEquals(1, engine.screen(Focus.parse(null, null, "1990", null)).picks.size)
+    }
+
+    @Test
     fun `Refresh brings what was not on the screen before what was`() {
         val many = (1..30).map { Triple("Act $it", "One by $it", "shoegaze") }
         val engine = screen(alikeTo(*many.toTypedArray()))

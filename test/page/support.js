@@ -96,7 +96,7 @@ const ANSWERS = {
     services: SERVICES.map(([id, name]) => ({ id, name, enabled: (house.on || []).includes(id) }))
   }),
   "/api/new": () => ({ picks: PICKS }),
-  "/api/genres": () => ({ genres: GENRES }),
+  "/api/genres": () => ({ genres: GENRES, decades: [1970, 1980, 1990, 2000, 2010, 2020] }),
   "/api/update/status": () => ({ onDevice: true, current: "1.0.99", available: false,
     latest: null, blocked: null, phase: { name: "idle", error: null } }),
   "/api/update/check": () => ({ onDevice: true, current: "1.0.99", available: false,

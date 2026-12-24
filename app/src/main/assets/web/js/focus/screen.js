@@ -1,11 +1,11 @@
 // @ts-check
-/* Focus: the genres and their styles to have or leave out, and the bookmarks. */
+/* Focus: the genres and their styles to have or leave out, the years, and the bookmarks. */
 import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText } from "../net.js";
 import { claimStage, panel, selectTab } from "../stage.js";
-import { choiceOf, count, everything, inWords, same, stylesChosen, tapped } from "./choices.js";
-import { addBookmark, bookmarks, currentFocus, genres, removeBookmark, setFocus } from "./kept.js";
+import { choiceOf, count, dated, everything, inWords, same, stylesChosen, tapped } from "./choices.js";
+import { addBookmark, bookmarks, currentFocus, removeBookmark, setFocus, toChooseFrom } from "./kept.js";
 
 /** @typedef {import("./choices.js").Genre} Genre */
 
@@ -21,8 +21,10 @@ export async function showFocus(show) {
   selectTab("new");
   /** @type {Genre[]} */
   let all;
+  /** @type {number[]} */
+  let decades;
   try {
-    all = await genres();
+    ({ genres: all, decades } = await toChooseFrom());
   } catch (e) {
     if (mine === state.token) errEl.textContent = errorText(e);
     return;
@@ -30,13 +32,14 @@ export async function showFocus(show) {
   if (mine !== state.token) return;
   open.clear();
   for (const g of all) if (stylesChosen(currentFocus(), g.key)) open.add(g.key);
-  draw(all, show);
+  draw(all, decades, show);
 }
 
-/** @param {Genre[]} all @param {() => void} show */
-function draw(all, show) {
+/** @param {Genre[]} all @param {number[]} decades @param {() => void} show */
+function draw(all, decades, show) {
   panel(
     TITLE,
+    `<div class="years">${endHtml("from", "From", decades)}${endHtml("to", "To", decades)}</div>`,
     '<p class="wh-note">Tap once to have a genre, again to leave it out, once more to clear it. ' +
       "The arrow opens its styles.</p>",
     `<div class="genres">${all.map(genreHtml).join("")}</div>`,
@@ -60,6 +63,12 @@ function draw(all, show) {
     addBookmark(name, currentFocus());
     paintBookmarks(all);
   };
+  for (const end of ends()) {
+    end.onchange = () => {
+      setFocus(dated(currentFocus(), endOf(end), Number(end.value)));
+      paint(all);
+    };
+  }
   for (const chip of chips()) {
     chip.onclick = () => {
       setFocus(tapped(currentFocus(), chip.dataset.genre || "", chip.dataset.style));
@@ -87,12 +96,25 @@ function genreHtml(g) {
     `<div class="genre-styles" data-styles="${g.key}">${styles.join("")}</div></div>`;
 }
 
+/** One end of the years. @param {string} end @param {string} label @param {number[]} decades */
+const endHtml = (end, label, decades) =>
+  `<label class="years-end"><span>${label}</span><select data-end="${end}"><option value="0">Any year</option>` +
+  decades.map((d) => `<option value="${d}">${d}s</option>`).join("") + "</select></label>";
+
+/** @param {HTMLSelectElement} end */
+const endOf = (end) => end.dataset.end === "to" ? "to" : "from";
+
+const ends = () => /** @type {NodeListOf<HTMLSelectElement>} */ (stage.querySelectorAll("[data-end]"));
 const chips = () => /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".focus-chip"));
 const arrows = () => /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".genre-open"));
 
 /** Show the focus as it is, without redrawing: the list would jump back to its top. @param {Genre[]} all */
 function paint(all) {
   const focus = currentFocus();
+  for (const end of ends()) {
+    end.value = String(focus[endOf(end)]);
+    end.classList.toggle("on", end.value !== "0");
+  }
   for (const chip of chips()) {
     const choice = choiceOf(focus, chip.dataset.genre || "", chip.dataset.style);
     chip.classList.toggle("on", choice === "on");

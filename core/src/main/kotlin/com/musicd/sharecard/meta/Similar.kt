@@ -205,12 +205,12 @@ class Similar(
         const val MOST = 24
 
         /**
-         * The name of a ListenBrainz dataset, as MetaBrainz gives it on its blog. The names
-         * change with the datasets. A wrong one is answered with a 400 whose body lists the
-         * right ones, and [attempts] shows it.
+         * The name of a ListenBrainz dataset, from the list in its own refusal of another. The
+         * names change with the datasets. A wrong one is answered with a 400 whose body lists
+         * the right ones, and [attempts] shows it.
          */
         const val ALGORITHM =
-            "session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30"
+            "session_based_days_1800_session_300_contribution_3_threshold_10_limit_100_filter_True_skip_30"
 
         /** How much of a refusal's body to read. An error page can be large. */
         const val MAX_ERROR_BYTES = 2048L

@@ -27,6 +27,7 @@ class CatalogueTest {
         row("Deafheaven", "Sunbather", "2013-06-11", "black metal")
     )
     private var up = true
+    private val searched = java.util.Collections.synchronizedList(ArrayList<String>())
 
     private fun row(act: String, title: String, date: String, tag: String?, type: String = "Album") =
         """{"title":"$title","primary-type":"$type","first-release-date":"$date","artist-credit":[{"name":"$act"}],
@@ -35,7 +36,7 @@ class CatalogueTest {
     private fun deezer(url: String): String {
         val list = Regex("playlist/(\\d)/tracks").find(url)?.groupValues?.get(1)?.toInt()
         val data = if (list == null) {
-            val style = url.substringAfter("&q=").replace("%20", " ")
+            val style = url.substringAfter("&q=").replace("%20", " ").replace("+", " ").also { searched += it }
             (1..2).joinToString { """{"id":$it,"title":"$style","nb_tracks":50}""" }
         } else kept.filter { it.third >= list }.joinToString { (act, album) ->
             """{"title":"A Song","artist":{"name":"$act"},"album":{"title":"$album","cover_big":"https://cdn/$act"}}"""
@@ -51,7 +52,7 @@ class CatalogueTest {
             if (!up) throw IOException("HTTP 503")
             JSONObject("""{"release-groups":[${rows.joinToString()}]}""")
         })
-    ).picks(focus, 0, skip = { it.artist in skip }, last = { it.album in last })
+    ).picks(focus, 0, 2026, skip = { it.artist in skip }, last = { it.album in last })
 
     private val alt = Focus.parse("alt:Shoegaze,alt:Dream Pop", null)
     private fun List<NewMusic.Pick>.albums() = map { it.album }
@@ -96,6 +97,42 @@ class CatalogueTest {
         val one = Focus.parse("alt", null)
         assertEquals("Loveless", shelf(one).picks.first().album)
         assertEquals("Souvlaki", shelf(one, last = setOf("loveless")).picks.first().album)
+    }
+
+    @Test
+    fun `only records first released in the years asked for are shown`() {
+        fun between(from: String, to: String?) =
+            shelf(Focus.parse("alt:Shoegaze,alt:Dream Pop,metal", null, from, to)).picks
+                .map { it.album to it.why }.toSet()
+        val nineties = setOf("Loveless" to "Shoegaze, 1991", "Souvlaki" to "Dream Pop, 1993")
+        assertEquals(nineties, between("1980", "2000"))
+        assertEquals(setOf("Sunbather" to "Black Metal, 2013"), between("2010", null))
+        rows = emptyList()
+        assertTrue("nobody can say when these are from", between("1980", "2010").isEmpty())
+    }
+
+    @Test
+    fun `an act with a better known record from another time is still found, and enough are looked through`() {
+        val early = (1..100).map { "Act $it" to "Early $it" }
+        kept = early.flatMap { (act, album) -> listOf(Triple(act, album, 2), Triple(act, "Late by $act", 2)) }
+        rows = early.map { (act, _) -> row(act, "Late by $act", "1994", "shoegaze") }
+        val nineties = Focus.parse("alt:Shoegaze", null, "1990", "1990")
+        val found = shelf(nineties).picks
+        assertEquals("sixty at a time, half of them too early", 30, found.size)
+        assertEquals("1994", found.first().released)
+        rows = rows.takeLast(20)
+        assertEquals("the last of three looks is as far as it goes", 10, shelf(nineties).picks.size)
+    }
+
+    @Test
+    fun `each style is looked for in another decade, and all of them in time`() {
+        shelf(Focus.parse("alt:Shoegaze,alt:Dream Pop", null, "1980", "2000"))
+        val all = listOf("80s", "90s", "2000s").flatMap { listOf("Shoegaze $it", "Dream Pop $it") }
+        assertEquals(all.toSet(), searched.toSet())
+        searched.clear()
+        shelf(Focus.parse("alt", null, "1980", "2010"))
+        assertEquals("eight places at most, in every decade", 8, searched.size)
+        assertEquals(setOf("80s", "90s", "2000s", "2010s"), searched.map { it.substringAfterLast(' ') }.toSet())
     }
 
     @Test

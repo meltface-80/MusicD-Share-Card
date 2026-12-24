@@ -27,7 +27,9 @@ class Updater(
     private val manifestUrl: String,
     private val downloadDir: File,
     /** Hands the finished APK to Android's installer. */
-    private val install: (File) -> Unit
+    private val install: (File) -> Unit,
+    /** Where GitHub names the newest commit on the branch in [manifestUrl]. Null to go without. */
+    private val newestCommitUrl: String? = null
 ) {
 
     /** The page matches on [wire], so the two change together. */
@@ -106,8 +108,15 @@ class Updater(
         return status()
     }
 
+    /**
+     * The manifest as it is now. GitHub may hand out a file by its branch as it was five minutes
+     * ago, and somebody pressing "Check again" is there for what changed since. By its commit
+     * it is never an old one.
+     */
     private fun fetchManifest(): Release? {
-        val body = get(manifestUrl) ?: return null
+        val commit = newestCommitUrl?.let { get(it, accept = "application/vnd.github.sha") }?.trim()
+        val pinned = commit?.takeIf(COMMIT::matches)?.let { get(manifestUrl.replace("/$BRANCH/", "/$it/")) }
+        val body = pinned ?: get(manifestUrl) ?: return null
         return runCatching { JSONObject(body) }.getOrNull()?.let(::parseManifest)
     }
 
@@ -255,8 +264,8 @@ class Updater(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun get(url: String): String? = try {
-        http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+    private fun get(url: String, accept: String = "*/*"): String? = try {
+        http.newCall(Request.Builder().url(url).header("Accept", accept).build()).execute().use { response ->
             if (!response.isSuccessful) Log.w(TAG, "$url -> HTTP ${response.code}")
             if (response.isSuccessful) response.body?.string() else null
         }
@@ -271,6 +280,9 @@ class Updater(
         /** Anything bigger than this is not this app. */
         private const val MAX_BYTES = 200L * 1024 * 1024
         private const val CHUNK = 64 * 1024
+
+        private const val BRANCH = "main"
+        private val COMMIT = Regex("[0-9a-f]{40}")
 
         private inline fun java.io.InputStream.chunks(each: (ByteArray, Int) -> Unit) {
             val buffer = ByteArray(CHUNK)
