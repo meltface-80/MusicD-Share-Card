@@ -1,10 +1,10 @@
 // @ts-check
-/* Choosing the apps Discover opens a record in. Every service is offered, switched on or not. */
+/* Choosing the apps Discover opens a record in. Every one on this phone is offered, switched on or not. */
 import { bind, el, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { claimStage, panel } from "../stage.js";
 import { canOpenRoon } from "../shell.js";
-import { musicApps, preferredService, toggleApp } from "../prefer.js";
+import { keepOffered, musicApps, preferredService, toggleApp } from "../prefer.js";
 import { loadSettings } from "./parts.js";
 
 /** @typedef {{ id: string, name: string, note: string }} Choice */
@@ -14,13 +14,17 @@ export async function showServicePicker(back) {
   const mine = claimStage();
   if (!(state.settings.services || []).length) await loadSettings(false);
   if (mine !== state.token) return;
-  const apps = (state.settings.services || []).map((s) => ({ id: s.id, name: s.name, note: "" }));
+  const services = state.settings.services || [];
+  const apps = services.map((s) => ({ id: s.id, name: s.name, note: "" }));
   if (canOpenRoon()) {
     apps.push({
       id: "roon", name: "Roon",
       note: "Opens the app with the name copied, to paste into its search"
     });
   }
+  // One that has gone would fill one of the two places without being there to take off. No
+  // services at all is a server that did not answer, and says nothing about them.
+  if (services.length) keepOffered(apps.map((choice) => choice.id));
   panel(
     '<h2 class="set-title">Music apps</h2>',
     '<p class="set-note">Choose one or two. Discover has a button for each. Kept on this device.</p>',

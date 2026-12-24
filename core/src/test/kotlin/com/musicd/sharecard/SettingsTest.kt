@@ -25,7 +25,7 @@ class SettingsTest {
     fun `a fresh install has nothing switched on at all`() {
         val fresh = Settings()
         assertFalse(fresh.serviceEnabled("qobuz"))
-        assertFalse(fresh.serviceEnabled("bandcamp"))
+        assertFalse(fresh.serviceEnabled("tidal"))
         assertFalse(fresh.zoneEnabled("sonos:RINCON_1"))
         assertTrue(fresh.noZonesChosen)
     }

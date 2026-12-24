@@ -8,58 +8,27 @@ import org.junit.Test
 
 /**
  * What the review feeds give: an artist, an album and a link for each record, and
- * nothing of the review itself. The feeds are in their documented shapes.
+ * nothing of the review itself. The feed is in its documented shape.
  */
 class EditorialTest {
 
-    private val pitchfork = Editorial.FEEDS.first { it.name == "Pitchfork" }
     private val nme = Editorial.FEEDS.first { it.name == "NME" }
 
-    // ------------------------------------------------------- the two shapes
-
-    @Test
-    fun `Pitchfork writes Artist colon Album`() {
-        assertEquals(
-            "Slint" to "Spiderland",
-            Editorial.split("Slint: Spiderland", Editorial.Companion.Shape.COLON)
-        )
-    }
-
-    @Test
-    fun `the FIRST colon splits it, because an ALBUM often carries one`() {
-        // A subtitle has a colon often enough, and an artist's name hardly ever.
-        assertEquals(
-            "Godspeed You! Black Emperor" to "F# A# Infinity: A Reissue",
-            Editorial.split(
-                "Godspeed You! Black Emperor: F# A# Infinity: A Reissue",
-                Editorial.Companion.Shape.COLON
-            )
-        )
-    }
+    // -------------------------------------------------------- the headline
 
     @Test
     fun `NME quotes the album and dashes it off the artist`() {
-        assertEquals(
-            "Wolf Alice" to "The Clearing",
-            Editorial.split(
-                "Wolf Alice – ‘The Clearing’ review: a fine return",
-                Editorial.Companion.Shape.QUOTED
-            )
-        )
-        assertEquals(
-            "Wolf Alice" to "The Clearing",
-            Editorial.split("Wolf Alice - 'The Clearing' review", Editorial.Companion.Shape.QUOTED)
-        )
+        val record = "Wolf Alice" to "The Clearing"
+        assertEquals(record, Editorial.split("Wolf Alice – ‘The Clearing’ review: a fine return"))
+        assertEquals(record, Editorial.split("Wolf Alice - 'The Clearing' review"))
     }
 
     @Test
     fun `a headline that names no record is skipped rather than guessed at`() {
         // A wrong guess would put another record's sleeve under the review.
-        assertNull(Editorial.split("The Strange World of...", Editorial.Companion.Shape.COLON))
-        assertNull(Editorial.split("Best albums of the year so far", Editorial.Companion.Shape.QUOTED))
-        assertNull(Editorial.split(": nothing before it", Editorial.Companion.Shape.COLON))
-        assertNull(Editorial.split("nothing after it:", Editorial.Companion.Shape.COLON))
-        assertNull(Editorial.split("", Editorial.Companion.Shape.COLON))
+        assertNull(Editorial.split("Best albums of the year so far"))
+        assertNull(Editorial.split("'Nothing before it' review"))
+        assertNull(Editorial.split(""))
     }
 
     // ------------------------------------------------------------- the feed
@@ -67,25 +36,25 @@ class EditorialTest {
     private val feed = """
         <rss><channel>
           <item>
-            <title><![CDATA[Slint: Spiderland]]></title>
-            <link>https://pitchfork.com/reviews/albums/slint-spiderland/?utm=x</link>
+            <title><![CDATA[Slint – ‘Spiderland’ review: still unmatched]]></title>
+            <link>https://www.nme.com/reviews/album/slint-spiderland/?utm=x</link>
             <description><![CDATA[<p>Three paragraphs of somebody's writing.</p>]]></description>
-            <media:content url="https://media.pitchfork.com/photos/cover.jpg" />
+            <media:content url="https://www.nme.com/wp-content/cover.jpg" />
           </item>
           <item>
-            <title>Pitchfork's 50 best albums of the decade</title>
-            <link>https://pitchfork.com/features/lists/50-best/</link>
+            <title>The ‘50 best albums’ of the decade</title>
+            <link>https://www.nme.com/features/lists/50-best/</link>
           </item>
           <item>
-            <title>Low: Things We Lost in the Fire</title>
-            <link>https://pitchfork.com/reviews/albums/low-things-we-lost/</link>
+            <title>Low – ‘Things We Lost in the Fire’ review: a quiet triumph</title>
+            <link>https://www.nme.com/reviews/album/low-things-we-lost/</link>
           </item>
         </channel></rss>
     """.trimIndent()
 
     @Test
     fun `only the album reviews are taken, by their own link`() {
-        val rows = Editorial.parse(feed, pitchfork)
+        val rows = Editorial.parse(feed, nme)
         assertEquals(listOf("Spiderland", "Things We Lost in the Fire"), rows.map { it.album })
         assertEquals(listOf("Slint", "Low"), rows.map { it.artist })
         assertTrue(
@@ -98,14 +67,14 @@ class EditorialTest {
     @Test
     fun `the tracking query is not part of the link`() {
         assertEquals(
-            "https://pitchfork.com/reviews/albums/slint-spiderland/",
-            Editorial.parse(feed, pitchfork).first().url
+            "https://www.nme.com/reviews/album/slint-spiderland/",
+            Editorial.parse(feed, nme).first().url
         )
     }
 
     @Test
     fun `not one word of the article is kept`() {
-        val rows = Editorial.parse(feed, pitchfork)
+        val rows = Editorial.parse(feed, nme)
         val everything = rows.joinToString(" ") { "${it.artist} ${it.album} ${it.source} ${it.url}" }
         assertTrue(
             "the feed's description reached a field it should never reach",
@@ -115,7 +84,7 @@ class EditorialTest {
 
     @Test
     fun `the publisher is named on every record it supplied`() {
-        assertTrue(Editorial.parse(feed, pitchfork).all { it.source == "Pitchfork" })
+        assertTrue(Editorial.parse(feed, nme).all { it.source == "NME" })
     }
 
     // ------------------------------------------------------------ the sleeve
@@ -123,8 +92,8 @@ class EditorialTest {
     @Test
     fun `a sleeve is taken from wherever the feed puts one`() {
         assertEquals(
-            "https://media.pitchfork.com/photos/cover.jpg",
-            Editorial.parse(feed, pitchfork).first().art
+            "https://www.nme.com/wp-content/cover.jpg",
+            Editorial.parse(feed, nme).first().art
         )
         assertEquals(
             "https://x/thumb.jpg",
@@ -138,8 +107,8 @@ class EditorialTest {
 
     @Test
     fun `a record with no sleeve is still a record`() {
-        assertNull(Editorial.parse(feed, pitchfork)[1].art)
-        assertEquals(2, Editorial.parse(feed, pitchfork).size)
+        assertNull(Editorial.parse(feed, nme)[1].art)
+        assertEquals(2, Editorial.parse(feed, nme).size)
     }
 
     @Test
@@ -149,14 +118,14 @@ class EditorialTest {
 
     @Test
     fun `nothing readable at all is an empty list, never a throw`() {
-        assertTrue(Editorial.parse("", pitchfork).isEmpty())
+        assertTrue(Editorial.parse("", nme).isEmpty())
         assertTrue(Editorial.parse("<rss><channel></channel></rss>", nme).isEmpty())
-        assertTrue(Editorial.parse("not xml at all", pitchfork).isEmpty())
+        assertTrue(Editorial.parse("not xml at all", nme).isEmpty())
     }
 
     @Test
-    fun `every feed is an album-review feed with a shape declared for it`() {
-        // A feed that mixes in features and lists has headlines no shape can read.
+    fun `every feed is an album-review feed`() {
+        // A feed that mixes in features and lists has headlines that name no record.
         assertTrue(Editorial.FEEDS.isNotEmpty())
         assertTrue(Editorial.FEEDS.all { it.url.startsWith("https://") })
         assertTrue(Editorial.FEEDS.all { it.mustContain.isNotBlank() })
@@ -170,7 +139,7 @@ class EditorialTest {
         val press = Editorial(
             http = okhttp3.OkHttpClient(),
             userAgent = "test",
-            fetchText = { url -> seen.add(url); if (url.contains("pitchfork")) feed else "" }
+            fetchText = { url -> seen.add(url); feed }
         )
         assertEquals(2, press.recent().size)
         val first = seen.size

@@ -1,6 +1,5 @@
 package com.musicd.sharecard
 
-import com.musicd.sharecard.meta.Reviews
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -93,21 +92,6 @@ class PageContractTest {
         }
         assertFalse("the feed's description is read",
             SourceText.code(SourceText.core("discover")).contains("description"))
-    }
-
-    /** The row gives a chip a quarter of a phone, and an artist is as long as the speaker says. */
-    @Test
-    fun `a review chip's name is short and never made from the record`() {
-        for (source in Reviews.ALL) {
-            assertTrue("${source.chip} is too long", source.chip.length <= 16)
-        }
-        assertEquals("Wikipedia", Reviews.chip(Reviews.WIKIPEDIA))
-        assertEquals("AllMusic", Reviews.chip(Reviews.ALLMUSIC))
-        assertEquals("Wikipedia artist", Reviews.chip(Reviews.WIKIPEDIA_ARTIST))
-        assertEquals("AllMusic artist", Reviews.chip(Reviews.ALLMUSIC_ARTIST))
-        val built = api.lines().filter { it.contains("reading.put(") || it.contains("Reviews.chip(") }
-        assertTrue("the scan found no chips", built.isNotEmpty())
-        assertEquals(emptyList<String>(), built.filter { it.contains("$") })
     }
 
     /**

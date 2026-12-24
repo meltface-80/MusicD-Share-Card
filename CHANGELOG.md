@@ -3,6 +3,18 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.46
+
+- **Only the music apps you have.** Services and Music apps list Spotify, and Qobuz, TIDAL and
+  Roon while they are installed on the phone that runs Share Card. Apple Music, Amazon Music,
+  Deezer and Bandcamp are gone.
+- **Reviews are one switch**, for the few lines about the album from Wikipedia. Switched off, they
+  are not looked up. If you had them off, they still are.
+- Pitchfork and AllMusic are gone everywhere: the score on the cover, the links about the album and
+  the artist, the one beside each suggestion, and Pitchfork's reviews in Discover.
+- Until you choose a music app, suggestions open in Spotify. It was Qobuz.
+- Discover sometimes looked everything up twice in a row. It no longer does.
+
 ## 1.0.45
 
 - **Discover fills in as records are found.** The first sleeves are there in about a second where

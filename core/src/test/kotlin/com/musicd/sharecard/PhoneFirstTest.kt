@@ -188,13 +188,13 @@ class PhoneFirstTest {
 
     @Test
     fun `the services this device chose are linked in its order, whether or not they have a chip`() {
-        val api = api(granted, services = setOf("deezer"))
+        val api = api(granted, services = setOf("tidal"))
         val answer = extras(api, "spotify,qobuz")
         assertEquals(listOf("Spotify", "Qobuz"), preferred(answer).keys.toList())
         assertEquals("https://open.spotify.com/search/The%20The%20Ensoulment", preferred(answer)["Spotify"])
         // The chips under the card are still the household's own choice.
         assertEquals(1, answer.getJSONArray("links").length())
-        assertEquals("deezer", answer.getJSONArray("links").getJSONObject(0).getString("service"))
+        assertEquals("tidal", answer.getJSONArray("links").getJSONObject(0).getString("service"))
     }
 
     @Test

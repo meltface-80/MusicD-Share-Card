@@ -1,6 +1,5 @@
 package com.musicd.sharecard
 
-import com.musicd.sharecard.PitchforkFixtures.MemoryStore
 import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.meta.CacheStore

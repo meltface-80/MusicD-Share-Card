@@ -5,6 +5,7 @@ import com.musicd.sharecard.device.DeviceSource
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.lms.LmsQueue
+import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.roon.RoonBrowse
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.ZoneRef
@@ -36,7 +37,7 @@ internal class QueueRoutes(
         ROON -> roonBrowse != null
         LYRION -> lmsQueue != null
         // This phone may be playing any app, and only one of them can be added to.
-        PHONE -> playing.service == DeviceSource.SPOTIFY && spotify?.connected == true
+        PHONE -> playing.service == StreamingLinks.SPOTIFY && spotify?.connected == true
         else -> false
     }
 

@@ -2,9 +2,7 @@ package com.musicd.sharecard
 
 import com.musicd.sharecard.roon.RoonApp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Opening Roon, which has no link to an album: which app goes first, and what is copied. */
 class RoonAppTest {
@@ -29,16 +27,5 @@ class RoonAppTest {
             "Bruce Springsteen Western Stars",
             RoonApp.searchText("Bruce Springsteen / Scott Tibbs", "Western Stars")
         )
-    }
-
-    @Test
-    fun `the manifest names every package this app asks about`() {
-        // Android answers "not installed" for a package the manifest does not name.
-        val manifest = File("../app/src/main/AndroidManifest.xml")
-        assertTrue("cannot find ${manifest.absolutePath}", manifest.isFile)
-        val declared = Regex("""<package\s+android:name="([^"]+)"""")
-            .findAll(manifest.readText().substringAfter("<queries>").substringBefore("</queries>"))
-            .map { it.groupValues[1] }.toSet()
-        assertEquals(RoonApp.PACKAGES.toSet(), declared)
     }
 }

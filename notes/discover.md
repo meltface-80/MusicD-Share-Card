@@ -84,9 +84,8 @@ those genres). The owner asked for this: new releases alone were not what Discov
 
 - A headline is read for an artist and an album and then thrown away. A feed's
   `description` is not read at all, so there is nothing to publish by mistake.
-- Only feeds that write titles to a shape are used (`Editorial.FEEDS`). A guess out of prose
-  puts the wrong sleeve on a review. The split is at the first colon: albums have colons.
-- The review a record came from takes the place of the one the lookup would guess.
+- Only a feed that writes its titles to a shape is used (`Editorial.FEEDS`). A guess out of
+  prose puts the wrong sleeve on a review. The owner wants nothing from Pitchfork, so it is NME's.
 
 ## Sleeves
 

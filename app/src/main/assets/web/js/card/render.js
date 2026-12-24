@@ -20,7 +20,7 @@
 import * as S from "./sizes.js";
 import { measure } from "./measure.js";
 import { drawGenre } from "./genre.js";
-import { drawScore, drawServiceMark } from "./badges.js";
+import { drawServiceMark } from "./badges.js";
 import { drawCover, drawSoftened, loadImage, roundRectPath } from "./shapes.js";
 
 /**
@@ -34,8 +34,6 @@ import { drawCover, drawSoftened, loadImage, roundRectPath } from "./shapes.js";
  * @property {string} review
  * @property {string} reviewSource
  * @property {string} genre
- * @property {number | null} score
- * @property {boolean} bestNewMusic
  * @property {string} service "qobuz", "tidal" or anything else for no mark
  */
 
@@ -59,7 +57,6 @@ export async function renderCard(data) {
   drawWords(ctx, layout);
   drawReview(ctx, layout);
   drawServiceMark(ctx, data.service, S.ART_X, layout.artY, S.ART);
-  drawScore(ctx, data.score, data.bestNewMusic, S.ART_X, layout.artY);
   if (logo) drawLogo(ctx, logo, layout.cardH);
 
   return new Promise((resolve, reject) => {

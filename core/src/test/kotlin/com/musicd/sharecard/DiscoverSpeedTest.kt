@@ -1,7 +1,7 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.NewMusicFixtures.editorial
 import com.musicd.sharecard.NewMusicFixtures.newMusic
-import com.musicd.sharecard.discover.Editorial
 import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.discover.PlayHistory
 import com.musicd.sharecard.genre.Focus
@@ -173,13 +173,17 @@ class DiscoverSpeedTest {
     }
 
     @Test
-    fun `the papers are read at the same time`() {
-        val both = CountDownLatch(2)
-        val feed = "<item><title>Low: Hey What</title><link>https://pitchfork.com/reviews/albums/x</link></item>"
-        val press = Editorial(OkHttpClient(), "test") {
-            both.countDown()
-            if (both.await(5, TimeUnit.SECONDS)) feed else ""
+    fun `whoever looks while a screen is being finished gets that screen`() {
+        repeat(ROUNDS) {
+            val asked = ArrayList<String>()
+            val engine = newMusic(PlayHistory.inMemory(), mapOf("editorial/0/releases" to editorial), asked = asked)
+            val looks = List(4) { { while (engine.screen(have = 0).more) Thread.onSpinWait() } }
+            atOnce(looks).forEach { it.getOrThrow() }
+            assertEquals("somebody was sent to look all over again", asked.distinct(), asked)
         }
-        assertEquals(listOf("Hey What"), press.recent().map { it.album })
+    }
+
+    private companion object {
+        const val ROUNDS = 40
     }
 }

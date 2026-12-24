@@ -14,8 +14,8 @@ const APPS_KEY = "sharecard.preferredService";
 /** Each gets a button on a record, and there is room for two. */
 const MOST_APPS = 2;
 
-/** Where a suggestion goes until somebody chooses. */
-const DEFAULT_SERVICE = "qobuz";
+/** Where a suggestion goes until somebody chooses: the one service that is always there. */
+const DEFAULT_SERVICE = "spotify";
 
 /** How long a chip is held to choose its service. */
 const HOLD_MS = 500;
@@ -28,6 +28,13 @@ export function musicApps() {
 /** The service a suggestion links to. Roon has no link to give one. */
 export function preferredService() {
   return musicApps().find((app) => app !== "roon") || DEFAULT_SERVICE;
+}
+
+/** Forget a choice that is no longer among the apps offered. @param {string[]} offered */
+export function keepOffered(offered) {
+  const apps = musicApps();
+  const kept = apps.filter((app) => offered.includes(app));
+  if (kept.length < apps.length) remember(APPS_KEY, kept.join(","));
 }
 
 /** Choose an app, or leave it off again. @param {string} app @returns {boolean} false when two are chosen already */

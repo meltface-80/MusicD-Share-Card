@@ -1,7 +1,6 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.library.Normalize
-import com.musicd.sharecard.meta.Reviews
 import com.musicd.sharecard.meta.StreamingLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,12 +54,6 @@ class PrimaryArtistTest {
     }
 
     @Test
-    fun `the AllMusic artist chip searches for one act`() {
-        val url = Reviews.artistUrl(fourNames)
-        assertEquals("https://www.allmusic.com/search/artists/Stan%20Getz", url)
-    }
-
-    @Test
     fun `every service chip searches for one act`() {
         val links = StreamingLinks.forAlbum(fourNames, "Cal Tjader-Stan Getz Sextet")
         assertTrue("no links were built at all", links.isNotEmpty())
@@ -74,16 +67,6 @@ class PrimaryArtistTest {
                 link.url.contains("Stan%20Getz")
             )
         }
-    }
-
-    @Test
-    fun `the AllMusic album chip searches for one act`() {
-        val url = Reviews.albumUrl(fourNames, "Cal Tjader-Stan Getz Sextet")
-        assertEquals(
-            "https://www.allmusic.com/search/albums/" +
-                "Stan%20Getz%20Cal%20Tjader-Stan%20Getz%20Sextet",
-            url
-        )
     }
 
     @Test

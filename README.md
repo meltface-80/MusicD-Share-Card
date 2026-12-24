@@ -5,19 +5,17 @@ https://meltface-80.github.io/MusicD-Share-Card/
 An Android app that makes a share card for whatever you're playing, and posts it
 wherever you want it.
 
-![A share card: the cover with its Pitchfork score, the release date, the title, the artist, its genre and a few lines about the record](docs/screenshots/card.jpg)
+![A share card: the cover, the release date, the title, the artist, its genre and a few lines about the record](docs/screenshots/card.jpg)
 
 The pictures here are the app's own screens, with made-up records.
 
 ## What it does
 
 Open it and you get a card for the record that's on: cover, title, artist, release
-date, its genre, a short description from **Wikipedia** and a **Pitchfork** score where
-there is one. Then copy it and paste it anywhere.
+date, its genre and a short description from **Wikipedia**. Then copy it and paste it
+anywhere.
 
-Under the card it links out to what's been written about the record —
-**Wikipedia**, **Pitchfork** and **AllMusic** — and, if you ask for them, to the
-same two about the **artist**: their Wikipedia article and their AllMusic page.
+Under the card it links to the **Wikipedia** article and to the music apps you use.
 
 Everything fits one screen — card, buttons, links, suggestions — and the page
 does not scroll. The card stays put until you press **Refresh**; leaving the app
@@ -38,7 +36,7 @@ and new, from several places that take turns:
 3. **Records of the genres you chose**, from any year, when a focus is on. They are the ones
    people keep in playlists named after those styles, checked against MusicBrainz's genres.
 4. **New albums of those genres**, by anybody.
-5. **What the press has just reviewed**, from **Pitchfork** and **NME**. The headline is used
+5. **What the press has just reviewed**, from **NME**. The headline is used
    to work out which album it is and is then thrown away. Not a word of anybody's writing is
    kept or shown: tap the sleeve and the first link goes to the review.
 
@@ -69,13 +67,13 @@ Tap any sleeve and the first buttons are **your** music apps, one or two of them
 *Find on Spotify*, *Find on Qobuz*, *Find on TIDAL*, whichever you chose. It asks
 the first time, **Change apps** is under them, and it is also under **Settings →
 Music apps**. The choice is kept on that device, so your phone and an iPad browsing
-the same page can differ. On the phone itself **Roon** is on the list too, with one difference
+the same page can differ. **Roon** is on the list too on the phone itself, with one difference
 worth knowing: Roon publishes no link to an album, so the button opens Roon, or
 Roon ARC when you are away from your Core, with the record's name copied ready
 to paste into its search.
 
 Under that is the same row of links the card has: the review it came from if it
-came from one, then Wikipedia, AllMusic and the services.
+came from one, then Wikipedia and the services.
 
 <img src="docs/screenshots/discover.jpg" width="360" alt="Discover: Focus and two bookmarks at the top, then nine sleeves, each with the record, the artist and why it is there">
 
@@ -214,37 +212,24 @@ playback controls of any kind.
 
 Under the card is a row of links for whatever is playing:
 
-- the **Wikipedia** article the description came from, the **Pitchfork**
-  review the score came from, and **AllMusic**
-- a pre-filled search on **Qobuz, TIDAL, Spotify, Apple Music, Amazon Music,
-  Deezer** and **Bandcamp**
+- the **Wikipedia** article the description came from
+- a search for the record on **Spotify**, and on **Qobuz** and **TIDAL** when their
+  apps are on the phone that runs Share Card
 
-**Settings → Services** decides which of those chips appear. Switched off, a
-service is not linked and is not looked up.
+**Settings → Services** decides which of the services appear. Switched off, a
+service is not linked and is not looked up. Install Qobuz, TIDAL or Roon and it is
+offered the next time you look; remove it and it is gone.
 
-<img src="docs/screenshots/services.jpg" width="360" alt="The Services screen: a switch for each of Qobuz, TIDAL, Spotify, Apple Music, Amazon Music, Deezer and Bandcamp">
+<img src="docs/screenshots/services.jpg" width="360" alt="The Services screen: a switch for each of Qobuz, TIDAL and Spotify">
 
-They open the service's app if you have it and its web player if you don't.
 They're searches rather than links to the album itself — that needs each
 service's own id for the record, and their APIs need credentials. Qobuz is the
 exception: it resolves the real album and opens the app on it.
 
-**Settings → Reviews** decides which of those appear, and it is in two halves.
+**Settings → Album reviews** is one switch, for the few lines from Wikipedia. Switched
+off, they are not looked up.
 
-*About the record* — **Wikipedia**, **Pitchfork** and **AllMusic** — is on by
-default, because that is what the card has always drawn: the description under
-the cover and the score in the corner. **AllMusic** joins them as a third place
-to read about the record.
-
-*About the artist* — their **Wikipedia** article and their **AllMusic** page —
-is off until you ask for it. These are links only: the card stays about the
-record, and the artist's article is one the app was already fetching to check
-the description belongs to the right act, so switching it on costs no extra
-lookup at all.
-
-Switching any source off stops it being looked up, not just drawn.
-
-<img src="docs/screenshots/reviews.jpg" width="360" alt="The Reviews screen: Wikipedia, Pitchfork and AllMusic about the albums, Wikipedia and AllMusic about the artist">
+<img src="docs/screenshots/reviews.jpg" width="360" alt="The Album reviews screen: one switch, for Wikipedia">
 
 There's no Roon link. Roon has no web player and no link scheme — still an
 open feature request, not an oversight — so there's nothing a tap could go

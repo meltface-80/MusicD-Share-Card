@@ -2,6 +2,7 @@ package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.spotify.SpotifyQueue.Reached
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,7 +47,7 @@ internal class LastSong(
 
     @Synchronized
     fun listen(): Boolean {
-        if (hearing == null) hearing = watch.start(APP, ::heard)
+        if (hearing == null) hearing = watch.start(StreamingLinks.SPOTIFY_APP, ::heard)
         return hearing != null
     }
 
@@ -74,9 +75,6 @@ internal class LastSong(
 
     private companion object {
         const val TAG = "Spotify"
-
-        /** What Android calls the Spotify app. */
-        const val APP = "com.spotify.music"
 
         const val SETTLE_MS = 2_000L
         const val AGAIN_MS = 5_000L

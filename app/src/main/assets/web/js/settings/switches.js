@@ -29,15 +29,10 @@ export async function showReviews() {
   await refreshSetup();
   await loadSettings(false);
   if (mine !== state.token) return;
-  const all = state.settings.reviews || [];
   panel(
-    '<h2 class="set-title">Reviews</h2>',
-    '<h3 class="set-group">About the albums</h3>',
-    say("Switched off, a source is not looked up and its words do not appear on the card."),
-    switches(all.filter((r) => r.kind === "album")),
-    '<h3 class="set-group">About the artist</h3>',
-    say("Links only — the card stays about the record."),
-    switches(all.filter((r) => r.kind === "artist")),
+    '<h2 class="set-title">Album reviews</h2>',
+    say("A few lines about the album, on its card. Switched off, they are not looked up."),
+    switches(state.settings.reviews || []),
     backRow()
   );
   wireToggles("reviews", showReviews);

@@ -7,7 +7,7 @@
 /**
  * @typedef {{ uid: string, name: string, source?: string, canQueue?: boolean, enabled?: boolean }} Zone
  * @typedef {{ onDevice: boolean, mayConfigure: boolean, pin: string | null, version: string }} Setup
- * @typedef {{ id: string, name: string, enabled: boolean, kind?: string }} Choice
+ * @typedef {{ id: string, name: string, enabled: boolean }} Choice
  * @typedef {{ services: Choice[], reviews: Choice[], zones: Zone[] }} Settings
  * @typedef {{ artist: string, album: string, art?: string, released?: string, why?: string,
  *   heard?: boolean, readAt?: string, readAtName?: string }} Pick

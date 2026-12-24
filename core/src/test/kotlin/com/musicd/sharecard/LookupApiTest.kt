@@ -6,6 +6,8 @@ import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.metadataHttpClient
+import com.musicd.sharecard.settings.Settings
+import com.musicd.sharecard.settings.SettingsStore
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -32,12 +34,10 @@ class LookupApiTest {
     fun `extras carries somewhere to hear the record`() {
         val body = api.get("/api/extras", record("Laughing Stock", "Talk Talk")).json
         val links = body.getJSONArray("links")
-        assertEquals(7, links.length())
+        assertEquals(3, links.length())
 
         val services = (0 until links.length()).map { links.getJSONObject(it).getString("service") }
-        assertEquals(
-            listOf("qobuz", "tidal", "spotify", "apple", "amazon", "deezer", "bandcamp"), services
-        )
+        assertEquals(listOf("qobuz", "tidal", "spotify"), services)
         for (i in 0 until links.length()) {
             val url = links.getJSONObject(i).getString("url")
             assertTrue("$url is not https", url.startsWith("https://"))
@@ -94,15 +94,21 @@ class LookupApiTest {
     }
 
     @Test
-    fun `a record remembered before Pitchfork was switched on is asked about again`() {
+    fun `with the reviews switched off a record is known without its words`() {
         val key = Normalize.text("Spiderland") + "||" + Normalize.text("Slint")
-        val facts = shelfWith("extras", key to JSONObject().put("v", 7).put("date", "1991-03-27").toString()) and
-            shelfWith("words", key to "{}")
-        fun whole(shelf: CacheStore) =
-            TwoRooms().api(shelf).get("/api/extras", record("Spiderland", "Slint")).json.getBoolean("whole")
+        val facts = JSONObject().put("v", 7).put("date", "1991-03-27").toString()
+        val bio = JSONObject().put("bio", "The second album by Slint.").put("src", "Wikipedia")
+        val words = JSONObject().put("album", bio)
+        fun answer(shelf: CacheStore, wanted: Boolean) =
+            cardApi(settings = SettingsStore.inMemory(Settings(albumReviews = wanted)), shelf = shelf)
+                .get("/api/extras", record("Spiderland", "Slint")).json
 
-        assertFalse("nobody has asked Pitchfork", whole(facts))
-        assertTrue("it was asked and has no review", whole(facts and shelfWith("reviews", key to "[]")))
+        val dated = shelfWith("extras", key to facts)
+        assertFalse("nobody has asked Wikipedia", answer(dated, wanted = true).getBoolean("whole"))
+        assertTrue("and nobody is going to", answer(dated, wanted = false).getBoolean("whole"))
+        val both = dated and shelfWith("words", key to words.toString())
+        assertEquals("The second album by Slint.", answer(both, wanted = true).getString("bio"))
+        assertTrue("they are known and not wanted", answer(both, wanted = false).isNull("bio"))
     }
 
     /**
@@ -159,7 +165,6 @@ class LookupApiTest {
         for (i in 0 until acts.length()) {
             val url = acts.getJSONObject(i).getString("url")
             assertTrue("$url is not https", url.startsWith("https://"))
-            assertTrue("$url has no Qobuz storefront and would 404", url.contains("/search/?q="))
             assertFalse("a form-encoded space is searched for literally", url.contains("+"))
         }
         // An act with no record named still gets a link, for the act.
@@ -179,15 +184,15 @@ class LookupApiTest {
         }
 
         assertTrue(urlFor("tidal").startsWith("https://tidal.com/search?q="))
-        assertTrue(urlFor("bandcamp").startsWith("https://bandcamp.com/search?q="))
-        assertTrue(urlFor("apple").startsWith("https://music.apple.com/search?term="))
-        // Qobuz is the default. Without its storefront segment the search 404s.
-        assertTrue(urlFor(null).contains("/search/?q="))
-        assertTrue(urlFor(null).startsWith("https://www.qobuz.com/"))
-        // A service nobody offers falls back rather than failing.
-        assertTrue(urlFor("napster").startsWith("https://www.qobuz.com/"))
+        // Without its storefront segment the search is a 404.
+        assertTrue(urlFor("qobuz").startsWith("https://www.qobuz.com/"))
+        assertTrue(urlFor("qobuz").contains("/search/?q="))
+        // Spotify is the one that is always there, and what a service nobody offers falls back to.
+        for (other in listOf(null, "napster", "bandcamp")) {
+            assertTrue(urlFor(other).startsWith("https://open.spotify.com/search/"))
+        }
 
-        for (service in listOf("tidal", "spotify", "deezer")) {
+        for (service in listOf("tidal", "spotify", "qobuz")) {
             assertTrue(urlFor(service).contains("Bark%20Psychosis%20Hex"))
         }
     }

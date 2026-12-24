@@ -9,7 +9,7 @@ let app;
 before(async () => { app = await start(); });
 after(() => app.stop());
 
-const house = { here: onPhone, on: SERVICES.map(([id]) => id), extras: { reviewUrl: "https://pitchfork.com/x" } };
+const house = { here: onPhone, on: SERVICES.map(([id]) => id) };
 
 for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) {
   test(`every screen fits ${width}x${height}`, async () => {
@@ -27,8 +27,8 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
       await page.click("#set-back");
     }
     await page.click("#settings-app");
-    await page.click("[data-app=amazon]");
-    await page.click("[data-app=apple]");
+    await page.click("[data-app=qobuz]");
+    await page.click("[data-app=tidal]");
     await page.click("[data-app=roon]");
     await fits("a third app refused");
     await page.click("#tab-new");
@@ -51,8 +51,9 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
 }
 
 test("the chips are all one size, however long the name on one is", async () => {
-  const page = await app.open({ ...house, extras: { reading: [
-    { name: "AllMusic: Stan Getz / Cal Tjader / Alan Jay Lerner", url: "https://www.allmusic.com/x" }] } },
+  const page = await app.open({ ...house, extras: { links: [
+    { service: "spotify", name: "Spotify", url: "https://spotify.example/x" },
+    { service: "tidal", name: "A service with a very long name indeed", url: "https://tidal.example/x" }] } },
   { size: { width: 320, height: 700 } });
   await page.waitForSelector("#links a");
   const heights = await page.$$eval("#links a", (/** @type {Element[]} */ all) =>

@@ -1,7 +1,6 @@
 # Looking a record up
 
-`Metadata` asks MusicBrainz and Wikipedia, `Pitchfork` its own site, `Similar`
-ListenBrainz and Deezer.
+`Metadata` asks MusicBrainz and Wikipedia, `Similar` ListenBrainz and Deezer.
 
 ## Names
 
@@ -43,15 +42,8 @@ Wikipedia's ranking does not choose the record. `albumArticleFits` wants the act
 article itself, or "Cult" by To/Die/For gets the words for "Cult of Static". Seen: an album
 named after its band got the page of the band, which names the act as well as any.
 
-## The score
-
-- It is in the listing at `/reviews/albums/`, in `__PRELOADED_STATE__`. A review page often
-  has none in it. The blob is found by matching braces, and a review in it by its shape.
-- `ratingValue` is an object. Best New Music comes from the flag beside the score; the words
-  are in every page's menu.
-- After the listing: the built address, the same without the edition, then the feed. An old
-  review with a number in its address cannot be found.
-- The reason the listing was empty is kept with it, because it is shared for an hour.
+The owner wants one switch for it and no other reviews. Switched off, Wikipedia is not asked, and
+a record is `whole` without its words.
 
 ## Similar records
 
@@ -92,11 +84,11 @@ named after its band got the page of the band, which names the act as well as an
 ## Failing
 
 - Every lookup keeps its attempts, and each line names its source and which failure it was.
-  "Not this record" and "no score in it" are different faults.
+  "Not this record" and "no answer" are different faults.
 - A refusal's body says why. Keep it, bounded, and never parse it as an answer.
 - A filter asked of a server is checked again on what comes back.
 - What is remembered is drawn at once, and the server says whether it is `whole`. The page
-  guessed that from the fields once, and a record seen before Pitchfork was switched on
-  never got its score.
+  guessed that from the fields once, and a record first seen with a source switched off
+  never got what that source had.
 - Hosts are injected, so the request itself is tested against a stand-in. Fixtures say
   whether they were seen; one missing the field a feature turns on proves nothing.

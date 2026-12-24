@@ -27,7 +27,9 @@ fun main() {
         updateInstaller = ShareCardApp.UpdateInstaller(
             downloadDir = File(Files.createTempDirectory("share-card-page").toFile(), "updates"),
             install = { apk -> println("would hand ${apk.name} to Android") }
-        )
+        ),
+        // There is no phone here to ask, and the page is to be seen with every service on it.
+        isInstalled = { true }
     )
     app.start()
     println("http://127.0.0.1:${app.port}")

@@ -15,10 +15,6 @@ object RoonApp {
     /** Roon ARC, which reaches that Core from anywhere and plays on the phone. */
     const val ARC = "com.roon.onthego"
 
-    /**
-     * Every package this app asks Android about. They have to be in the manifest too:
-     * Android answers "not installed" for one that is not declared there.
-     */
     val PACKAGES: List<String> = listOf(REMOTE, ARC)
 
     /**

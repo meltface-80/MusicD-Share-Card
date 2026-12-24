@@ -2,7 +2,6 @@ package com.musicd.sharecard
 
 import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.meta.Metadata
-import com.musicd.sharecard.meta.Reviews
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
 import okhttp3.OkHttpClient
@@ -58,7 +57,7 @@ class LookupSpeedTest {
     private val base = server.url("/").toString().trimEnd('/')
     private val metadata = Metadata(OkHttpClient(), "test", musicBrainzBase = base, wikipediaBase = base)
 
-    private val settings = SettingsStore.inMemory(Settings(enabledReviews = setOf(Reviews.WIKIPEDIA)))
+    private val settings = SettingsStore.inMemory()
 
     private fun api() = cardApi(settings = settings, metadata = metadata)
 
@@ -87,6 +86,15 @@ class LookupSpeedTest {
         val soon = api().get("/api/extras", record + ("soon" to "1")).json
         assertEquals("1991-09-16", soon.getString("release"))
         assertTrue(soon.getBoolean("whole"))
+    }
+
+    @Test
+    fun `Wikipedia is not asked when nobody wants its words`() {
+        settings.write(Settings(albumReviews = false))
+        val answer = api().get("/api/extras", record).json
+        assertEquals("1991-09-16", answer.getString("release"))
+        assertTrue(answer.isNull("bio"))
+        assertEquals(0, wikipedia.get())
     }
 
     @Test

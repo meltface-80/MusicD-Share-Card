@@ -1,6 +1,7 @@
 package com.musicd.sharecard.device
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.source.PlayState
 import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Source
@@ -168,11 +169,7 @@ class DeviceSource(
         )
 
         /** The music apps this app knows by name, by what Android calls them. */
-        private val SERVICES =
-            mapOf("com.qobuz.music" to "qobuz", "com.aspiro.tidal" to "tidal", "com.spotify.music" to SPOTIFY)
-
-        /** Spotify's id, as `StreamingLinks` has it. */
-        const val SPOTIFY = "spotify"
+        private val SERVICES = StreamingLinks.services().associate { it.app to it.service }
 
         /**
          * A cover the proxy can fetch, or nothing.

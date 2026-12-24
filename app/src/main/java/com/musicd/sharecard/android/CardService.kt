@@ -91,7 +91,8 @@ class CardService : Service() {
         history = FilePlayHistory(File(filesDir, "history.json")),
         events = AppLog.events,
         spotifyStore = SpotifyFile(this),
-        songWatch = SongWatcher(this)
+        songWatch = SongWatcher(this),
+        isInstalled = ::hasApp
     )
 
     /** Null for a name that is not there: it came off the network, and is a 404. */
