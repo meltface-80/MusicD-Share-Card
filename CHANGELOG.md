@@ -3,6 +3,14 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.35
+
+- **Settings → Updates** has its button again. It said a newer version was there, and
+  asked you to open the app on the phone you were holding.
+
+  From 1.0.32, 1.0.33 or 1.0.34, close the app fully and open it again: the line above
+  the card has an **Update** button that works.
+
 ## 1.0.34
 
 - The card no longer says "Lossless", or a format, bit depth or bit rate, after a name.

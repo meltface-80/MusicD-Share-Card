@@ -21,17 +21,11 @@ internal class UpdateRoutes(
         Thread(r, "sharecard-update").apply { isDaemon = true }
     }
 
-    /**
-     * `onDevice` is what the page hides the update bar on: the APK installs on the
-     * device running this app, not on whatever is looking at the page.
-     */
-    fun status(request: Request): Response = withUpdater {
-        it.status().put("onDevice", access.isLoopback(request.remoteAddress))
-    }
+    fun status(request: Request): Response = answer(request) { it.status() }
 
-    fun check(): Response = withUpdater { it.check() }
+    fun check(request: Request): Response = answer(request) { it.check() }
 
-    fun install(): Response = withUpdater { updater ->
+    fun install(request: Request): Response = answer(request) { updater ->
         updater.apply { runnable -> downloads.execute(runnable) }
     }
 
@@ -42,8 +36,13 @@ internal class UpdateRoutes(
     fun ifSupported(route: Route): Route =
         if (updater == null) { _ -> unsupported() } else route
 
-    private fun withUpdater(answer: (Updater) -> JSONObject): Response =
-        updater?.let { Json.obj(answer(it)) } ?: unsupported()
+    /**
+     * Each answer says `onDevice`, which is what the page offers an update on: the APK
+     * installs on the device running this app, not on whatever is looking at the page.
+     */
+    private fun answer(request: Request, state: (Updater) -> JSONObject): Response =
+        updater?.let { Json.obj(state(it).put("onDevice", access.isLoopback(request.remoteAddress))) }
+            ?: unsupported()
 
     private fun unsupported(): Response = Json.obj(
         JSONObject()
