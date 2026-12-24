@@ -3,9 +3,10 @@
 import { bind, errEl, escapeHtml, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson, send } from "../net.js";
-import { claimStage, panel } from "../stage.js";
+import { claimStage } from "../stage.js";
 import { showTab } from "../library/tab.js";
 import { showSettings } from "./menu.js";
+import { settingsPanel } from "./parts.js";
 
 const DASHBOARD = "https://developer.spotify.com/dashboard";
 
@@ -54,13 +55,13 @@ const TITLE = '<h2 class="set-title">Spotify</h2>';
 const BACK = '<button id="set-back">Back</button>';
 
 function drawElsewhere() {
-  panel(TITLE, '<p class="set-note">Open this screen on the phone running Share Card.</p>',
+  settingsPanel(TITLE, '<p class="set-note">Open this screen on the phone running Share Card.</p>',
     `<div class="set-buttons">${BACK}</div>`);
 }
 
 /** @param {Account} account */
 function drawSteps(account) {
-  panel(
+  settingsPanel(
     TITLE,
     '<p class="set-note">Pause, skip and choose the player from under the card, play a record at once, or ' +
       "add it to the end of the album that is on. It needs Spotify Premium and a free Client ID of your own:</p>",
@@ -94,7 +95,7 @@ async function connect(clientId) {
     return;
   }
   if (mine !== state.token) return;
-  panel(TITLE, '<p class="set-note">Sign in on the page that opens, and then come back here.</p>',
+  settingsPanel(TITLE, '<p class="set-note">Sign in on the page that opens, and then come back here.</p>',
     `<div class="set-buttons"><button class="primary" id="sp-done">I have signed in</button>${BACK}</div>`);
   bind("sp-done", showSpotify);
   bind("set-back", () => showSettings());
@@ -103,7 +104,7 @@ async function connect(clientId) {
 
 /** @param {Account} account */
 function drawConnected(account) {
-  panel(
+  settingsPanel(
     TITLE,
     '<p class="set-note">Connected. A tap on a suggestion, or on <b>Add to Spotify</b> in Discover, adds that ' +
       "record to the end of the album that is playing. When should it join?</p>",

@@ -1,8 +1,6 @@
 package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.library.AttemptLog
-import com.musicd.sharecard.library.Normalize
-import com.musicd.sharecard.library.SoundQuality
 import com.musicd.sharecard.meta.urlEncode
 import org.json.JSONArray
 import org.json.JSONObject
@@ -137,7 +135,7 @@ internal class SpotifyQueue(
         val place = where()
         when {
             place == null -> Reached.ASK_AGAIN
-            !believe && !isTitled(place.now, title) -> Reached.ASK_AGAIN
+            !believe && !isSameSong(title, place.now.title) -> Reached.ASK_AGAIN
             !place.isOpen -> Reached.NOT_YET
             else -> {
                 append(place, waiting.all())
@@ -148,9 +146,6 @@ internal class SpotifyQueue(
         notes.note("the waiting records were not added: ${e.why}")
         Reached.ASK_AGAIN
     }
-
-    private fun isTitled(now: NowOn, title: String): Boolean =
-        title.isBlank() || Normalize.text(SoundQuality.strip(title)) == Normalize.text(now.title)
 
     private fun failed(why: String): Outcome {
         notes.note("gave up: $why")

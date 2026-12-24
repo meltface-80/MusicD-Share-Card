@@ -3,9 +3,9 @@
 import { errEl } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, send } from "../net.js";
-import { askWhere, closeWhere } from "./where.js";
+import { askWhere } from "./where.js";
 
-/** @typedef {import("./row.js").Answer} Answer */
+/** @typedef {import("./press.js").Answer} Answer */
 
 /**
  * @param {{ album: string, artist: string, uri?: string }} record
@@ -16,7 +16,6 @@ import { askWhere, closeWhere } from "./where.js";
 export async function playNow(record, show, started, device) {
   const mine = state.token;
   errEl.textContent = "";
-  closeWhere();
   show("starting", "Starting…");
   try {
     /** @type {Answer} */

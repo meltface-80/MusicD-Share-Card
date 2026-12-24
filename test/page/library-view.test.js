@@ -53,7 +53,7 @@ const names = (page) => page.$$eval(".newtile:not(.hidden) .newtile-name", (/** 
 const readings = () => app.asked.filter((line) => line.includes("/api/spotify/library?"))
   .map((line) => line.split("?")[1].replace("shelf=albums&", "").replace(/&?many=60/, ""));
 /** @param {Page} page */
-const pills = (page) => page.$$eval(".library-bars .focusbar:last-child .focus-pill",
+const pills = (page) => page.$$eval(".library-bars .focusbar:last-child .focus-pill:not(.again)",
   (/** @type {HTMLElement[]} */ all) => all.map((one) => one.textContent + (one.classList.contains("on") ? " (on)" : "")));
 
 /** @param {Page} page @param {string} order */
@@ -89,7 +89,7 @@ test("an order is chosen, turned round by a second tap, and kept", async () => {
   assert.deepEqual(readings(), ["sort=by&way=up", "sort=by&way=up", "sort=by&way=down", "sort=released&way=down", ""]);
   await sort(page, "name");
   await page.reload();
-  await page.waitForSelector("#stage > img");
+  await page.waitForSelector(".np");
   await page.click("#tab-library");
   await page.waitForSelector(".newtile");
   assert.equal((await pills(page))[1], "Album ↑ (on)");
@@ -126,6 +126,7 @@ test("a year that is found out while somebody looks is written on its sleeve", a
 test("the focus says how many albums there are of each, and asks for what was chosen", async () => {
   const page = await open({ view: (asked) => asked.has("with") ? { items: [GOO], note: "1 of 7 albums." } : {} });
   await openFocus(page);
+  assert.equal(await page.textContent(".foot .on span"), "Library");
   assert.equal(await chip(page, "alt").getAttribute("aria-label"), "Alt. & Indie, not chosen, 4 saved");
   assert.equal(await chip(page, "metal").getAttribute("data-count"), "0");
   await page.click('[data-open="alt"]');

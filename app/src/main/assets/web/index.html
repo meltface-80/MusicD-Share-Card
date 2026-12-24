@@ -19,7 +19,9 @@
 <link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/header.css">
+<link rel="stylesheet" href="/css/foot.css">
 <link rel="stylesheet" href="/css/stage.css">
+<link rel="stylesheet" href="/css/now.css">
 <link rel="stylesheet" href="/css/rooms.css">
 <link rel="stylesheet" href="/css/below.css">
 <link rel="stylesheet" href="/css/discover.css">
@@ -29,13 +31,14 @@
 </head>
 <body>
 
-<header class="bar">
+<!-- On top of the share card, and of what is said when there is none. -->
+<header class="bar" id="bar">
   <div class="brand">
-    <button id="settings" class="icon-btn" aria-label="Settings">
+    <!-- Shown where the card was opened from Now playing. -->
+    <button id="back" class="icon-btn hidden" aria-label="Back to Now playing">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3"/>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        <path d="M14 6l-6 6 6 6"/>
       </svg>
     </button>
     <span>Share Card</span>
@@ -57,13 +60,6 @@
 
 <div class="update hidden" id="update" role="status"></div>
 
-<nav class="tabs" role="tablist" aria-label="Screens">
-  <button class="tab on" id="tab-card" role="tab" aria-selected="true">Playing</button>
-  <button class="tab" id="tab-new" role="tab" aria-selected="false">Discover</button>
-  <!-- Shown once Spotify is connected. -->
-  <button class="tab hidden" id="tab-library" role="tab" aria-selected="false">Library</button>
-</nav>
-
 <main class="wrap">
   <div class="stage" id="stage">
     <div class="placeholder">
@@ -74,13 +70,54 @@
   <p class="hint" id="hint"></p>
   <p class="now" id="now"></p>
   <div class="actions" id="actions"></div>
-  <!-- Spotify's buttons, and the players it is open on. -->
-  <div class="actions player" id="player" role="group" aria-label="Spotify"></div>
-  <div class="actions where" id="where"></div>
   <nav class="links hidden" id="links" aria-label="Find this album"></nav>
   <nav class="links similar hidden" id="similar" aria-label="Similar to this record"></nav>
   <p class="err" id="err" role="status"></p>
 </main>
+
+<!-- What is on, over every screen that does not say so itself. -->
+<section class="mini hidden" id="mini" aria-label="What is on"></section>
+
+<nav class="foot" role="tablist" aria-label="Screens">
+  <button class="foot-go on" id="tab-card" role="tab" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5"/><path d="M10 8.6v6.8l5.4-3.4z"/>
+    </svg>
+    <span>Playing</span>
+  </button>
+  <!-- Shown once Spotify is connected. -->
+  <button class="foot-go hidden" id="tab-library" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 4v16M10 4v16M15 5l4 14.5"/>
+    </svg>
+    <span>Library</span>
+  </button>
+  <button class="foot-go" id="tab-new" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>
+    </svg>
+    <span>Discover</span>
+  </button>
+  <button class="foot-go" id="settings" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+    <span>Settings</span>
+  </button>
+</nav>
+
+<!-- What asks for one thing over the screen that is there: which player, how loud. -->
+<div class="sheet hidden" id="sheet">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 class="sheet-title" id="sheet-title"></h2>
+    <div id="sheet-body"></div>
+  </div>
+</div>
 
 <script type="module" src="/js/main.js"></script>
 </body>

@@ -32,6 +32,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.focus-pill svg { flex: none; width: 18px; height: 18px; }
+/* Those that are only a picture. */
+.focus-pill.ribbon,
+.focus-pill.again {
+  display: flex;
+  align-items: center;
+  padding: 7px 11px;
+}
 .newwall-note {
   margin: 0;
   padding: 10px 12px;

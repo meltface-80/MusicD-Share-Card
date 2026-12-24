@@ -2,6 +2,7 @@ package com.musicd.sharecard.api
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.api.Json.putOrNull
+import com.musicd.sharecard.device.PhoneMusic
 import com.musicd.sharecard.discover.PlayHistory
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
@@ -31,7 +32,8 @@ internal class CardRoutes(
     private val settingsStore: SettingsStore,
     private val queue: QueueRoutes,
     private val history: PlayHistory,
-    private val access: Access
+    private val access: Access,
+    private val music: PhoneMusic
 ) {
 
     /** Where the history is written, so that no card ever waits on a file. */
@@ -83,6 +85,19 @@ internal class CardRoutes(
         if (wanted == null) return anywhere(onDevice, searching)
         val known = !searching || sources.zones().any { it.id == wanted }
         return answer(sources.inZone(wanted), onDevice, wanted, known)
+    }
+
+    /**
+     * Waits until the music on this phone has moved on since the page was told `have`, and then
+     * the page asks what is playing. Only the phone's own page can follow it.
+     */
+    fun changes(request: Request): Response {
+        val count = if (access.isLoopback(request.remoteAddress)) {
+            music.after(request.param("have")?.toIntOrNull(), FOLLOW_MS)
+        } else {
+            PhoneMusic.Count(0, follows = false)
+        }
+        return Json.obj(JSONObject().put("have", count.have).put("follows", count.follows))
     }
 
     private fun anywhere(onDevice: Boolean, searching: Boolean): Response {
@@ -242,4 +257,9 @@ internal class CardRoutes(
     /** Where the page asks for the cover, or null when the source has none. */
     private fun artPath(playing: Playing): String? =
         playing.artUrl.takeIf { it.isNotEmpty() }?.let(::artLink)
+
+    private companion object {
+        /** Long, because the page asks again after it, and may do so all day behind other apps. */
+        const val FOLLOW_MS = 300_000L
+    }
 }

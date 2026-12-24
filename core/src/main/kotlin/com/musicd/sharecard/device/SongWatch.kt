@@ -8,11 +8,15 @@ import java.io.Closeable
  */
 fun interface SongWatch {
 
+    /** What one [app] is at now, and whether it is playing it. */
+    data class Heard(val app: String, val title: String, val playing: Boolean)
+
     /**
-     * Calls [changed] with the title of each song [app] starts, and of the one it is at now.
-     * Null where Android does not let this app see what is playing.
+     * Calls [changed] with each song that [app] starts, or that any app does when it is null, and
+     * with the one it is at now. The same may be told several times over. Null where Android does
+     * not let this app see what is playing.
      */
-    fun start(app: String, changed: (title: String) -> Unit): Closeable?
+    fun start(app: String?, changed: (Heard) -> Unit): Closeable?
 
     companion object {
         val NONE = SongWatch { _, _ -> null }

@@ -2,9 +2,8 @@
 /* One record's card, painted as soon as there is something to paint and again when more is known. */
 import { escapeHtml, nowEl, stage } from "./dom.js";
 import { state } from "./state.js";
-import { getJson } from "./net.js";
-import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
-import { EMPTY, extrasOf, merge, saysMore } from "./extras.js";
+import { clearCardRows, showNode, spinner } from "./stage.js";
+import { lookUp, merge, saysMore } from "./extras.js";
 import { renderCard } from "./card/render.js";
 import { trimReview } from "./card/fields.js";
 import { loadImage } from "./card/shapes.js";
@@ -12,8 +11,6 @@ import { drawHint } from "./hint.js";
 import { buildActions, drawCardHint } from "./actions.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { buildSimilar } from "./similar.js";
-import { buildPlayer } from "./player/row.js";
-import { load } from "./playing.js";
 import { note } from "./log.js";
 
 /** What the lookups get before the card is painted without them. */
@@ -50,21 +47,6 @@ export function buildCard(mine, playing) {
   return build.done;
 }
 
-/** Spotify was told to play something else, and `playing` is that. @param {any} playing */
-export function followMusic(playing) {
-  if (playing) buildCard(claimStage(), playing);
-  else load(false);
-}
-
-/** The music stopped, went on, or went to another room. @param {boolean} isPlaying @param {string} room or empty where it was */
-export function roomIs(isPlaying, room) {
-  if (!latest || isOver(latest)) return;
-  const { playing } = latest;
-  latest.playing = { ...playing, playing: isPlaying };
-  if (room) Object.assign(latest.playing, { source: "Spotify", zone: { ...playing.zone, name: room } });
-  describeRoom(latest.playing);
-}
-
 /** @param {any} a @param {any} b */
 const isSameCard = (a, b) =>
   ["album", "artist", "art", "service"].every((part) => (a[part] || "") === (b[part] || ""));
@@ -97,9 +79,9 @@ async function draw(build) {
   const params = new URLSearchParams({ album: album || "", artist: artist || "" });
   // What is already remembered costs nothing. The rest is on other people's servers, and
   // is drawn as it comes: what they have said within a second, and then all of it.
-  const [known] = await Promise.all([lookUp("/api/extras?fast=1&" + params), fontReady()]);
+  const [known] = await Promise.all([lookUp("fast=1&" + params), fontReady()]);
   if (isOver(build)) return;
-  const soon = known.whole ? known : lookUp("/api/extras?soon=1&" + params);
+  const soon = known.whole ? known : lookUp("soon=1&" + params);
   let shown = merge(known, await Promise.race([soon, wait(HEAD_START_MS)]) || known);
   if (isOver(build)) return;
   await paint(build, shown);
@@ -111,7 +93,7 @@ async function draw(build) {
     shown = next;
   };
   await add(await soon);
-  if (!shown.whole && !isOver(build)) await add(await lookUp("/api/extras?" + params));
+  if (!shown.whole && !isOver(build)) await add(await lookUp(String(params)));
   trace(build, from, drawn);
 }
 
@@ -120,15 +102,6 @@ function trace(build, from, drawn) {
   if (isOver(build)) return;
   const ms = (/** @type {number} */ to) => Math.round(to - from) + " ms";
   note("info", `card "${build.playing.album}": drawn in ${ms(drawn)}, complete in ${ms(performance.now())}`);
-}
-
-/** @param {string} url */
-async function lookUp(url) {
-  try {
-    return extrasOf(await getJson(url));
-  } catch {
-    return EMPTY;
-  }
 }
 
 /** @param {number} ms @returns {Promise<null>} */
@@ -184,7 +157,6 @@ async function paint(build, extras) {
   stage.scrollTop = 0;
   // What the room has said since is in the build, and clearing the rows forgot it.
   enterRoom(build);
-  buildPlayer(mine, build.playing);
   buildSimilar(mine, album, artist);
 }
 

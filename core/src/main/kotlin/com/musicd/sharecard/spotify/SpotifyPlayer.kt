@@ -12,7 +12,9 @@ internal data class Device(
     /** What a command is sent to. Spotify changes it, so it is never kept. */
     val id: String = "",
     /** Spotify passes no app's commands on to it. */
-    val restricted: Boolean = false
+    val restricted: Boolean = false,
+    /** Out of a hundred, or null where only the player itself can change it. */
+    val volume: Int? = null
 ) {
 
     companion object {
@@ -21,7 +23,8 @@ internal data class Device(
             val name = json?.str("name").orEmpty().trim().replace(SPACES, " ").ifEmpty { return null }
             return Device(
                 name, json?.str("type").orEmpty(), active = json?.bool("is_active") == true,
-                id = json?.str("id").orEmpty(), restricted = json?.bool("is_restricted") == true
+                id = json?.str("id").orEmpty(), restricted = json?.bool("is_restricted") == true,
+                volume = json?.takeIf { it.bool("supports_volume") }?.optInt("volume_percent", -1)?.takeIf { it >= 0 }
             )
         }
 
@@ -45,7 +48,11 @@ internal data class OnDevice(
     /** Where Spotify keeps the album the song is on. */
     val albumUri: String,
     /** What Spotify would refuse at the moment, in its own words. */
-    val cannot: Set<String>
+    val cannot: Set<String>,
+    val lengthMs: Long = 0,
+    val shuffled: Boolean = false,
+    /** "off", "context" for the album or playlist over again, or "track". */
+    val repeat: String = "off"
 ) {
 
     companion object {
@@ -62,7 +69,9 @@ internal data class OnDevice(
                 artUrl = objects(album.optJSONArray("images")).firstOrNull()?.str("url").orEmpty(),
                 song = item.str("uri"), atMs = json.optLong("progress_ms"),
                 from = json.optJSONObject("context")?.str("uri").orEmpty(),
-                albumUri = album.str("uri"), cannot = refused(json)
+                albumUri = album.str("uri"), cannot = refused(json), lengthMs = item.optLong("duration_ms"),
+                shuffled = json.bool("shuffle_state") || json.bool("smart_shuffle"),
+                repeat = json.str("repeat_state", "off")
             )
         }
 
@@ -77,6 +86,31 @@ internal data class OnDevice(
 internal fun actsOf(json: JSONObject): String =
     objects(json.optJSONArray("artists")).map { it.str("name") }.filter(String::isNotEmpty).joinToString(" / ")
 
+/** A song that is still to come. */
+internal data class Upcoming(
+    val uri: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val artUrl: String,
+    val lengthMs: Long
+) {
+
+    companion object {
+        /** An episode of a podcast has a show where a song has its act and its album. */
+        fun of(json: JSONObject): Upcoming? {
+            val uri = json.str("uri").ifEmpty { return null }
+            val album = json.optJSONObject("album") ?: json.optJSONObject("show") ?: JSONObject()
+            val art = objects(album.optJSONArray("images")).map { it.str("url") }
+            return Upcoming(
+                uri, json.str("name"), actsOf(json).ifEmpty { album.str("name") }, album.str("name"),
+                // The smallest: it is drawn the size of a stamp.
+                artUrl = art.lastOrNull().orEmpty(), lengthMs = json.optLong("duration_ms")
+            )
+        }
+    }
+}
+
 /** Spotify at one moment. [device] is null when none is active, and [on] when no song is on it. */
 internal class Moment(val device: Device?, val on: OnDevice?)
 
@@ -86,6 +120,10 @@ internal class SpotifyPlayer(private val api: SpotifyApi) {
     fun ask(): Moment = api.get(PLAYER).let { Moment(Device.of(it?.optJSONObject("device")), OnDevice.of(it)) }
 
     fun now(): OnDevice? = ask().on
+
+    /** What follows, as far as Spotify tells: about twenty songs, in the order they will be played. */
+    fun next(): List<Upcoming> =
+        objects(api.get("$PLAYER/queue")?.optJSONArray("queue")).mapNotNull(Upcoming::of)
 
     /**
      * Spotify leaves some models out of its list, but names the one that is playing whatever it

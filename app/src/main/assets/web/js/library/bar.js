@@ -2,7 +2,8 @@
 /* The two rows on top of the library: the shelves and a search, and how the shelf is shown. */
 import { button } from "../dom.js";
 import { count } from "../focus/choices.js";
-import { icon } from "../player/icons.js";
+import { refreshPill } from "../focus/refresh.js";
+import { icon } from "../icons.js";
 import { showBookmarks } from "./bookmarks.js";
 import { showLibraryFocus } from "./focus.js";
 import { showSort } from "./sort.js";
@@ -12,14 +13,14 @@ const SHELVES = [["albums", "Albums"], ["playlists", "Playlists"]];
 
 /**
  * @param {string} shelf @param {HTMLInputElement} search
- * @param {(shelf: string) => void} show draw a shelf as it is kept now
+ * @param {(shelf: string) => void} show draw a shelf as it is kept now @param {() => void} refresh have Spotify asked
  */
-export function libraryBar(shelf, search, show) {
+export function libraryBar(shelf, search, show, refresh) {
   const bar = document.createElement("div");
   bar.className = "library-bars";
   const shelves = row(SHELVES.map(([id, name]) => pill(name, id === shelf, () => show(id))));
   shelves.append(search);
-  bar.append(shelves, row(controls(shelf, () => show(shelf))));
+  bar.append(shelves, row(controls(shelf, () => show(shelf), refresh)));
   return bar;
 }
 
@@ -39,8 +40,8 @@ function pill(name, on, does) {
   return one;
 }
 
-/** @param {string} shelf @param {() => void} show */
-function controls(shelf, show) {
+/** @param {string} shelf @param {() => void} show @param {() => void} refresh */
+function controls(shelf, show, refresh) {
   const view = currentView(shelf);
   const order = orderOf(shelf, view);
   const sort = pill(`${order.name} ${arrow(view)}`.trim(), order.id !== "added" || !view.down, () => showSort(shelf, show));
@@ -48,7 +49,8 @@ function controls(shelf, show) {
   sort.removeAttribute("aria-pressed");
   sort.setAttribute("aria-label", `Sort by. Now: ${order.name}${order.ways ? ", " + order.ways[view.down ? 1 : 0] : ""}`);
   sort.append(icon("more"));
-  if (shelf !== "albums") return [sort];
+  const again = refreshPill("Ask Spotify what is new", refresh);
+  if (shelf !== "albums") return [sort, again];
 
   const chosen = count(view.focus);
   const focus = pill(chosen ? `Focus · ${chosen}` : "Focus", chosen > 0, () => showLibraryFocus(show));
@@ -65,5 +67,5 @@ function controls(shelf, show) {
       show();
     });
   });
-  return [focus, sort, ribbon, ...kept];
+  return [focus, sort, ribbon, again, ...kept];
 }

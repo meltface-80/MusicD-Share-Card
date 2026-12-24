@@ -3,6 +3,8 @@ package com.musicd.sharecard.api
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.describe
 import com.musicd.sharecard.device.DeviceAudio
+import com.musicd.sharecard.device.PhoneMusic
+import com.musicd.sharecard.device.SongWatch
 import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.Editorial
 import com.musicd.sharecard.discover.NewMusic
@@ -60,6 +62,8 @@ class CardApi(
     private val lmsQueue: LmsQueue? = null,
     /** For the report only: the card reads the same sessions as a room. */
     private val deviceAudio: DeviceAudio? = null,
+    /** Tells when this phone moves on to another song. */
+    songWatch: SongWatch = SongWatch.NONE,
     /** What a card has been drawn for, which Discover is based on. */
     history: PlayHistory = PlayHistory.inMemory(),
     private val newMusic: NewMusic? = null,
@@ -72,7 +76,7 @@ class CardApi(
 
     private val access = Access(pin)
     private val queue = QueueRoutes(roonBrowse, lmsQueue, spotify, access)
-    private val card = CardRoutes(sources, settingsStore, queue, history, access)
+    private val card = CardRoutes(sources, settingsStore, queue, history, access, PhoneMusic(songWatch))
     private val lookups = LookupRoutes(metadata, qobuz, alike, settingsStore, services, queue)
     private val discover = DiscoverRoutes(newMusic)
     private val settings = SettingsRoutes(settingsStore, sources, services, pin, access, version)
@@ -88,6 +92,7 @@ class CardApi(
         "/api/health" to read { health() },
         "/api/zones" to read(card::zones),
         "/api/now-playing" to read(card::nowPlaying),
+        "/api/changes" to read(card::changes),
         "/api/art" to read(pictures::picture),
         "/api/extras" to read(lookups::extras),
         "/api/qobuz" to read(lookups::qobuzLink),
@@ -99,6 +104,7 @@ class CardApi(
         "/api/spotify/sign-in" to write(change = account::signIn),
         "/api/spotify/signed-in" to write(change = account::signedIn),
         "/api/spotify/player" to readOrWrite(player::read, player::press),
+        "/api/spotify/queue" to read(player::queue),
         "/api/spotify/devices" to readOrWrite(player::devices, player::move),
         "/api/spotify/play" to write(change = player::start),
         "/api/spotify/library" to read(library::read),

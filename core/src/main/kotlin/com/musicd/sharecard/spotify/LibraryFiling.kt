@@ -1,5 +1,6 @@
 package com.musicd.sharecard.spotify
 
+import com.musicd.sharecard.Changes
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.discover.GenreLookup
 import java.util.concurrent.ConcurrentHashMap

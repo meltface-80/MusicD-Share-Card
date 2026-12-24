@@ -3,6 +3,21 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.51
+
+- **A new layout.** Playing, Library, Discover and Settings are in a row at the foot of the screen,
+  within reach of your thumb.
+- **Now playing is a player**, once Spotify is connected: a large sleeve, the song, how far it is, and
+  every button Spotify has. New are moving along the song, shuffle, repeat and the volume.
+- **Queue** is the other half of that screen: what comes next, about twenty songs, which is as far as
+  Spotify tells. It is there to look at. Taking songs out is for a later version.
+- **A bar with what is playing** is on all the other screens. Tap its words for the whole screen.
+- **The next song is shown by itself** as long as Spotify is open on this phone. If it is closed and the
+  music is on another player, press Playing to look again.
+- **The share card is one tap away**, by the button at the top right of Now playing. Copy, the links and
+  the suggestions are under it as before.
+- Without Spotify, Playing is the card, as it was.
+
 ## 1.0.50
 
 - **Search finds everything in your library.** Before, it only looked through the part that had been

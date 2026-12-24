@@ -38,4 +38,21 @@ shell copies them into plain data and `:core` decides.
 - Coming back from that screen is the one return the page is told about.
 - The diagnostics count the other apps with this access and never name them.
 - `MediaAccess` is an empty listener. It never reads a notification. `SongWatcher` uses its
-  permission too, and only while a record waits to be added to Spotify.
+  permission too, while a record waits to be added to Spotify and while the page is open in sight.
+
+## Following the music
+
+- The page waits on `/api/changes`, and `PhoneMusic` answers when Android tells of another song, a
+  pause or music that goes on. So nothing is asked again and again. It stops listening when no
+  page waits, and a change that was missed is what the next question is answered with.
+- Coming back to the app asks nothing, and neither does a song that runs out: the owner's rule is that
+  nothing is asked on a timer or on a return. So the page goes on following behind other apps, and is
+  right when somebody returns. One question is held for five minutes, to have few of them. Chromium
+  holds that long; Android's WebView has not been tried.
+- What the phone tells is not taken for a room that was chosen, unless that is its own, or Spotify's,
+  which plays one thing at a time. No speaker is asked because this phone went on.
+- One song is told several times over, as its cover and its length arrive. The same title, still
+  playing, is no change.
+- Only the page on the phone itself is told. The rest of the house presses Refresh.
+- A tell takes the lock of whoever listens, and closing takes the watcher's. So `SongWatcher`
+  never tells from inside its own lock. Not seen on a phone: this part is compiled only.

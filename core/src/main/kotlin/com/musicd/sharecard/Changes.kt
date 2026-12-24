@@ -1,4 +1,4 @@
-package com.musicd.sharecard.spotify
+package com.musicd.sharecard
 
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock

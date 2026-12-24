@@ -29,6 +29,39 @@ internal class SpotifyRemote(
         }
     }
 
+    /** What can be set while a song goes on, as the page calls it and as Spotify is told. */
+    enum class Dial(val wire: String, private val told: String) {
+        SEEK("seek", "position_ms"), VOLUME("volume", "volume_percent"),
+        SHUFFLE("shuffle", "state"), REPEAT("repeat", "state");
+
+        internal fun command(to: String) = "${SpotifyPlayer.PLAYER}/$wire?$told=$to"
+
+        /** What is on once it has been set to this. */
+        internal fun set(on: OnDevice, to: String): OnDevice = when (this) {
+            SEEK -> on.copy(atMs = to.toLong())
+            VOLUME -> on.copy(device = on.device.copy(volume = to.toInt()))
+            SHUFFLE -> on.copy(shuffled = to == "true")
+            REPEAT -> on.copy(repeat = to)
+        }
+
+        /** Whether an answer already knows of it. The song has gone on since it was sought in. */
+        internal fun isSet(on: OnDevice, to: String): Boolean =
+            if (this == SEEK) on.atMs - to.toLong() in 0..SOUGHT_MS else set(on, to) == on
+
+        fun takes(to: String): Boolean = when (this) {
+            SEEK -> to.toLongOrNull()?.let { it >= 0 } == true
+            VOLUME -> to.toIntOrNull() in 0..100
+            SHUFFLE -> to == "true" || to == "false"
+            REPEAT -> to == "off" || to == "context" || to == "track"
+        }
+
+        companion object {
+            fun of(wire: String): Dial? = entries.firstOrNull { it.wire == wire }
+
+            private const val SOUGHT_MS = 6_000L
+        }
+    }
+
     sealed interface Outcome {
         /** [on] is null where Spotify has not said yet. [another] says that it is not the album it was before. */
         data class Done(val device: Device, val on: OnDevice?, val another: Boolean = false) : Outcome
@@ -46,8 +79,21 @@ internal class SpotifyRemote(
 
     fun attempts(): List<String> = notes.all()
 
-    /** What the buttons would act on now. */
-    fun look(): Moment = player.ask()
+    /**
+     * What the buttons would act on now. Spotify may be a few seconds behind the phone, so an
+     * answer that is not yet as this phone has it is asked for again, for a while: another song
+     * than the one it [heard], or one that is [playing] when it is not.
+     */
+    fun look(heard: String = "", playing: Boolean? = null): Moment {
+        val isBehind = { on: OnDevice -> !isSameSong(heard, on.track) || playing != null && playing != on.playing }
+        var now = player.ask()
+        var looks = 1
+        while (now.on?.let(isBehind) == true && looks++ < LOOKS) {
+            pause(BETWEEN_MS)
+            now = player.ask()
+        }
+        return now
+    }
 
     /** What the music can be sent to. */
     fun devices(): List<Device> = player.devices().filter { it.id.isNotEmpty() && !it.restricted }
@@ -65,6 +111,14 @@ internal class SpotifyRemote(
             else -> until { it.song != before?.song || it.atMs < before.atMs } ?: before
         }
         return Outcome.Done(on?.device ?: device, on, another = isAnother(before, on))
+    }
+
+    fun set(dial: Dial, to: String): Outcome {
+        val was = player.now() ?: throw SpotifyRefused(SpotifyApi.NOTHING_ON)
+        tell("${dial.wire} $to on ${was.device.name}") { api.put(dial.command(to)) }
+        // A slider is let go of many times over, and the player need not take a volume to the letter.
+        val on = (if (dial == Dial.VOLUME) null else until { dial.isSet(it, to) }) ?: dial.set(was, to)
+        return Outcome.Done(on.device, on)
     }
 
     /** One at a time: a second tap on "next" is about the song after the first one's. */

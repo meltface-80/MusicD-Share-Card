@@ -1,15 +1,14 @@
 // @ts-check
-/* The person's Spotify library: the tab, choosing from it and playing it, and the heart under the card. */
+/* The person's Spotify library: the tab, choosing from it and playing it, and the heart on Now playing. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { onPhone, pause, start } from "./support.js";
+import { ACCOUNT, controls, openOn } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
 before(async () => { app = await start(); });
 after(() => app.stop());
-
-const ACCOUNT = { connected: true, onDevice: true, clientId: "0", returnTo: "", addWhen: "now", waiting: [], library: true };
 
 /** @param {string} id @param {string} name @param {string} artist */
 const album = (id, name, artist) => ({ uri: "spotify:album:" + id, album: name, artist, released: "1990-06-26",
@@ -43,10 +42,9 @@ async function open(at = {}, options = {}) {
     const what = u.pathname.replace("/api/", "");
     if (method === "POST" && /^(spotify|queue)/.test(what)) {
       sent.push([what, JSON.parse(body || "{}")]);
-      return is.on?.(what, JSON.parse(body || "{}")) || { json: { said: "Playing on Kitchen", saved: true } };
+      return is.on?.(what, JSON.parse(body || "{}")) || { json: { said: "Playing on Kitchen", changed: true, card: null, saved: true } };
     }
     if (what === "spotify") return { json: is.account };
-    if (what === "spotify/player" && is.player) return { json: is.player };
     if (what !== "spotify/library") return undefined;
     const own = await is.part?.(u);
     if (own) return own;
@@ -87,7 +85,7 @@ test("albums and playlists are a wall each, and the one looked at is remembered"
   await page.waitForSelector("text=48 songs");
   assert.deepEqual(await names(page), ["Drive <home>"]);
   await page.click("#tab-card");
-  await page.waitForSelector("#stage > img");
+  await page.waitForSelector(".np");
   await openTab(page);
   assert.deepEqual(await names(page), ["Drive <home>"]);
 });
@@ -236,7 +234,7 @@ test("refresh has Spotify asked what is new", async () => {
   const { page } = await open();
   await openTab(page);
   app.asked.length = 0;
-  await page.click("#refresh");
+  await page.click(".focus-pill.again");
   await page.waitForSelector(".newtile");
   assert.deepEqual(readings(), ["GET /api/spotify/library?shelf=albums&refresh=1&many=60"]);
 });
@@ -316,19 +314,17 @@ test("somebody who signed in before is offered the sign-in, here and in Settings
 });
 
 test("the heart says whether the album is saved, saves it, and goes back when it is refused", async () => {
-  const player = { shown: true, playing: true, device: "Kitchen", why: null, uri: "spotify:album:e", saved: false,
-    buttons: [{ do: "pause", can: true }] };
-  const { page, sent, is } = await open({ player });
-  await page.click('#player .heart[aria-pressed="false"]');
-  await page.waitForSelector('#player .heart[aria-pressed="true"]');
-  assert.deepEqual(sent, [["spotify/save", { album: "Ensoulment", artist: "The The", uri: "spotify:album:e", saved: true }]]);
-  is.on = async () => { await pause(300); return { status: 400, json: { error: "Spotify said no." } }; };
-  await page.click("#player .heart");
-  assert.equal(await page.getAttribute("#player .heart", "aria-pressed"), "false", "seen at once");
+  const { page, sent, said } = await openOn(app, { first: controls(true, { saved: false }), press: { saved: true } });
+  await page.click('.np .heart[aria-pressed="false"]');
+  await page.waitForSelector('.np .heart[aria-pressed="true"]');
+  assert.deepEqual(sent, [["save", { album: "Ensoulment", artist: "The The", uri: "spotify:album:e", saved: true }]]);
+  said.press = async () => { await pause(300); return { status: 400, json: { error: "Spotify said no." } }; };
+  await page.click(".np .heart");
+  assert.equal(await page.getAttribute(".np .heart", "aria-pressed"), "false", "seen at once");
   await page.waitForSelector("text=Spotify said no.");
-  assert.equal(await page.getAttribute("#player .heart", "aria-pressed"), "true");
+  assert.equal(await page.getAttribute(".np .heart", "aria-pressed"), "true");
 
-  const unknown = await open({ player: { ...player, saved: null } });
-  await unknown.page.waitForSelector("#player .pause");
-  assert.equal(await unknown.page.locator("#player .heart").count(), 0, "no answer is not a no");
+  const unknown = await openOn(app, { first: controls(true, { saved: null }) });
+  await unknown.page.waitForSelector(".np .pause");
+  assert.equal(await unknown.page.locator(".np .heart").count(), 0, "no answer is not a no");
 });

@@ -1,4 +1,4 @@
-/* The top bar, the line that offers an update, and the tabs. */
+/* What is over the share card, and the line that offers an update. */
 .bar {
   display: flex;
   align-items: center;
@@ -74,26 +74,3 @@
   cursor: pointer;
 }
 .update-go:active { transform: scale(.97); }
-
-.tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  border-bottom: 1px solid var(--edge);
-}
-.tab {
-  appearance: none;
-  padding: 11px 8px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tab.on {
-  border-bottom-color: var(--accent);
-  color: var(--accent-text);
-}

@@ -51,9 +51,15 @@ internal class FakeSpotify {
     /** The ones that take no commands. */
     var restricted = setOf<String>()
 
+    /** The ones whose volume is turned on themselves. */
+    var fixed = setOf<String>()
+
     /** What plays after the last song of an album, and what it goes on with when nothing is active. */
     var after: String? = null
     var last: String? = null
+
+    /** The songs it says are still to come. */
+    var next = listOf<JSONObject>()
 
     /** What is in the library: albums by id, newest first, and playlists as they are given. */
     val saved = mutableListOf<String>()
@@ -106,6 +112,8 @@ internal class FakeSpotify {
         return when {
             line == "GET /v1/me/player" -> caughtUp()?.let { MockResponse().setBody(it.toString()) }
                 ?: MockResponse().setResponseCode(204)
+            line == "GET /v1/me/player/queue" ->
+                MockResponse().setBody(JSONObject().put("queue", JSONArray(next)).toString())
             line == "GET /v1/me/player/devices" ->
                 MockResponse().setBody(JSONObject().put("devices", JSONArray(devices.map(::device))).toString())
             line.startsWith("PUT /v1/me/player") || line.startsWith("POST /v1/me/player/") && "/queue" !in line -> {
@@ -144,6 +152,10 @@ internal class FakeSpotify {
     }
 
     private fun obey(command: String, body: String) {
+        if ('=' in command && "device_id" !in command) {
+            coming = { set(command.substringBefore('?'), command.substringAfter('=')) }
+            return
+        }
         val said = if (body.isEmpty()) JSONObject() else JSONObject(body)
         if (command.startsWith("play") && body.isNotEmpty()) started = said
         if (said.has("uris")) return
@@ -167,6 +179,16 @@ internal class FakeSpotify {
         }
     }
 
+    private fun set(what: String, to: String) {
+        val now = checkNotNull(player)
+        when (what) {
+            "seek" -> now.put("progress_ms", to.toLong())
+            "shuffle" -> now.put("shuffle_state", to == "true")
+            "repeat" -> now.put("repeat_state", to)
+            "volume" -> now.getJSONObject("device").put("volume_percent", to.toInt())
+        }
+    }
+
     /** Before the first song is the start of the first song. */
     private fun skip(by: Int) {
         val on = checkNotNull(player).getJSONObject("item").getString("uri").substringAfterLast(':')
@@ -179,6 +201,7 @@ internal class FakeSpotify {
 
     private fun device(name: String) = JSONObject().put("id", "id-$name").put("name", name)
         .put("type", "Speaker").put("is_active", name == active).put("is_restricted", name in restricted)
+        .put("supports_volume", name !in fixed).put("volume_percent", 40)
 
     /** What is playing now is playing [on] this. */
     fun on(name: String) {
@@ -199,6 +222,10 @@ internal class FakeSpotify {
         val page = (from + 1..minOf(total, from + url.queryParameter("limit")!!.toInt())).map { track(id, it) }
         return JSONObject().put("total", total).put("items", JSONArray(page))
     }
+
+    /** The song as the list of what is to come has it. */
+    fun coming(id: String, number: Int): JSONObject = track(id, number).put("duration_ms", LENGTH_MS)
+        .put("artists", acts("A Guest")).put("album", record(id))
 
     private fun track(id: String, number: Int) = JSONObject().put("uri", "spotify:track:$id-$number")
         .put("name", "$id $number").put("disc_number", 1).put("track_number", number)

@@ -179,7 +179,7 @@ class SpotifyApiTest {
     fun `the last song brings in what waits, all the way from Android's word`() {
         lateinit var heard: (String) -> Unit
         val api = api(FakeSpotify.signedIn(AddWhen.LAST_SONG), songs = { _, changed ->
-            heard = changed
+            heard = { title -> changed(SongWatch.Heard("com.spotify.music", title, playing = true)) }
             Closeable { }
         })
         spotify.plays("goo", 4)
