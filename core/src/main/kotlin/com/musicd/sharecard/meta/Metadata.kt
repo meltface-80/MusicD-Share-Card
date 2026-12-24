@@ -51,6 +51,7 @@ class Metadata(
          * courtesy.
          */
         const val MB_INTERVAL_MS = 1100L
+        const val MB_TRIES = 3
 
         /** Enough to cover a card and the one before it, and no more. */
         const val MAX_NOTES = 24
@@ -125,16 +126,29 @@ class Metadata(
     fun extras(title: String, credit: String): AlbumExtras {
         val artist = Normalize.primaryArtist(credit)
         val key = cacheKey(title, artist) ?: return AlbumExtras(null, null, null)
-        return cache.get(key) {
-            val release = runCatching { musicBrainzRelease(title, artist) }
-                .getOrNull() ?: Release(null, null)
-            AlbumExtras(
-                released = release.released,
-                album = runCatching { wikipediaAlbum(title, artist) }.getOrNull(),
-                artist = runCatching { wikipediaArtist(artist, title) }.getOrNull(),
-                artistMbid = release.artistMbid
-            )
+        cache.peek(key)?.let { return it }
+
+        var answered = true
+        fun <T> part(ask: () -> T?): T? = try {
+            ask()
+        } catch (e: NoAnswer) {
+            answered = false
+            null
+        } catch (t: Throwable) {
+            null
         }
+
+        val release = part { musicBrainzRelease(title, artist) }
+        val extras = AlbumExtras(
+            released = release?.released,
+            album = part { wikipediaAlbum(title, artist) },
+            artist = part { wikipediaArtist(artist, title) },
+            artistMbid = release?.artistMbid
+        )
+        // A host that did not answer has not said there is nothing. Kept, one
+        // busy moment or one tunnel was a record with no date for a week.
+        if (answered) cache.put(key, extras)
+        return extras
     }
 
     /**
@@ -211,6 +225,18 @@ class Metadata(
         )
     }
 
+    /** Asked again when it says it is busy, which it does several times an hour. */
+    private fun askMusicBrainz(url: String): JSONObject? {
+        repeat(MB_TRIES - 1) {
+            try {
+                return mbGate.run { getJson(url) }
+            } catch (e: Busy) {
+                note("musicbrainz: busy, asking again")
+            }
+        }
+        return mbGate.run { getJson(url) }
+    }
+
     private fun releaseGroupSearch(title: String, artist: String): Release {
         val query = buildString {
             append("releasegroup:\"").append(mbQuote(title)).append('"')
@@ -218,10 +244,7 @@ class Metadata(
         }
         val url = "$musicBrainzBase/ws/2/release-group/?query=" +
             urlEncode(query) + "&fmt=json&limit=$GROUPS"
-        val json = mbGate.run { getJson(url) } ?: run {
-            note("musicbrainz: no answer for release group \"$title\"")
-            return Release(null, null)
-        }
+        val json = askMusicBrainz(url) ?: return Release(null, null)
         val found = readReleaseGroups(json, title, artist)
         note(
             if (found.released != null)
@@ -238,10 +261,7 @@ class Metadata(
         }
         val url = "$musicBrainzBase/ws/2/release/?query=" +
             urlEncode(query) + "&fmt=json&limit=5"
-        val json = mbGate.run { getJson(url) } ?: run {
-            note("musicbrainz: no answer for pressings of \"$title\"")
-            return Release(null, null)
-        }
+        val json = askMusicBrainz(url) ?: return Release(null, null)
         val found = readReleases(json, artist)
         note(
             if (found.released != null)
@@ -454,23 +474,28 @@ class Metadata(
 
     // ------------------------------------------------------------- plumbing
 
+    /** The host could not be asked, as opposed to having nothing to say. */
+    private open class NoAnswer(why: String) : java.io.IOException(why)
+
+    /** And said it was busy, which is worth asking again. */
+    private class Busy(why: String) : NoAnswer(why)
+
+    /** Null when the host answered and there is nothing there. Throws [NoAnswer]. */
     private fun getJson(url: String): JSONObject? {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", userAgent)
             .header("Accept", "application/json")
             .build()
-        return try {
+        try {
             http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Log.d(TAG, "$url -> ${response.code}")
-                    return null
-                }
-                response.body?.string()?.takeIf { it.isNotEmpty() }?.let { JSONObject(it) }
+                if (response.code == 429 || response.code >= 500) throw Busy("HTTP ${response.code}")
+                if (!response.isSuccessful) return null
+                return response.body?.string()?.takeIf { it.isNotEmpty() }?.let { JSONObject(it) }
             }
         } catch (e: Exception) {
-            Log.d(TAG, "$url failed: ${e.message}")
-            null
+            note("${request.url.host}: no answer (${e.message})")
+            throw e as? NoAnswer ?: NoAnswer(e.message.orEmpty())
         }
     }
 

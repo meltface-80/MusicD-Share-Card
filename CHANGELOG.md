@@ -11,6 +11,9 @@ What changed in each version, newest first. Versions before 1.0.30 are in the
   year. A record known only to the month or the year still says just that.
 - The date is the album's own: not that of a single with the same name, and not
   that of the remaster or deluxe edition you happen to be playing.
+- A record looked up while MusicBrainz was busy or the phone was offline no longer
+  goes without its date for a week. A busy site is asked again, and a lookup that
+  got no answer is tried afresh the next time.
 
 ## 1.0.31
 
