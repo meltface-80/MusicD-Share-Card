@@ -1,0 +1,95 @@
+/* Discover: a wall of sleeves, and one record opened from it. */
+.newgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  width: 100%;
+  padding: 2px;
+}
+.newtile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.newtile:active { transform: scale(.98); }
+.newtile-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  margin-bottom: 4px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.newtile-art.blank,
+.newone-art.blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  font-size: 22px;
+}
+.newtile-name,
+.newtile-act,
+.newtile-why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+.newtile-name { font-size: 12px; font-weight: 600; }
+.newtile-act { color: var(--text-dim); font-size: 11.5px; }
+.newtile-why { color: var(--text-faint); font-size: 10.5px; }
+.newtile-why.heard { color: var(--accent-text); }
+
+.newone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 2px;
+}
+/* Sized by its height, so on a short screen the picture shrinks and the
+   record's name under it is never what gets cut off. */
+.newone-art {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 0;
+  height: 240px;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.newone-art.blank { font-size: 40px; }
+.newone-name {
+  margin: 10px 0 0;
+  font-family: var(--serif);
+  font-size: 19px;
+  letter-spacing: .01em;
+  text-align: center;
+}
+.newone-act {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  text-align: center;
+}

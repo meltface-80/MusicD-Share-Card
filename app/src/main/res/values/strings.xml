@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Share Card</string>
+    <string name="starting">Starting…</string>
+    <string name="ready">Ready</string>
+    <string name="start_failed">Could not start. Open the app.</string>
+    <string name="notification_title">Share card</string>
+    <string name="channel_name">Card server</string>
+    <string name="channel_about">Keeps the share card reachable from other devices.</string>
+    <string name="no_server">The card server did not come up.\n\nClose the app completely and open it again. If it keeps happening, restart the device: something else may be holding the port.</string>
+    <string name="server_failed">The card server could not start.\n\n%1$s</string>
+    <string name="crash_intro">The app closed unexpectedly last time.\n\nThis is what it recorded. Send it on, then carry on below.</string>
+    <string name="crash_dismiss">Dismiss and open the card</string>
 </resources>

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The page's own background, so the window does not flash a different
-         colour before the WebView paints. -->
-    <color name="background">#0E1012</color>
-    <color name="accent">#D4A017</color>
+    <!-- The page's own colours, so the window does not change as the page arrives. -->
+    <color name="background">#FF17191C</color>
+    <color name="accent">#FFC9A45C</color>
+    <color name="ink">#FFECEBE6</color>
+    <color name="ink_soft">#FF9A9CA1</color>
 </resources>

@@ -1,0 +1,16 @@
+{
+  "name": "sharecard-lint",
+  "private": true,
+  "type": "module",
+  "description": "Development only: ESLint and TypeScript's checker for the page and the tools. Nothing here goes into the app.",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.5",
+    "eslint": "10.17.0",
+    "globals": "17.0.0",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
+  }
+}

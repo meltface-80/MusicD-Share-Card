@@ -1,0 +1,106 @@
+/* The panel the card and every other screen is drawn in. */
+.stage {
+  flex: 0 1 auto;
+  min-height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* These may scroll: a line, a room or a switch cut off cannot be reached. */
+.stage.scrolls,
+.stage.listing,
+.stage.choosing,
+.stage.browsing {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.stage.scrolls { flex: 1 1 auto; }
+.stage.listing,
+.stage.scrolls { align-items: flex-start; }
+.stage.choosing,
+.stage.browsing {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 12px;
+}
+
+/* A wall of sleeves is the screen itself, so it has no frame around it. */
+.stage.grid-full {
+  flex: 1 1 auto;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.wrap.edge { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.wrap.edge > .hint { display: none; }
+
+/* The card. Selection and the callout are on again here because the long press
+   is how an iPhone copies it. */
+.stage > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 48px 24px;
+  color: var(--text-dim);
+  font-size: 14px;
+  text-align: center;
+}
+.spinner {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+/* The diagnostics are read off the screen and copied out of it. */
+.diag {
+  width: 100%;
+  padding: 18px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+}
+.diag, .diag * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.diag-advice {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+.diag h3 {
+  margin: 16px 0 6px;
+  color: var(--accent-text);
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+.diag ul { margin: 0; padding-left: 18px; }
+.diag li { margin: 2px 0; overflow-wrap: anywhere; }

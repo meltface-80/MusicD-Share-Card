@@ -32,6 +32,10 @@
       apps" the first time, and the user can still say no.
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Saving the diagnostics file to Downloads. From Android 10 that needs none. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <!--
       Roon and Roon ARC, so that Discover can open whichever is installed.

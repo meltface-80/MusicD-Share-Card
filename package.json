@@ -1,0 +1,11 @@
+{
+  "name": "musicd-share-card-tools",
+  "private": true,
+  "type": "module",
+  "description": "The checks for the page and the tools. The app itself is built with Gradle.",
+  "scripts": {
+    "tools": "npm ci --prefix tools/lint --no-audit --no-fund",
+    "lint": "tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js --max-warnings 0 app/src/main/assets/web/js tools",
+    "typecheck": "tools/lint/node_modules/.bin/tsc -p tools/lint/tsconfig.json"
+  }
+}

@@ -1,0 +1,149 @@
+/* Everything under the card: its caption, its buttons, the links and the suggestions. */
+.hint,
+.now,
+.err {
+  margin: 8px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+}
+.hint { color: var(--text-faint); }
+.now { color: var(--text-dim); font-size: 13px; }
+.now b { color: var(--text); font-weight: 600; }
+.err { color: var(--danger); font-size: 13px; }
+.hint-go {
+  display: block;
+  margin: 2px auto 0;
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* One size for every button and chip, two lines tall, so a long name wraps
+   inside its own instead of stretching the row. The type follows the width of
+   the screen, with no breakpoint for two phones to sit either side of. */
+.actions button,
+.actions a,
+.links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: clamp(10px, 3.2vw, 12px);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+.actions button > span,
+.actions a > span,
+.links a > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+}
+.actions button,
+.actions a {
+  flex: 1 1 0;
+  padding: 4px 8px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.actions .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.actions button:active,
+.actions a:active,
+.links a:active { transform: scale(.97); }
+.actions button[disabled] { opacity: .6; cursor: default; }
+
+.links { margin-top: 14px; }
+.links-label {
+  margin: 0 0 6px;
+  color: var(--text-faint);
+  font-size: 12px;
+  text-align: center;
+}
+/* Four across, and a row that is not full sits in the middle. */
+.links-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 7px;
+}
+.links-row + .links-row { margin-top: 7px; }
+.links-row > a { flex: 0 1 calc(25% - 5.25px); }
+.links a {
+  padding: 4px 5px;
+  background: var(--surface);
+  color: var(--text-dim);
+}
+.links a.links-review,
+.links a.preferred {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.links a.preferred::after {
+  content: "\2713";
+  margin-left: 5px;
+}
+/* Holding one of these chooses it; iOS would open a preview instead. */
+.links a[data-service] { -webkit-touch-callout: none; }
+
+.similar {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.similar .links-label { margin-bottom: 0; }
+.sim-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.similar a {
+  height: auto;
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.similar .sim-main { flex: 1 1 auto; }
+.similar .sim-review {
+  flex: none;
+  padding: 7px 10px;
+  border-color: var(--accent);
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+.similar .sim-queue { border-style: dashed; }
+.similar .sim-queued {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent-text);
+}

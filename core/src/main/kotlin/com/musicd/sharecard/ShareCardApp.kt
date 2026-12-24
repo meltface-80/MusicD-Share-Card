@@ -3,22 +3,27 @@ package com.musicd.sharecard
 import com.musicd.sharecard.api.ArtProxy
 import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.api.CardApi
+import com.musicd.sharecard.device.DeviceAudio
+import com.musicd.sharecard.device.DeviceSource
+import com.musicd.sharecard.discover.Editorial
+import com.musicd.sharecard.discover.NewMusic
+import com.musicd.sharecard.discover.PlayHistory
 import com.musicd.sharecard.http.HttpServer
 import com.musicd.sharecard.lms.LmsClient
+import com.musicd.sharecard.lms.LmsQueue
 import com.musicd.sharecard.lms.LmsSource
-import com.musicd.sharecard.meta.Metadata
+import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.CacheStore
+import com.musicd.sharecard.meta.Metadata
 import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.Updater
 import com.musicd.sharecard.meta.metadataHttpClient
+import com.musicd.sharecard.roon.RoonBrowse
 import com.musicd.sharecard.roon.RoonClient
 import com.musicd.sharecard.roon.RoonSource
 import com.musicd.sharecard.roon.TokenStore
-import com.musicd.sharecard.device.DeviceAudio
-import com.musicd.sharecard.device.DeviceSource
-import com.musicd.sharecard.discover.PlayHistory
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.sonos.Household
 import com.musicd.sharecard.sonos.SoapClient
@@ -37,115 +42,44 @@ import java.net.NetworkInterface
 /**
  * The whole app, assembled.
  *
- * Everything that is not Android lives here so that the Sonos protocol layer,
- * the metadata lookups and the API are testable on a plain JVM with no
- * emulator. The Android module is the shell: a WebView, a foreground service,
- * and the share sheet.
+ * Everything that is not Android is in this module, where it can be tested. Whatever
+ * a default leaves out is a thing only the Android shell has; without it the app
+ * remembers nothing and says it cannot see this device's own music.
  */
 class ShareCardApp(
     assets: Assets,
-    /**
-     * Player addresses to try before searching. Plenty of mesh routers and
-     * guest VLANs drop multicast, and on those networks an address typed in by
-     * hand is the difference between this app working and not.
-     */
+    /** Player addresses to try before searching, for a network that drops multicast. */
     seedHosts: List<String> = emptyList(),
     port: Int = DEFAULT_PORT,
     bindAddress: String = HttpServer.ANY,
     val version: String = "dev",
-    /**
-     * Anything the Android shell knows that the diagnostics page should show —
-     * chiefly the last recorded crash. Supplied as a function because it is read
-     * when somebody asks, not when the app starts.
-     */
-    private val hostNotes: () -> List<String> = { emptyList() },
-    /** Where the Roon pairing token is kept. Never reachable from a route. */
+    /** What only the shell knows and the report should show, such as the last crash. */
+    hostNotes: () -> List<String> = { emptyList() },
+    /** Roon's pairing token. No route can reach it. */
     tokenStore: TokenStore = TokenStore.NONE,
-    /** Android needs a MulticastLock for Roon's SOOD replies to arrive. */
     roonMulticastLock: RoonClient.MulticastLock = RoonClient.MulticastLock.NONE,
-    /**
-     * The sources to use instead of the real three.
-     *
-     * Only a test passes this. Without it, constructing this class starts
-     * Roon discovery and an SSDP sweep, so a test of the HTTP layer would be a
-     * test of whatever happens to be on the network running it.
-     */
+    /** Only for a test, which must not search the network it happens to run on. */
     sourcesOverride: Sources? = null,
-    /**
-     * Where Discord webhooks are kept. The URLs are credentials, so this never
-     * hands one back out — see [com.musicd.sharecard.webhook.Webhook.masked].
-     */
     webhookStore: WebhookStore = WebhookStore.inMemory(),
-    /**
-     * How this host installs an APK, or null where it cannot — a JVM test, for
-     * one. With it null the update routes answer "not available here" rather
-     * than offering a button that could not work.
-     */
+    /** Null where an APK cannot be installed, and then no update is offered. */
     updateInstaller: UpdateInstaller? = null,
-    /**
-     * Where the metadata lookups are written down so they survive a restart.
-     *
-     * The device is never switched off; the SERVICE is — a reboot, an update,
-     * Android reclaiming memory — and every one of those used to throw away
-     * every album the app had ever looked up. Defaults to remembering nothing,
-     * which is what the tests and any host with no storage get.
-     */
     cacheStore: CacheStore = CacheStore.NONE,
-    /**
-     * What the household has switched on: which streaming services are linked,
-     * and which rooms this app may answer about.
-     *
-     * Defaults to remembering nothing, which is not a neutral default and is
-     * meant not to be: with no zones enabled the app finds the house and shows
-     * none of it, pointing at Settings. That is the opt-in rule, and a host
-     * that passes no store gets it too rather than quietly behaving differently
-     * from the real thing.
-     */
     settingsStore: SettingsStore = SettingsStore.inMemory(),
-    /**
-     * What this app has made a card for, which is what the Discover screen is
-     * based on.
-     *
-     * Remembers nothing by default, so a host that passes no store — and every
-     * test — behaves exactly as this class did before it existed. See
-     * [com.musicd.sharecard.discover.PlayHistory] for what is kept and what
-     * deliberately is not.
-     */
     history: PlayHistory = PlayHistory.inMemory(),
-    /**
-     * How the phone running this sees its OWN audio.
-     *
-     * Every other source in this app is a network source, so music playing on
-     * the phone's own speaker is invisible to all of them.
-     *
-     * **THE DEFAULT SAYS IT CANNOT SEE RATHER THAN SAYING NOTHING, AND A NULL
-     * HERE SAID NOTHING.** The honest branch existed, was unit-tested, and was
-     * unreachable because the host passed nothing. That is this repository's
-     * oldest diagnostics fault: correct, served and invisible. See
-     * [com.musicd.sharecard.device.DeviceAudio].
-     */
-    deviceAudio: DeviceAudio = DeviceAudio()
+    /** The default says it cannot see, rather than saying nothing. */
+    deviceAudio: DeviceAudio = DeviceAudio(),
+    /** The log on disk that a saved diagnostics file carries. */
+    events: EventLog? = null
 ) {
 
-    /**
-     * What the Android shell supplies so [updater] can finish the job: where to
-     * put the APK, and how to hand it to the system installer.
-     */
-    class UpdateInstaller(
-        val downloadDir: File,
-        val install: (File) -> Unit
-    )
+    /** Where an update is downloaded to, and how it is handed to Android. */
+    class UpdateInstaller(val downloadDir: File, val install: (File) -> Unit)
 
+    private val agent = userAgent(version)
     private val soap = SoapClient(soapHttpClient())
     private val metaHttp = metadataHttpClient()
 
-    /** A device on the LAN answers quickly or not at all — the SOAP profile fits. */
-    private val lmsHttp = soapHttpClient()
-
-    val household = Household(
-        playerAt = { ip -> SonosPlayer(ip, soap) },
-        seedHosts = seedHosts
-    )
+    val household = Household(playerAt = { ip -> SonosPlayer(ip, soap) }, seedHosts = seedHosts)
 
     val roon = RoonClient(
         store = tokenStore,
@@ -160,145 +94,60 @@ class ShareCardApp(
         multicastLock = roonMulticastLock
     )
 
-    /**
-     * ROON FIRST, AND THE ORDER IS THE POINT.
-     *
-     * When Roon plays to a Sonos speaker, the speaker sees a stream with a
-     * session id where the title should be. Both sources can see that zone;
-     * only one of them knows what the record is.
-     */
-    private val lmsClient = LmsClient(lmsHttp)
-
-    /*
-     * NAMED RATHER THAN INLINE, because two things ask it questions now: the
-     * Source ladder reads what is playing, and LmsQueue asks the same server
-     * to put a record on a playlist. One instance means one discovery and one
-     * remembered base — building a second would re-broadcast for the server
-     * this one already found.
-     */
+    /** One of each, shared with the queue, so that one search finds the server for both. */
+    private val lmsClient = LmsClient(soapHttpClient())
     private val lms = LmsSource(lmsClient, hosts = { seedHosts })
 
+    /**
+     * The order settles which answer to believe when two are equally good. Roon and
+     * Lyrion own the library, and a speaker sees only the stream they send it. This
+     * phone is last: when the house is playing as well, the house is what is meant.
+     */
     val sources = sourcesOverride ?: Sources(
         listOf(
             RoonSource(roon),
-            // LYRION SITS WITH ROON, ABOVE THE SPEAKERS, for exactly Roon's
-            // reason: it owns the library and resolves the metadata, while a
-            // squeezelite endpoint — or a UPnP renderer it is streaming to —
-            // sees only a stream. Asked about the same room, the server is the
-            // one that knows what the record is.
             lms,
             SonosSource(household),
             UpnpSource(soap, metaHttp),
-            /*
-             * THE PHONE ITSELF, AND IT IS LAST BECAUSE THE ORDER IS A
-             * TIE-BREAK.
-             *
-             * Every source above is a room in the house; this one is the
-             * device in somebody's hand, and source order decides only when
-             * two answers are equally good. When the house and the phone are
-             * both playing a full record, the house is what this app is for.
-             * Naming the zone in the picker still reaches it directly, because
-             * a named zone is a lock rather than a preference.
-             */
-            DeviceSource(deviceAudio) {
-                settingsStore.read().zoneEnabled(DeviceSource.ZONE_ID)
-            }
+            DeviceSource(deviceAudio) { settingsStore.read().zoneEnabled(DeviceSource.ZONE_ID) }
         )
     )
 
-    private val metadata = Metadata(metaHttp, userAgent(version), cacheStore)
-    private val pitchfork = Pitchfork(metaHttp, userAgent(version), Pitchfork.HOST, cacheStore)
-
-    /**
-     * The Qobuz album id behind the "Open in Qobuz" link. A search URL can
-     * never open that app on the record — see [QobuzAlbum] for why only an id
-     * will do.
-     */
-    private val qobuz = QobuzAlbum(metaHttp, userAgent(version), cacheStore)
-
-    /**
-     * Acts to hear next. Keyless on both hosts it asks — see [Similar] for why
-     * the first of them is allowed to be the fragile one.
-     */
-    private val similar = Similar(
-        metaHttp, userAgent(version),
-        store = cacheStore
-    )
-    // The art proxy is told which players exist so a LAN fetch is limited to
-    // them rather than to "anything that looks local".
-    private val art = ArtProxy(metaHttp) { sources.artHosts() }
-
-    /**
-     * The manifest CI writes beside the APK on the default branch.
-     *
-     * THE DEFAULT BRANCH AND NOT THIS ONE. Every branch build publishes its own
-     * dist/, so pointing this at whatever branch happened to build would have
-     * the app offering itself a feature branch. Updates come from main, which
-     * is also where the README's download link points.
-     */
     val updater: Updater? = updateInstaller?.let {
-        Updater(
-            http = metaHttp,
-            currentVersion = version,
-            manifestUrl = UPDATE_MANIFEST_URL,
-            downloadDir = it.downloadDir,
-            install = it.install
-        )
+        Updater(metaHttp, version, UPDATE_MANIFEST_URL, it.downloadDir, it.install)
     }
 
-    /**
-     * Putting a suggestion at the end of a Roon zone's queue.
-     *
-     * The one thing this app does that is not a read, and it is narrow on
-     * purpose: one action, on a card that already came from Roon, behind the
-     * configuration gate. See [com.musicd.sharecard.roon.RoonBrowse].
-     */
-    private val roonBrowse = com.musicd.sharecard.roon.RoonBrowse { roon.browseSocket() }
+    /** Shared with Discover, so an act looked up for one is already known to the other. */
+    private val similar = Similar(metaHttp, agent, store = cacheStore)
+    private val editorial = Editorial(metaHttp, agent)
 
-    /** Lyrion's half of the same feature — two calls where Roon's is a walk. */
-    private val lmsQueue = com.musicd.sharecard.lms.LmsQueue(lmsClient) { lms.serverBase() }
-
-    /**
-     * What is new, and which of it this house has a reason to care about.
-     *
-     * See [com.musicd.sharecard.discover.NewMusic]: two public endpoints, one
-     * request each, and the filtering against [history] happens here rather
-     * than as a request per act.
-     */
-    private val editorial =
-        com.musicd.sharecard.discover.Editorial(metaHttp, userAgent(version))
-
-    private val newMusic = com.musicd.sharecard.discover.NewMusic(
-        metaHttp, userAgent(version), history, editorial,
-        // THE SAME INSTANCE THE CARD'S SUGGESTION ROW USES, deliberately: one
-        // shelf, so an act looked up for "If you like this" is already answered
-        // when Discover asks, and neither pays for the other's misses.
-        similar = similar,
-        store = cacheStore
-    )
-
-    /*
-     * THE TAIL IS NAMED, AND THAT IS NOT TIDYING. This was positional to the
-     * last argument, so adding `deviceAudio` in the middle of CardApi's
-     * parameters slid `history` into its slot — caught here only because the
-     * types disagreed. The next insertion between two arguments of the SAME
-     * type would not be caught by anything.
-     */
     private val api = CardApi(
-        sources, metadata, pitchfork, art, assets, version, hostNotes,
-        webhookStore, DiscordPoster(webhookHttpClient()), updater, qobuz, similar,
-        settingsStore,
-        roonBrowse = roonBrowse,
-        lmsQueue = lmsQueue,
+        sources = sources,
+        metadata = Metadata(metaHttp, agent, cacheStore),
+        pitchfork = Pitchfork(metaHttp, agent, Pitchfork.HOST, cacheStore),
+        // Told which players exist, so a picture is fetched only from one of them.
+        art = ArtProxy(metaHttp) { sources.artHosts() },
+        assets = assets,
+        version = version,
+        hostNotes = hostNotes,
+        webhooks = webhookStore,
+        discord = DiscordPoster(webhookHttpClient()),
+        updater = updater,
+        qobuz = QobuzAlbum(metaHttp, agent, cacheStore),
+        similar = similar,
+        settingsStore = settingsStore,
+        roonBrowse = RoonBrowse { roon.browseSocket() },
+        lmsQueue = LmsQueue(lmsClient) { lms.serverBase() },
         deviceAudio = deviceAudio,
         history = history,
-        newMusic = newMusic,
-        editorial = editorial
+        newMusic = NewMusic(metaHttp, agent, history, editorial, similar = similar, store = cacheStore),
+        editorial = editorial,
+        events = events
     )
 
     private val server = HttpServer(api, port, bindAddress)
 
-    /** The URL the app's own WebView loads. Always loopback. */
+    /** What the app's own window loads. Always this device's own address. */
     val rootUrl: String get() = server.rootUrl
 
     val port: Int get() = server.port
@@ -312,16 +161,10 @@ class ShareCardApp(
     fun stop() {
         server.stop()
         sources.stop()
+        Log.i(TAG, "stopped")
     }
 
-    /**
-     * The addresses another device can reach this on.
-     *
-     * Shown in the app so somebody can type one into a phone without going
-     * looking in the router. Loopback and anything not on this network are
-     * left out, because a URL that only works on the device displaying it is
-     * worse than no URL.
-     */
+    /** The addresses another device in the house can open the page at. */
     fun lanUrls(): List<String> = lanAddresses().map { "http://$it:${server.port}" }
 
     private fun lanAddresses(): List<String> = try {
@@ -339,31 +182,19 @@ class ShareCardApp(
     }
 
     companion object {
-        private const val TAG = "ShareCardApp"
+        private const val TAG = "App"
 
         /**
-         * A fixed port, unlike the app this was ported from, and for a reason
-         * that only applies here: the URL is meant to be TYPED into another
-         * device's browser, and a port the OS picked fresh on every start would
-         * mean a different URL after every reboot. 1400 is Sonos's own and
-         * 8080 is everybody's; this is neither. It is on people's Home Screens
-         * and in their bookmarks, so it does not move.
-         *
-         * [HttpServer] still falls back to an OS-assigned port if this one will
-         * not bind, because a card server on an unmemorable port beats one that
-         * would not start.
+         * People type this into other devices and keep it on their Home Screens, so it
+         * does not move. If it is taken, [HttpServer] uses any free one.
          */
         const val DEFAULT_PORT = 8748
 
-        /** Published by CI beside the APK it describes. */
+        /** Written beside the APK on the default branch, which is where updates come from. */
         const val UPDATE_MANIFEST_URL =
             "https://raw.githubusercontent.com/meltface-80/MusicD-Share-Card/main/dist/latest.json"
 
-        /**
-         * MusicBrainz requires a contactable User-Agent and blocks clients that
-         * send a generic one. Wikipedia and Pitchfork are less strict and get
-         * the same string.
-         */
+        /** MusicBrainz blocks a client that does not say who it is. */
         fun userAgent(version: String): String =
             "MusicDShareCard/$version ( https://github.com/meltface-80/MusicD-Share-Card )"
     }
