@@ -9,52 +9,79 @@ import { asQuery, count } from "./focus/choices.js";
 import { currentFocus } from "./focus/kept.js";
 import { showNewRecord } from "./discover-record.js";
 
-/** @param {boolean} force look again rather than showing the last hour's answer */
+/** @typedef {{ picks: import("./state.js").Pick[], more: boolean, notice?: string }} Answer */
+
+/**
+ * Asks again only for the rest of what was asked for: the server answers when it has more
+ * records than are here, and says when that was the last of them.
+ * @param {boolean} force look again rather than showing the last hour's answer
+ */
 export async function showNewMusic(force) {
   const mine = claimStage();
   clearCardRows();
   selectTab("new");
-  draw(element(spinnerHtml("Looking for music…")));
-  const focus = currentFocus();
-  const query = [asQuery(focus), force ? "refresh=1" : ""].filter(Boolean).join("&");
-  /** @type {{ picks: import("./state.js").Pick[], notice?: string }} */
-  let answer;
-  try {
-    answer = await getJson("/api/new" + (query && "?" + query));
-  } catch (e) {
+  const wall = drawWall();
+  const focus = asQuery(currentFocus());
+  /** @type {Answer} */
+  let answer = { picks: [], more: true };
+  for (let refresh = force; answer.more; refresh = false) {
+    const have = answer.picks.length;
+    const query = [focus, refresh ? "refresh=1" : "", "have=" + have].filter(Boolean).join("&");
+    let next;
+    try {
+      next = await getJson("/api/new?" + query);
+    } catch (e) {
+      if (mine !== state.token) return;
+      errEl.textContent = errorText(e);
+      wall.end.replaceChildren(...(have ? [] : [says("Could not look for music.", "")]));
+      return;
+    }
     if (mine !== state.token) return;
-    draw(says("Could not look for music.", ""));
-    errEl.textContent = errorText(e);
-    return;
+    drawTiles(wall.grid, answer.picks, next.picks);
+    answer = next;
   }
-  if (mine !== state.token) return;
-  if (answer.picks.length) {
-    const grid = document.createElement("div");
-    grid.className = "newgrid";
-    grid.append(...answer.picks.map(newTile));
-    draw(grid, answer.notice);
-  } else if (answer.notice) {
-    draw(says("Could not look for music.", answer.notice));
-  } else if (count(focus)) {
-    draw(says("Nothing found for this focus.", "Widen it with another genre, style or decade, or press refresh."));
-  } else {
-    draw(says("Nothing here yet.", "This fills up as you play things — it is based on what this app " +
-      "has made a card for. It also needs a route to the internet."));
-  }
+  wall.end.replaceChildren(...lastWords(answer));
 }
 
 /**
- * The bar stays while the rest changes, so a choice can be changed before it is answered.
- * @param {Element} below @param {string} [notice]
+ * The bar, the sleeves and what is under them. The bar is there from the first, so a choice can
+ * be changed before it is answered.
  */
-function draw(below, notice) {
-  const wall = document.createElement("div");
-  wall.className = "newwall";
-  wall.append(focusBar(() => showNewMusic(false)));
-  if (notice) wall.append(element(`<p class="newwall-note">${escapeHtml(notice)}</p>`));
-  wall.append(below);
+function drawWall() {
+  const wall = element('<div class="newwall"><div class="newgrid"></div><div class="newwall-end"></div></div>');
+  const [grid, end] = wall.children;
+  wall.prepend(focusBar(() => showNewMusic(false)));
+  end.innerHTML = spinnerHtml("Looking for music…");
   showNode(wall);
   wall.querySelector(".bookmark.on")?.scrollIntoView({ block: "nearest", inline: "center" });
+  return { grid, end };
+}
+
+/**
+ * Leaves the sleeves that are there where they are.
+ * @param {Element} grid
+ * @param {import("./state.js").Pick[]} before
+ * @param {import("./state.js").Pick[]} now
+ */
+function drawTiles(grid, before, now) {
+  const kept = now.findIndex((pick, at) => JSON.stringify(pick) !== JSON.stringify(before[at]));
+  if (kept < 0 && before.length === now.length) return;
+  const from = kept < 0 ? now.length : kept;
+  while (grid.children.length > from) grid.lastElementChild?.remove();
+  grid.append(...now.slice(from).map(newTile));
+}
+
+/** What is said under the sleeves when there are no more to come. @param {Answer} answer */
+function lastWords(answer) {
+  if (answer.picks.length) {
+    return answer.notice ? [element(`<p class="newwall-note">${escapeHtml(answer.notice)}</p>`)] : [];
+  }
+  if (answer.notice) return [says("Could not look for music.", answer.notice)];
+  if (count(currentFocus())) {
+    return [says("Nothing found for this focus.", "Widen it with another genre, style or decade, or press refresh.")];
+  }
+  return [says("Nothing here yet.", "This fills up as you play things — it is based on what this app " +
+    "has made a card for. It also needs a route to the internet.")];
 }
 
 /** @param {string} html */

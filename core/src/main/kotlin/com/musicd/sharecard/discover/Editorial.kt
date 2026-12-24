@@ -1,6 +1,7 @@
 package com.musicd.sharecard.discover
 
 import com.musicd.sharecard.library.AttemptLog
+import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.meta.TtlCache
 import okhttp3.OkHttpClient
 
@@ -46,21 +47,16 @@ class Editorial(
     /** The last few feed reads, for /api/debug. */
     fun attempts(): List<String> = notes.all()
 
-    private fun read(): List<Reviewed> {
-        val out = ArrayList<Reviewed>()
-        for (feed in FEEDS) {
-            val xml = fetch.text(feed.url)
-            if (xml == null) {
-                notes.note("${feed.name}: no answer")
-                continue
-            }
-            val rows = runCatching { parse(xml, feed) }
-                .onFailure { notes.note("${feed.name}: unreadable (${it.javaClass.simpleName})") }
-                .getOrDefault(emptyList())
-            notes.note("${feed.name} -> ${rows.size} record(s)")
-            out += rows
-        }
-        return out
+    private fun read(): List<Reviewed> =
+        atOnce(FEEDS.map { feed -> { read(feed) } }).flatMap { it.getOrDefault(emptyList()) }
+
+    private fun read(feed: Feed): List<Reviewed> {
+        val xml = fetch.text(feed.url)
+            ?: run { notes.note("${feed.name}: no answer"); return emptyList() }
+        return runCatching { parse(xml, feed) }
+            .onFailure { notes.note("${feed.name}: unreadable (${it.javaClass.simpleName})") }
+            .getOrDefault(emptyList())
+            .also { notes.note("${feed.name} -> ${it.size} record(s)") }
     }
 
     companion object {

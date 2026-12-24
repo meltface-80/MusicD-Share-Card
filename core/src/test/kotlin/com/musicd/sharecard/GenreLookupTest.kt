@@ -56,6 +56,33 @@ class GenreLookupTest {
     }
 
     @Test
+    fun `when the acts are not answered for, only what goes by them is unknown`() {
+        var up = false
+        val lookup = lookup { path ->
+            if ("/artist?" !in path) groups(snakes, row("New One", "Slint", ""))
+            else if (up) """{"artists":[{"id":"a-Slint","tags":[${tag("math rock")}]}]}""" else error("HTTP 503")
+        }
+        val both = listOf("Armand Hammer" to "Snakes & Ladders", "Slint" to "New One")
+        assertEquals(setOf("armand hammer|snakes ladders"), lookup.of(both).keys)
+        up = true
+        assertEquals(listOf("math rock"), lookup.of(both)["slint|new one"]?.tags)
+        assertFalse("the other is remembered", "Snakes" in asked.last { "release-group" in it })
+    }
+
+    @Test
+    fun `without asking about the acts it is one question, and an untagged record is not remembered as that`() {
+        val lookup = lookup { path ->
+            if ("/artist?" in path) """{"artists":[{"id":"a-Slint","tags":[${tag("math rock")}]}]}"""
+            else groups(row("New One", "Slint", ""))
+        }
+        val record = listOf("Slint" to "New One")
+        val known = lookup.of(record, byAct = false)["slint|new one"]
+        assertEquals(emptyList<String>() to "New One", known?.tags to known?.title)
+        assertEquals(1, asked.size)
+        assertEquals(listOf("math rock"), lookup.of(record)["slint|new one"]?.tags)
+    }
+
+    @Test
     fun `another act's record of the same name is not the one`() {
         val theirs = groups(row("Cult", "Static-X", tag("industrial metal")))
         val known = lookup { theirs }.of(listOf("To Die For" to "Cult"))
@@ -78,11 +105,11 @@ class GenreLookupTest {
 
     @Test
     fun `a host that does not answer is not asked about the rest`() {
-        val many = (1..50).map { "Act $it" to "Album $it" }
+        val many = (1..100).map { "Act $it" to "Album $it" }
         assertTrue(lookup { throw java.io.IOException("HTTP 503") }.of(many).isEmpty())
         assertEquals(1, asked.size)
         asked.clear()
-        assertEquals("nobody has them on file, which is an answer", 50, lookup { groups() }.of(many).size)
+        assertEquals("nobody has them on file, which is an answer", 100, lookup { groups() }.of(many).size)
         assertEquals(3, asked.size)
     }
 

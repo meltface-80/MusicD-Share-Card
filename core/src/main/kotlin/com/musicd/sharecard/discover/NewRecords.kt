@@ -2,8 +2,10 @@ package com.musicd.sharecard.discover
 
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.meta.Deezer
 import com.musicd.sharecard.meta.Similar
+import com.musicd.sharecard.meta.TtlCache
 
 /** What has just come out, or has just been written about, from each place that says so. */
 internal class NewRecords(
@@ -14,17 +16,30 @@ internal class NewRecords(
     private val today: () -> String
 ) {
 
+    /** The window is the same for everybody, and a good deal to send and to read. */
+    private val window = TtlCache<String, List<FreshReleases.Release>>(WINDOW_TTL_MS, 1)
+
     /**
      * New albums by the acts in [heard] and by acts like them. ListenBrainz sends the whole
      * window at once, so matching it here is far cheaper than asking about each act.
      */
     fun byActsLike(heard: List<PlayHistory.Heard>): List<NewMusic.Pick> {
-        val url = "$LISTENBRAINZ/1/explore/fresh-releases/?release_date=${today()}" +
-            "&days=$WINDOW_DAYS&past=true&future=false"
+        var releases = emptyList<FreshReleases.Release>()
+        var seeds = emptyList<NewMusic.Seed>()
+        atOnce(listOf({ releases = releases() }, { seeds = seedsFrom(heard) })).forEach { it.getOrThrow() }
+        return albumsOf("listenbrainz") { refused -> FreshReleases.by(seeds, releases, refused) }
+    }
+
+    private fun releases(): List<FreshReleases.Release> {
+        val day = today()
+        window.peek(day)?.let { return it }
+        val url = "$LISTENBRAINZ/1/explore/fresh-releases/?release_date=$day&days=$WINDOW_DAYS&past=true&future=false"
         val body = fetch.text(url)
             ?: run { notes.note("listenbrainz: no answer"); return emptyList() }
-        val seeds = seedsFrom(heard)
-        return albumsOf("listenbrainz") { refused -> FreshReleases.parse(body, seeds, refused) }
+        return runCatching { FreshReleases.read(body) }
+            .onFailure { notes.note("listenbrainz: unreadable answer (${it.javaClass.simpleName})") }
+            .getOrDefault(emptyList())
+            .also { if (it.isNotEmpty()) window.put(day, it) }
     }
 
     /** What the press has been reviewing. */
@@ -79,12 +94,12 @@ internal class NewRecords(
             notes.note("seeds -> ${it.size} act(s) played; no similar-artist lookup wired in")
         }
         var widened = 0
-        for (act in played.take(SEED_ACTS)) {
-            // The history holds no MusicBrainz id, so in practice Deezer answers this.
-            val like = runCatching { engine.forArtist(act.artist, null) }
-                .onFailure { notes.note("similar(${act.artist}): ${it.javaClass.simpleName}") }
-                .getOrDefault(emptyList())
-            for (other in like.take(LIKE_EACH)) {
+        // The history holds no MusicBrainz id, so in practice Deezer answers this.
+        val asked = played.take(SEED_ACTS)
+        val like = atOnce(asked.map { act -> { engine.forArtist(act.artist, null) } })
+        for ((act, found) in asked.zip(like)) {
+            found.onFailure { notes.note("similar(${act.artist}): ${it.javaClass.simpleName}") }
+            for (other in found.getOrDefault(emptyList()).take(LIKE_EACH)) {
                 if (other.name.isBlank()) continue
                 val seed = NewMusic.Seed(other.name, act.artist, false)
                 if (seeds.putIfAbsent(Normalize.act(other.name), seed) == null) widened++
@@ -99,6 +114,9 @@ internal class NewRecords(
 
         /** How far back "new" reaches: enough for somebody who looks once a fortnight. */
         const val WINDOW_DAYS = 21
+
+        /** It grows by the hour at most. */
+        const val WINDOW_TTL_MS = 60L * 60_000L
 
         /** How many recently played acts are widened into acts like them, and into how many. */
         const val SEED_ACTS = 8

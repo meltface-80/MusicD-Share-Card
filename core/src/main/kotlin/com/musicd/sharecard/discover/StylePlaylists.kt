@@ -2,6 +2,7 @@ package com.musicd.sharecard.discover
 
 import com.musicd.sharecard.genre.Genres
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.library.recordKey
 import com.musicd.sharecard.meta.Deezer
 import com.musicd.sharecard.meta.TtlCache
@@ -37,7 +38,8 @@ internal class StylePlaylists(private val fetch: (String) -> String?, private va
             .sortedByDescending { Genres.fold(it.str("title")) == Genres.fold(name) }
             .take(READ)
         if (decade != null && found.isEmpty()) return of(style)
-        val lists = found.mapNotNull { rowsOf("playlist/${it.optLong("id")}/tracks?limit=$TRACKS") }
+        val lists = atOnce(found.map { { rowsOf("playlist/${it.optLong("id")}/tracks?limit=$TRACKS") } })
+            .mapNotNull { it.getOrNull() }
         val filed = count(lists)
         note("playlists($name) -> ${lists.size} read, ${filed.size} records")
         if (filed.isNotEmpty()) shelf.put(name, filed)

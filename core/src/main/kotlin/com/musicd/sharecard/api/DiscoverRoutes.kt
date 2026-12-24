@@ -28,7 +28,9 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
         val focus = Focus.parse(
             request.param("with"), request.param("without"), request.param("from"), request.param("to")
         )
-        val screen = runCatching { engine.screen(focus) }
+        // How many records the page has already: it is answered when there are more, or no more to come.
+        val have = request.param("have")?.toIntOrNull() ?: NewMusic.ALL
+        val screen = runCatching { engine.screen(focus, have = have) }
             .onFailure { Log.w(API_TAG, "could not find new music: ${it.message}") }
             .getOrDefault(NewMusic.Screen(emptyList(), whole = false))
         return Json.obj(
@@ -47,7 +49,7 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
                             .putOrNull("readAtName", it.readAtName)
                     }
                 )
-            ).putOrNull("notice", if (screen.whole) null else NOT_WHOLE)
+            ).put("more", screen.more).putOrNull("notice", if (screen.whole) null else NOT_WHOLE)
         )
     }
 

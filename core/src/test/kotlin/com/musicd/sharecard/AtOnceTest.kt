@@ -1,5 +1,6 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.library.asTheyCome
 import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.library.interleave
 import com.musicd.sharecard.meta.RateGate
@@ -26,6 +27,28 @@ class AtOnceTest {
         assertEquals(listOf("one", null, "three"), answers.map { it.getOrNull() })
         assertTrue(answers[1].exceptionOrNull() is NoClassDefFoundError)
         assertTrue(atOnce(emptyList<() -> String>()).isEmpty())
+    }
+
+    @Test
+    fun `answers are handed over as they come, the first of them together`() {
+        val late = CountDownLatch(1)
+        val come = ArrayList<List<Pair<Int, String?>>>()
+        val jobs = listOf(
+            { late.await(5, TimeUnit.SECONDS); "slow" }, { Thread.sleep(50); "quick" }, { error("no") }, { "at once" }
+        )
+        asTheyCome(jobs, gatherMs = 400) { some ->
+            come += some.map { (at, answer) -> at to answer.getOrNull() }
+            late.countDown()
+        }
+        assertEquals(listOf(listOf(1 to "quick", 2 to null, 3 to "at once"), listOf(0 to "slow")), come)
+        asTheyCome(emptyList<() -> String>(), gatherMs = 400) { error("there is nothing to hand over") }
+    }
+
+    @Test
+    fun `nobody is waited for when all are there`() {
+        val from = System.nanoTime()
+        asTheyCome(listOf({ 1 }, { 2 }), gatherMs = 20_000) { assertEquals(2, it.size) }
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from) < 10_000)
     }
 
     @Test

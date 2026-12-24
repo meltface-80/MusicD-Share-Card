@@ -8,7 +8,7 @@ import org.junit.Test
 /** What people keep in playlists named after a style. The rows have the fields Deezer's do. */
 class StylePlaylistsTest {
 
-    private val asked = ArrayList<String>()
+    private val asked = java.util.Collections.synchronizedList(ArrayList<String>())
     private val lists = mapOf(
         1 to listOf(track("Slowdive", "Souvlaki", "Alison"), track("Wisp", "If Not Winter", "Sword")),
         2 to listOf(

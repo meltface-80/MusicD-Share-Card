@@ -3,8 +3,7 @@ package com.musicd.sharecard.discover
 import com.musicd.sharecard.genre.Focus
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
-import com.musicd.sharecard.library.atOnce
-import com.musicd.sharecard.library.interleave
+import com.musicd.sharecard.library.asTheyCome
 import com.musicd.sharecard.library.recordKey
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.RecordFacts
@@ -14,6 +13,7 @@ import okhttp3.OkHttpClient
 import java.time.LocalDate
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 /**
  * The Discover screen: more of what the card suggests, new and old, a few from each place.
@@ -24,8 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger
  *  4. New albums of those genres, whoever made them ([GenreLookup]).
  *  5. What the press has just reviewed ([Editorial]).
  *
- * They take turns, so none of them can fill the screen. With a [Focus] every one of them is
- * kept to it. Only albums are shown, and only names, sleeves and links: nobody's writing.
+ * They take turns, so none of them can fill the screen ([Shares]). Some answer at once and others
+ * take ten seconds, so it is shown while it is being filled ([Filling]). With a [Focus] every one
+ * of them is kept to it. Only albums are shown, and only names, sleeves and links: nobody's writing.
  */
 class NewMusic(
     http: OkHttpClient,
@@ -38,9 +39,9 @@ class NewMusic(
     /** What kind of music a record is. Null leaves records without a genre. */
     private val genres: GenreLookup? = null,
     /** Finds records like the ones played. Null leaves them out. */
-    private val alike: Alike? = null,
+    alike: Alike? = null,
     /** What is known of a record that was played, or null when nobody answers. */
-    private val facts: (PlayHistory.Heard) -> RecordFacts? = { null },
+    facts: (PlayHistory.Heard) -> RecordFacts? = { null },
     /** Where sleeves are kept across a restart. */
     store: CacheStore = CacheStore.NONE,
     /** For the tests: an answer without a request, and a fixed date. */
@@ -71,52 +72,81 @@ class NewMusic(
         val readAtName: String? = null,
         /** Whether [art] is known to be the record's own sleeve. */
         val ownCover: Boolean = false
-    )
+    ) {
+        internal val key: String get() = recordKey(artist, album)
 
-    /** What Discover shows. [whole] is false when a genre could not be asked about. */
-    data class Screen(val picks: List<Pick>, val whole: Boolean = true)
+        /** Named as the record itself. The day an edition of it came out is not its date. */
+        internal fun plainlyNamed(): Pick {
+            val name = Normalize.albumName(album)
+            return if (name == album.trim()) this else copy(album = name, released = "")
+        }
+    }
+
+    /**
+     * What Discover shows. [whole] is false when a genre could not be asked about, and there is
+     * [more] to come while it is being filled.
+     */
+    data class Screen(val picks: List<Pick>, val whole: Boolean = true, val more: Boolean = false)
 
     private val notes = AttemptLog(MAX_NOTES, TAG)
     private val fetch = NotedFetch(http, userAgent, fetchText, notes::note)
     private val sleeves = Sleeves(store, fetch::text, notes::note)
-    private val new = NewRecords(fetch, editorial, similar, notes, today)
-    private val catalogue = genres?.let { Catalogue(StylePlaylists(fetch::text, notes::note), it) }
+    private val places = Places(
+        NewRecords(fetch, editorial, similar, notes, today), alike, genres,
+        genres?.let { Catalogue(StylePlaylists(fetch::text, notes::note), it) }, facts, notes
+    )
 
     /** What was on the screen when Refresh was pressed. It makes way for what was not. */
     private val seen = Collections.synchronizedSet(HashSet<String>())
     private val onScreen = Collections.synchronizedSet(HashSet<String>())
     private val refreshes = AtomicInteger()
 
-    /** The finished screen, in memory only: it is a this-week question. */
+    /** The finished screens, in memory only: it is a this-week question. */
     private val cache = TtlCache<String, Screen>(SCREEN_TTL_MS, SCREENS)
+
+    /** The screens being filled, and what came of the last one that could not be finished. */
+    private val fillings = HashMap<String, Filling>()
 
     /**
      * The screen, remembered. The key is the acts that have been played, so playing
      * something new rebuilds it at once rather than when the hour is up.
+     *
+     * It is answered as soon as it holds more than [have] records, and whoever has those asks
+     * again for the rest while there is [Screen.more].
      */
-    fun screen(focus: Focus = Focus.NONE, limit: Int = WANTED): Screen {
+    fun screen(focus: Focus = Focus.NONE, limit: Int = WANTED, have: Int = ALL): Screen {
         val heard = history.recent()
         val key = screenKey(heard, focus, limit)
-        cache.peek(key)?.let { return it }
-        val look = Look(focus, heard)
-        // A host that did not answer has not said there is nothing in a genre.
-        return Screen(compute(heard, look, limit), look.answered).also { if (it.whole) cache.put(key, it) }
+        val screen = cache.peek(key) ?: fillingOf(key, isFollowUp = have in 1 until ALL) { mine ->
+            fill(mine, key, limit, look(focus, heard))
+        }.after(have, PATIENCE_MS)
+        onScreen += screen.picks.map { it.key }
+        return screen
     }
 
-    /** One filling of the screen, and whether every genre asked about was answered. */
-    private inner class Look(val focus: Focus, heard: List<PlayHistory.Heard>) {
-        @Volatile var answered = true
-        private val played = heard.map { Normalize.act(it.artist) }.toSet()
-
-        /** False when the years asked for are over, and what has just come out cannot be from them. */
-        val wantsNew = focus.years.admit(today())
-
-        fun isPlayed(artist: String) = Normalize.act(artist) in played
+    private fun look(focus: Focus, heard: List<PlayHistory.Heard>): Look {
+        val day = LocalDate.parse(today())
+        // The day moves it on as well as Refresh, so tomorrow is not today again.
+        val turn = day.toEpochDay().toInt() + refreshes.get()
+        return Look(focus, heard, day, turn, synchronized(seen) { seen.toSet() })
     }
+
+    /** The one that is going on, or a new one. Only who has a part of one is told how it ended. */
+    private fun fillingOf(key: String, isFollowUp: Boolean, fill: (Filling) -> Unit): Filling =
+        synchronized(fillings) {
+            fillings[key]?.takeIf { isFollowUp || !it.isOver } ?: Filling().also { mine ->
+                fillings.values.removeAll(Filling::isOver)
+                fillings[key] = mine
+                thread(isDaemon = true, name = "discover") { fill(mine) }
+            }
+        }
 
     /** Makes the next look a fresh one, for Refresh. The sleeves are kept. */
     fun forget() {
-        cache.clear()
+        synchronized(fillings) {
+            cache.clear()
+            fillings.clear()
+        }
         editorial?.forget()
         if (seen.size > SEEN) seen.clear()
         seen += onScreen
@@ -132,106 +162,40 @@ class NewMusic(
 
     // ---------------------------------------------------------- the screen
 
-    private fun compute(heard: List<PlayHistory.Heard>, look: Look, limit: Int): List<Pick> {
-        val places = listOf(
-            "new by acts like yours" to { if (look.wantsNew) inFocus(new.byActsLike(heard), look) else emptyList() },
-            "like what you played" to { likeWhatWasPlayed(heard, look) },
-            "of the genres chosen" to { fromCatalogue(look) },
-            "new in the genres chosen" to { fromGenres(look, GENRE_DAYS) },
-            "reviewed lately" to { inFocus(new.reviewed(), look) }
-        )
-        // Each is on another host, or waits its turn there, so they are asked together.
-        val found = atOnce(places.map { it.second }, places.size).map { place ->
-            place.onFailure { notes.note("a place failed: $it") }.getOrDefault(emptyList())
+    private fun fill(filling: Filling, key: String, limit: Int, look: Look) {
+        runCatching { fill(filling, limit, look) }.onFailure {
+            look.answered = false
+            notes.note("the screen could not be finished: $it")
         }
-        notes.note(places.zip(found).joinToString { (place, picks) -> "${place.first}: ${picks.size}" })
-        val out = LinkedHashMap<String, Pick>()
-        fill(out, interleave(found.map { picks -> picks.sortedBy { keyOf(plainlyNamed(it)) in seen } }), limit)
-        if (out.size < limit) fill(out, fromGenres(look, GENRE_DAYS_AT_MOST), limit)
-        if (out.size < limit && look.wantsNew) {
-            val added = fill(out, inFocus(new.forEverybody(), look), limit)
-            notes.note("deezer -> $added new this week")
+        synchronized(fillings) {
+            val screen = filling.finish(look.answered)
+            // Refresh may have thrown it away, and then it is not what is shown next.
+            if (screen.whole && fillings.remove(key, filling)) cache.put(key, screen)
         }
-        onScreen += out.keys
-        return sleeves.on(out.values.toList())
     }
 
-    /** Named as the record itself. The day an edition of it came out is not its date. */
-    private fun plainlyNamed(pick: Pick): Pick {
-        val name = Normalize.albumName(pick.album)
-        return if (name == pick.album.trim()) pick else pick.copy(album = name, released = "")
-    }
+    private fun fill(filling: Filling, limit: Int, look: Look) {
+        val shares = Shares(limit, Places.NAMES.size, look.seen)
+        fun show() = filling.show(sleeves.on(shares.next()))
+        val catalogued = places.catalogued(look)
 
-    /** The [picks] whose genre the focus lets in. */
-    private fun inFocus(picks: List<Pick>, look: Look): List<Pick> {
-        val focus = look.focus
-        if (focus.isEmpty || picks.isEmpty()) return picks
-        val known = genres?.of(picks.map { it.artist to it.album }).orEmpty()
-        if (picks.any { keyOf(it) !in known }) look.answered = false
-        return picks.filter { focus.admits(known[keyOf(it)]?.tags.orEmpty()) }
-            .filter { focus.years.admit(known[keyOf(it)]?.released ?: plainlyNamed(it).released) }
-            .also { notes.note("focus ${focus.key} -> ${it.size} of ${picks.size} kept") }
-    }
-
-    /** Adds [picks] until there are [limit], one to an act, and answers how many were new. */
-    private fun fill(out: LinkedHashMap<String, Pick>, picks: List<Pick>, limit: Int): Int {
-        val before = out.size
-        val shown = out.values.map { Normalize.act(it.artist) }.toMutableSet()
-        for (pick in picks.map(::plainlyNamed)) {
-            if (out.size >= limit) break
-            if (shown.add(Normalize.act(pick.artist))) out[keyOf(pick)] = pick
-        }
-        return out.size - before
-    }
-
-    private fun keyOf(pick: Pick) = recordKey(pick.artist, pick.album)
-
-    // ---------------------------------------------------------- the places
-
-    /** More of what the card suggests, for each of the last few records in turn. */
-    private fun likeWhatWasPlayed(heard: List<PlayHistory.Heard>, look: Look): List<Pick> {
-        val engine = alike ?: return emptyList()
-        val lists = heard.filter { it.album.isNotBlank() }.take(ALIKE_TO).map { played ->
-            engine.to(played.album, played.artist) { facts(played) }.mapNotNull { record ->
-                val fits = look.focus.isEmpty ||
-                    look.focus.admits(record.tags) && look.focus.years.admit(record.released)
-                val album = record.album?.takeIf { fits && !look.isPlayed(record.artist) } ?: return@mapNotNull null
-                val why = "Similar to ${played.artist}"
-                Pick(record.artist, album, record.released.orEmpty(), art = null, why = why, heard = false)
+        asTheyCome(places.first(look, catalogued), GATHER_MS) { some ->
+            for ((place, found) in some) {
+                found.onFailure { notes.note("${Places.NAMES[place]} failed: $it") }
+                shares.add(place, found.getOrDefault(emptyList()).map { it.plainlyNamed() })
             }
+            notes.note(some.joinToString { (place, found) -> "${Places.NAMES[place]}: ${found.getOrNull()?.size}" })
+            show()
         }
-        return interleave(lists)
-    }
-
-    private fun fromCatalogue(look: Look): List<Pick> {
-        val shelf = catalogue?.picks(
-            look.focus,
-            // The day moves it on as well as Refresh, so tomorrow is not today again.
-            turn = LocalDate.parse(today()).toEpochDay().toInt() + refreshes.get(),
-            year = LocalDate.parse(today()).year,
-            skip = { look.isPlayed(it.artist) },
-            last = { recordKey(it.artist, it.album) in seen }
-        ) ?: return emptyList()
-        if (!shelf.whole) look.answered = false
-        return shelf.picks
-    }
-
-    /** New albums of the genres asked for, whoever made them. */
-    private fun fromGenres(look: Look, days: Long): List<Pick> {
-        val focus = look.focus
-        val lookup = genres ?: return emptyList()
-        if (focus.with.isEmpty() || !look.wantsNew) return emptyList()
-        val now = LocalDate.parse(today())
-        return runCatching { lookup.newAlbums(focus, now.minusDays(days).toString(), now.toString()) }
-            .onFailure {
-                look.answered = false
-                notes.note("genre search: no answer (${it.message})")
-            }
-            .getOrDefault(emptyList())
-            .map {
-                val why = "New in ${focus.nameFor(it.tags)}"
-                Pick(it.artist, it.album, it.released, art = null, why = why, heard = false)
-            }
+        val further = places.further(look, catalogued).iterator()
+        while (!shares.isFull && further.hasNext()) {
+            val (place, picks) = further.next()
+            notes.note("further ${Places.NAMES[place]}: ${picks.size}")
+            shares.add(place, picks.map { it.plainlyNamed() })
+            show()
+        }
+        shares.addSeen()
+        show()
     }
 
     companion object {
@@ -241,13 +205,6 @@ class NewMusic(
         /** How many screens are remembered, so that going between bookmarks is quick. */
         private const val SCREENS = 12
 
-        /** How far back a genre is searched: the second only when all the rest is not enough. */
-        private const val GENRE_DAYS = 60L
-        private const val GENRE_DAYS_AT_MOST = 180L
-
-        /** How many of the records played last are followed up. Each is a question or two. */
-        private const val ALIKE_TO = 3
-
         /** How many records are remembered as seen before all of them may come back. */
         private const val SEEN = 600
 
@@ -256,6 +213,15 @@ class NewMusic(
 
         /** How many of the leading picks may be by acts already played. */
         const val MAX_SAME_ACT = 4
+
+        /** Asks for all of the screen, however long that takes. */
+        const val ALL = Int.MAX_VALUE
+
+        /** How long the quick places are waited for, so that the screen begins with some of each. */
+        private const val GATHER_MS = 600L
+
+        /** How long an answer is held back for want of anything new to say. */
+        private const val PATIENCE_MS = 25_000L
 
         /** How long a screenful stays true. The feeds behind it are hourly. */
         const val SCREEN_TTL_MS = 60L * 60_000L
