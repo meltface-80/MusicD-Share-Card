@@ -2071,9 +2071,14 @@ was simply not there, however carefully the DIDL was parsed.
   GitHub itself says to it is only known from a real publish.
 - **1.0.30 MERGED AND NOTHING BUILT IT, AND THERE WAS NO OTHER WAY IN.** No Build
   run and no Pages run either, so it was GitHub not starting them rather than
-  anything in this workflow, while a run started by hand worked every time. The
-  publish step accepted a push and nothing else, so main carried a version that
-  reached nobody. It takes `workflow_dispatch` on the default branch now.
+  anything in this workflow, while a run started by hand worked every time. THE
+  REPOSITORY HAD BEEN MADE PRIVATE, and the first push after it was public again
+  started a build within seconds. That is two observations and not a proven
+  cause, but look at the visibility first if it happens again. A private
+  repository also takes its Pages site down, and the app cannot read the
+  manifest from one at all. The publish step accepted a push and nothing else,
+  so main carried a version that reached nobody. It takes `workflow_dispatch` on
+  the default branch now.
   **THE BRACKETS ARE THE GATE**: `&&` binds tighter than `||`, so without them a
   push to ANY branch publishes, which is the conflict two entries up.
   `check-publish.sh` refuses it unbracketed.
