@@ -21,8 +21,8 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [412, 915]]) 
     await fits("settings");
     for (const row of ["services", "app", "reviews", "zones", "webhooks", "updates"]) {
       await page.click("#settings-" + row);
-      await page.waitForSelector("#set-back, #wh-back");
-      await page.waitForFunction(() => !document.querySelector(".spinner"));
+      // The menu stays up until the next screen has what it needs, and has a button of the same name.
+      await page.waitForFunction(() => !document.querySelector(".spinner, #settings-updates"));
       await fits(row);
       await page.click("#set-back, #wh-back");
     }
