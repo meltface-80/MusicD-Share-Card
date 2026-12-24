@@ -88,7 +88,7 @@ class DeviceAudioTest {
      * Photographed from a real phone: App info with no three dots on it, sent
      * by somebody who had followed the path. The refusal is what makes the menu
      * exist, and the toggle that has to be tapped to get one looks disabled.
-     * Both halves are said, here and on the page's own steps.
+     * The page says both as well; see PageContractTest.
      */
     @Test
     fun `a missing menu is explained by the refusal that makes it appear`() {
@@ -96,10 +96,6 @@ class DeviceAudioTest {
         assertTrue(report, report.contains("only once Android has refused"))
         assertTrue(report, report.contains("greyed out"))
 
-        val page = java.io.File("../app/src/main/assets/web/app.js").readText()
-        val steps = page.substringAfter("function showGrant(").substringBefore("function openGrant(")
-        assertTrue("the steps must say why there may be no menu", steps.contains("only after it has refused"))
-        assertTrue("and that a greyed out switch is still the one to tap", steps.contains("greyed out"))
     }
 
     @Test

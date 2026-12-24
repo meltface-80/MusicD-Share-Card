@@ -6,16 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The broadcast framing, checked against bytes assembled by hand.
- *
- * No Lyrion server is reachable from here and no packet was captured, so this
- * pins the framing as DOCUMENTED rather than as observed. If the real thing
- * differs, these bytes are the place to correct it — which is the whole reason
- * the parse is a pure function with the socket somewhere else.
+ * The broadcast framing, checked against bytes assembled by hand from the
+ * documentation.
  */
 class LmsDiscoveryTest {
 
-    /** 'E', then each tag with a real length and value. */
+    /** 'E', then each tag with its length and value. */
     private fun reply(vararg fields: Pair<String, String>): ByteArray {
         val out = ArrayList<Byte>()
         out += 'E'.code.toByte()
@@ -35,7 +31,7 @@ class LmsDiscoveryTest {
         assertTrue(text, text.contains("JSON"))
         assertTrue(text, text.contains("NAME"))
         assertTrue(text, text.contains("VERS"))
-        // A request declares a zero length for every tag it asks about.
+        // Every tag asked about is sent with a length of zero.
         assertEquals(1 + 3 * 5, request.size)
     }
 
@@ -45,15 +41,14 @@ class LmsDiscoveryTest {
             reply("NAME" to "attic", "JSON" to "9002", "VERS" to "9.0.0")
         )
         assertEquals("attic", fields["NAME"])
-        // Not assumed to be 9000: a server moved off the default is still found.
+        // A server moved off port 9000 is still found.
         assertEquals("9002", fields["JSON"])
         assertEquals("9.0.0", fields["VERS"])
     }
 
     @Test
     fun `anything that is not a reply is ignored`() {
-        // Our own broadcast comes back on some networks, and a stray packet on
-        // 3483 is a Squeezebox talking to its server rather than to us.
+        // Some networks hand our own broadcast back.
         assertTrue(LmsDiscovery.parseReply(ByteArray(0)).isEmpty())
         assertTrue(LmsDiscovery.parseReply("eNAME".toByteArray()).isEmpty())
     }
@@ -61,7 +56,7 @@ class LmsDiscoveryTest {
     @Test
     fun `a truncated packet keeps the fields that did parse`() {
         val whole = reply("JSON" to "9000", "NAME" to "attic")
-        // Cut inside the NAME value: the port before it is still worth having.
+        // Cut inside the NAME value.
         val cut = whole.copyOf(whole.size - 3)
         val fields = LmsDiscovery.parseReply(cut)
         assertEquals("9000", fields["JSON"])

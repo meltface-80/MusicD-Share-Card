@@ -15,33 +15,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * WHAT A DLNA RENDERER IS PLAYING, ASKED THE WAY SONOS HAS ALWAYS ASKED.
+ * What a DLNA renderer is playing. `GetPositionInfo` describes the track and
+ * `GetMediaInfo` the transport as a whole, and some renderers fill in only the
+ * second.
  *
- * Reported from the field: Spotify Connect to a WiiM Pro Plus draws a card
- * and Qobuz Connect to the SAME BOX draws nothing at all. One renderer, one
- * code path, two services — so the difference cannot be the source and has to
- * be the reply.
- *
- * `GetPositionInfo` describes the TRACK on the transport; `GetMediaInfo`
- * describes what the transport as a whole is playing. [SonosSource] has asked
- * the second whenever the first came back short since the first release —
- * radio and line-in put the station's name there and nowhere else — and
- * `UpnpSource` never asked it at all. A renderer answering "PLAYING" with an
- * empty TrackMetaData was therefore read as describing nothing and dropped,
- * with the record sitting in the reply this app declined to fetch.
- *
- * DRIVEN THROUGH A REAL HTTP SERVER, like [LmsQueueTest] and for its reason:
- * the SOAP envelope this app builds is the likeliest thing to be wrong against
- * real hardware, and a stubbed client would never look at it. What is NOT
- * verified is the WiiM itself — no such box is reachable from here, which is
- * why `UpnpSource.diagnostics` now prints both replies verbatim. Treat the
- * first real /api/debug as the verification.
+ * Driven through a real HTTP server, so the SOAP this app builds is exercised
+ * too. The device's side of it is written from the documentation.
  */
 class UpnpTransportTest {
 
     private val server = MockWebServer()
 
-    /** Which AVTransport actions the app actually sent. */
+    /** Which AVTransport actions the app sent. */
     private val asked = mutableListOf<String>()
 
     private var state = "PLAYING"
@@ -126,14 +111,10 @@ class UpnpTransportTest {
         discover = { listOf(server.url("/description.xml").toString()) }
     )
 
-    // --------------------------------------------------- the reported bug
+    // ------------------------------------------------------ what is playing
 
     @Test
     fun `a renderer that describes the record only on its transport still makes a card`() {
-        // The shape the bug report points at: the box says PLAYING, its
-        // TrackMetaData is the sentinel for "nothing loaded", and what it is
-        // actually playing is on the transport. Before GetMediaInfo was asked
-        // this answered null and the card said nothing was playing.
         trackMeta = "NOT_IMPLEMENTED"
         mediaMeta = didl("Nightmares", "Christine and the Queens", "Redcar")
         val playing = source().nowPlaying(null)
@@ -145,8 +126,6 @@ class UpnpTransportTest {
 
     @Test
     fun `the transport fills only the gaps the track left`() {
-        // Field by field, never one record or the other: the track's own title
-        // survives and the transport supplies the album it did not carry.
         trackMeta = didl("Nightmares", "", "")
         mediaMeta = didl("Redcar", "Christine and the Queens", "Redcar")
         val playing = source().nowPlaying(null)
@@ -158,7 +137,6 @@ class UpnpTransportTest {
 
     @Test
     fun `a renderer that described the record fully is not asked twice`() {
-        // The second round trip is a cost paid only where it buys something.
         trackMeta = didl("Nightmares", "Christine and the Queens", "Redcar")
         source().nowPlaying(null)
 
@@ -168,8 +146,6 @@ class UpnpTransportTest {
 
     @Test
     fun `a renderer with nothing on either reply still describes nothing`() {
-        // The fix must not turn silence into a blank card, which is the one
-        // thing worse than saying nothing is playing.
         state = "STOPPED"
         trackMeta = "NOT_IMPLEMENTED"
         mediaMeta = "NOT_IMPLEMENTED"
@@ -179,9 +155,6 @@ class UpnpTransportTest {
 
     @Test
     fun `a station announcing Artist - Title is the only metadata some streams send`() {
-        // Read by SonosSource since the beginning and thrown away here, which
-        // is the same omission as GetMediaInfo one field over: the DIDL parser
-        // has always produced this and only one of the two sources read it.
         trackMeta = """
             <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"
                        xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/">
@@ -199,10 +172,7 @@ class UpnpTransportTest {
 
     @Test
     fun `the diagnostics carry both replies verbatim`() {
-        // No WiiM is reachable from here, so this section IS the verification
-        // of everything above it — and it has to show the reply the parse made
-        // nothing of, or it reports this app's reading rather than the device's
-        // words. Same argument as RoonBrowse.attempts carrying reply.toString().
+        // The device's own words, not this app's reading of them.
         trackMeta = "NOT_IMPLEMENTED"
         mediaMeta = didl("Nightmares", "Christine and the Queens", "Redcar")
         val lines = source().diagnostics().joinToString("\n")

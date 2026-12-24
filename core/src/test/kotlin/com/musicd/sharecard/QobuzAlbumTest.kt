@@ -7,23 +7,10 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * Picking the Qobuz album id out of Qobuz's own search results.
+ * Finding a record's id in Qobuz's own search results, and what is made of that id.
  *
- * WHY THIS EXISTS AT ALL. Shipping [com.musicd.sharecard.meta.StreamingLinks]
- * on its own gave Qobuz a search link, which lands on the download store's
- * search page and never opens the app — reported from the field as "opened the
- * Qobuz Download website". There is no search route on the host the Qobuz app
- * claims; only /album/<id>. So an id is the only thing that works, and this is
- * the part that finds one.
- *
- * The markup below is the real shape: www.qobuz.com files every album under
- * /<store>/album/<album-slug>-<artist-slug>/<id>, and lists each hit twice —
- * once on the art, once on the title. The ids and slugs are the real ones, and
- * the "Mezzanine" page really does return the remixes album alongside the
- * record.
- *
- * NO NETWORK HERE. [QobuzAlbum.pick] is the whole decision; the fetch around it
- * is four lines of OkHttp shared with Pitchfork.
+ * The links, slugs and ids are real ones. Qobuz lists every hit twice, once on the art
+ * and once on the title, and "Mezzanine" really does bring up the remixes as well.
  */
 class QobuzAlbumTest {
 
@@ -44,11 +31,6 @@ class QobuzAlbumTest {
         assertEquals("0724384559953", qobuz.pick(html, "us-en", "Massive Attack", "Mezzanine"))
     }
 
-    /**
-     * The remixes album sorts first often enough to matter, and it starts with
-     * the album slug and names the artist — so a first-hit rule would open the
-     * wrong record. The exact slug wins wherever it appears in the results.
-     */
     @Test
     fun `an exact match beats a near one that came first`() {
         val html = results(
@@ -64,13 +46,7 @@ class QobuzAlbumTest {
         assertEquals("xx4tt0fxk187e", qobuz.pick(html, "us-en", "Kiwi Jr.", "Blowin' Up"))
     }
 
-    /**
-     * Qobuz's own slugging cannot be reproduced by rule, and this is the proof:
-     * it DROPS the full stops in "m.A.A.d" to make "maad", where it turns the
-     * slash in "AC/DC" into a separator. Anything that treats punctuation
-     * consistently gets one of the two wrong, so both sides are compared on
-     * letters and digits alone. These slugs are Qobuz's real ones.
-     */
+    // Qobuz drops the stops in "m.A.A.d" and makes a gap of the slash in "AC/DC".
     @Test
     fun `Qobuz's own punctuation rules do not agree with each other`() {
         assertEquals(
@@ -89,41 +65,29 @@ class QobuzAlbumTest {
         )
     }
 
-    /** Accents fold through the app's one folding rule, as everywhere else. */
     @Test
     fun `an accent does not stop a match`() {
         assertEquals("abc123", qobuz.pick(results("post-bjork" to "abc123"), "us-en", "Björk", "Post"))
     }
 
-    /**
-     * No exact slug, but a remaster of the right record by the right artist —
-     * take it, because that is the album, catalogued under a longer name.
-     */
     @Test
     fun `a remaster of the right record is still the right record`() {
         val html = results("kid-a-remastered-radiohead" to "0634904078263")
         assertEquals("0634904078263", qobuz.pick(html, "us-en", "Radiohead", "Kid A"))
     }
 
-    /**
-     * THE ONE THAT MATTERS. Qobuz answers a query it cannot place with its
-     * nearest guess rather than with nothing, so taking the first result on
-     * trust opens a record nobody asked for. No match must mean no link — the
-     * page then keeps the search, which is honest about not knowing.
-     */
+    // Qobuz answers a query it cannot place with its nearest guess, not with nothing.
     @Test
     fun `a nearest guess is not a match`() {
         val html = results("the-non-existent-first-album-the-urinals" to "jhfliwagsry1p")
         assertNull(qobuz.pick(html, "us-en", "Zzzz", "Nonexistent Album Xyzzy"))
     }
 
-    /** Right album, wrong artist: a covers record, a re-recording, a namesake. */
     @Test
     fun `the right title by the wrong artist is not a match`() {
         assertNull(qobuz.pick(results("mezzanine-someone-else" to "999"), "us-en", "Massive Attack", "Mezzanine"))
     }
 
-    /** A results page from another storefront is not this storefront's. */
     @Test
     fun `another storefront's link is ignored`() {
         val html = results("mezzanine-massive-attack" to "0724384559953")
@@ -136,12 +100,7 @@ class QobuzAlbumTest {
         assertNull(qobuz.pick(results("x-y" to "1"), "us-en", "Massive Attack", "  "))
     }
 
-    /**
-     * The host is not interchangeable: open.qobuz.com is the one both platforms
-     * hand to the Qobuz app, and /album/<id> is the route it answers.
-     * www.qobuz.com — where the search link goes — is the download store, and
-     * that is what shipped in 0.15.0 and opened a web page.
-     */
+    // This is the host the Qobuz app claims; www.qobuz.com is the download store.
     @Test
     fun `the deep link points at the host the app claims`() {
         assertEquals("https://open.qobuz.com/album/", QobuzAlbum.OPEN)
@@ -149,11 +108,6 @@ class QobuzAlbumTest {
 
     // ------------------------------------------------- the app's own scheme
 
-    /**
-     * open.qobuz.com's own page does not use its https link when it detects a
-     * phone — it goes to qobuzapp://album/<id>. That is the app's front door,
-     * and the https link is the web fallback around it.
-     */
     @Test
     fun `an album link also has the app's own scheme`() {
         assertEquals(
@@ -166,13 +120,7 @@ class QobuzAlbumTest {
         )
     }
 
-    /**
-     * THE OTHER ONE THAT MATTERS. What comes back from here is handed to
-     * startActivity, so it may only ever be built out of an id this app
-     * resolved for itself. Another host, another path, a second path segment,
-     * or anything that could carry an instruction of its own — a query, a
-     * fragment, an @ — is not a Qobuz album link and gets no scheme.
-     */
+    // The result is handed to startActivity, so it may only be made from an album id.
     @Test
     fun `nothing but our own album link gets turned into an intent`() {
         for (bad in listOf(
@@ -193,13 +141,7 @@ class QobuzAlbumTest {
         }
     }
 
-    /**
-     * The intent is addressed to the Qobuz app, not left to whoever claims the
-     * scheme. That is the shape open.qobuz.com's own page emits —
-     * `intent://album/<id>#Intent;scheme=qobuzapp;package=com.qobuz.music;…` —
-     * and on Android the https link without it opens the app on its Home
-     * screen with the album dropped, which is what was reported.
-     */
+    // Without the app named, Android opens it on its Home screen and drops the album.
     @Test
     fun `the app the scheme is meant for is named`() {
         assertEquals("com.qobuz.music", QobuzAlbum.APP_PACKAGE)

@@ -1,4 +1,8 @@
+Manrope (manrope-*.woff2)
 Copyright 2018 The Manrope Project Authors (https://github.com/sharanda/manrope)
+
+Young Serif (young-serif.woff2)
+Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

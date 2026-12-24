@@ -1,0 +1,19 @@
+{
+  "name": "musicd-share-card-tools",
+  "private": true,
+  "type": "module",
+  "description": "The checks for the page and the tools. The app itself is built with Gradle.",
+  "scripts": {
+    "tools": "npm ci --prefix tools/lint --no-audit --no-fund",
+    "lines": "node tools/quality/file-length.js",
+    "lint": "tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js --max-warnings 0 app/src/main/assets/web/js tools test",
+    "typecheck": "tools/lint/node_modules/.bin/tsc -p tools/lint/tsconfig.json",
+    "css": "node tools/check-css.js",
+    "contrast": "node tools/check-sharecard.js",
+    "gates": "npm run -s lines && npm run -s lint && npm run -s typecheck && npm run -s css && npm run -s contrast",
+    "test": "node --test \"test/**/*.test.js\"",
+    "kotlin": "./gradlew detekt :core:test -Psharecard.coreOnly=true",
+    "release": "python3 tools/check-icons.py && sh tools/check-publish.sh && sh tools/check-release.sh && sh tools/check-uploads.sh",
+    "check": "npm run -s gates && npm run -s release && npm test && npm run -s kotlin"
+  }
+}

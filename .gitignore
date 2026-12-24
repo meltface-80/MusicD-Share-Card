@@ -9,3 +9,6 @@ node_modules/
 
 # tools/check-icons.py imports make-icons.py by path.
 tools/__pycache__/
+
+# Copies of the repository that helpers work in.
+.claude/worktrees/

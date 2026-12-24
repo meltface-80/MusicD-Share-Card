@@ -4,6 +4,7 @@ plugins {
 
 kotlin {
     compilerOptions {
+        allWarningsAsErrors.set(true)
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
@@ -33,36 +34,17 @@ dependencies {
 }
 
 tasks.test {
-    testLogging { events("passed", "failed", "skipped") }
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1)
+    // The lookups wait between requests out of politeness. RateGateTest covers that.
+    systemProperty("sharecard.unpaced", "true")
 
-    /*
-     * THE SCANNED FILES ARE TEST INPUTS, and without this line they are not.
-     *
-     * Five tests here read source files from outside :core and assert things
-     * about them — FilePickerContractTest, ParserHardeningTest, JsonSafeTest,
-     * PageRefreshTest, DiagnosticsDrawnTest. They exist because the failures
-     * they catch cannot be reproduced on a JVM: there is no WebView, no
-     * browser and no Android runtime here.
-     *
-     * Gradle does not know they read anything. So editing app.js or
-     * MainActivity.kt and running :core:test left the task UP-TO-DATE and the
-     * scans simply did not run — green, having checked nothing. That was found
-     * by breaking one on purpose and watching it pass, which is the only reason
-     * it is not still true.
-     */
+    // Some tests read the page and the Android half as text. Gradle does not see
+    // that, and would skip them as up to date after a change to what they read.
     inputs.files(
-        // HTML AND CSS ARE IN THE LIST NOW. SettingsDrawnTest reads index.html
-        // and style.css to check the settings button is in the header and the
-        // dot it replaced is gone — and a scan Gradle does not track is a scan
-        // that reports UP-TO-DATE having looked at nothing, which is the exact
-        // way these tests lied once before.
         fileTree("$rootDir/app/src/main/assets/web") {
-            include("**/*.js", "**/*.html", "**/*.css")
+            include("**/*.js", "**/*.html", "**/*.css", "**/*.json")
         },
-        fileTree("$rootDir/app/src/main/java") { include("**/*.kt") },
-        // RoonAppTest reads this one: a package missing from <queries> is
-        // answered "not installed" on a phone that has it.
-        file("$rootDir/app/src/main/AndroidManifest.xml")
+        fileTree("$rootDir/app/src/main") { include("**/*.kt", "**/*.xml") }
     ).withPropertyName("scannedSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

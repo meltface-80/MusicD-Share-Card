@@ -1,11 +1,9 @@
 #!/bin/sh
-# DOES EVERY PUBLISHED VERSION GET A TAG, ONCE, WITH THE RIGHT APK ON IT.
+# Whether every published version gets a tag, once, with the right APK on it.
 #
-# tools/tag-release.sh is run by CI and nowhere else, and what it makes is
-# public the moment it is made. So it is driven here through each case against
-# a throwaway repository, with a stand-in for `gh` that records what it was
-# asked to do. The stand-in cannot say whether GitHub would accept it: the first
-# real publish is the verification of that half.
+# What tools/tag-release.sh makes is public the moment it is made, so each case is
+# driven here against a throwaway repository and a stand-in for `gh`. What GitHub
+# itself says is only known from a real publish.
 set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)

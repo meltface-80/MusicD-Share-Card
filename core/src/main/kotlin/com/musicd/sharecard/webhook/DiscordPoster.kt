@@ -1,25 +1,19 @@
 package com.musicd.sharecard.webhook
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.log.HttpTrace
+import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
- * Posting a card to a Discord webhook.
+ * Posts a card to a Discord webhook.
  *
- * THE SERVER POSTS, NOT THE PAGE, and that is a decision rather than an
- * accident. Posting from the browser would mean handing the webhook URL to
- * every device that opens the page — so the secret would travel to a phone, a
- * tablet and anything else that ever loaded the card, and live in each of their
- * caches. Keeping the post server-side means the URL is typed once and never
- * leaves.
- *
- * It also sidesteps the question of whether Discord would allow the request
- * cross-origin at all, which is not a thing to find out in the field.
+ * The server posts and not the page, so the URL, which is a credential, is typed
+ * once and never travels to the devices that open the page.
  */
 class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
 
@@ -27,17 +21,8 @@ class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
     data class Outcome(val ok: Boolean, val status: Int, val detail: String)
 
     /**
-     * Send [png] to [webhook].
-     *
-     * THE CARD AND NOTHING ELSE. This used to put the album and artist in the
-     * message's `content`, so Discord drew a line of text above the picture —
-     * and that line says exactly what the card says, in worse type, on top of
-     * the thing it is describing. The card is the message.
-     *
-     * Discord takes the picture as a multipart file part. `payload_json`
-     * carries everything else, and is used rather than plain form fields
-     * because it is the form Discord documents and the one that keeps working
-     * when a field needs to become an object.
+     * Sends [png] to [webhook] and nothing else: a caption would only repeat what
+     * the card says.
      */
     fun post(webhook: Webhook, png: ByteArray): Outcome {
         if (png.isEmpty()) return Outcome(false, 0, "There is no card to post yet.")
@@ -46,20 +31,14 @@ class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
         }
 
         val fields = ArrayList<String>(3)
-        // The name and picture Discord shows on the message. This is as close
-        // to "posted by me" as a webhook is allowed to get: Discord still tags
-        // every webhook message APP, deliberately, so a reader can tell a
-        // person from an integration. Omitted entirely when unset, so the
-        // webhook's own settings in Discord still apply.
+        // Left out when unset, so the webhook's own settings in Discord apply.
         if (webhook.username.isNotEmpty()) {
             fields += "\"username\":" + quote(webhook.username)
         }
         if (webhook.avatarUrl.isNotEmpty()) {
             fields += "\"avatar_url\":" + quote(webhook.avatarUrl)
         }
-        // Kept even with no text to ping from: nothing here may notify a
-        // server, and a field that is added later must not be the thing that
-        // discovers this was missing.
+        // Nothing here may notify a server, whatever text is added later.
         fields += "\"allowed_mentions\":{\"parse\":[]}"
         val payload = fields.joinToString(",", "{", "}")
 
@@ -80,8 +59,7 @@ class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
         return try {
             http.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
-                // Discord answers 204 with no body on success, and 200 with the
-                // message when ?wait=true. Both are fine.
+                // Success is 204 with no body, or 200 with the message.
                 if (response.isSuccessful) {
                     Log.i(TAG, "posted to ${webhook.name} (${response.code})")
                     Outcome(true, response.code, "Posted to ${webhook.name}.")
@@ -97,23 +75,12 @@ class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
     }
 
     /**
-     * Give the webhook a picture, from a photo rather than a URL.
+     * Gives the webhook a picture from a photo.
      *
-     * WHY THIS IS A PATCH AND NOT `avatar_url`. Discord fetches `avatar_url`
-     * from ITS OWN servers, so a picture this app is hosting on somebody's home
-     * network is invisible to it — it would silently fall back to the default
-     * avatar, which is exactly the kind of failure that looks like a bug in
-     * this app. And a photo on a phone has no public URL at all, so that route
-     * cannot work for the thing people actually want to use.
-     *
-     * Editing the webhook instead hands Discord the bytes. It stores them on
-     * its own CDN and uses them for every message afterwards, so nothing has to
-     * stay reachable and nothing has to be re-sent.
-     *
-     * [dataUri] must be a `data:image/...;base64,` string — the form Discord
-     * documents for this field. The page produces it from a chosen photo, and
-     * scales it down on the way: 128px is what Discord wants, and a phone
-     * camera produces something several thousand pixels wide.
+     * Discord fetches an `avatar_url` from its own servers, where a picture on a
+     * home network is invisible, so the webhook is edited with the bytes instead.
+     * [dataUri] is the `data:image/...;base64,` string the page made from a photo
+     * it scaled down.
      */
     fun setAvatar(webhook: Webhook, dataUri: String, name: String = ""): Outcome {
         if (!dataUri.startsWith("data:image/")) {
@@ -152,12 +119,7 @@ class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
         }
     }
 
-    /**
-     * Turn Discord's status into something worth reading.
-     *
-     * A raw "404" tells somebody nothing; "that webhook has been deleted" tells
-     * them exactly what to do about it.
-     */
+    /** Discord's status, as something the reader can act on. */
     private fun explain(status: Int, body: String): String = when (status) {
         401, 403 -> "Discord refused that webhook. It may have been revoked."
         404 -> "That webhook no longer exists in Discord — remove it here and add it again."
@@ -190,15 +152,10 @@ class DiscordPoster(private val http: OkHttpClient = webhookHttpClient()) {
         val JSON = "application/json".toMediaType()
         const val USER_AGENT = "MusicDShareCard (https://github.com/meltface-80/MusicD-Share-Card)"
 
-        /** Discord's own limit for a webhook attachment on a free server. */
+        /** Discord's own limit for an attachment on a free server. */
         const val MAX_BYTES = 8 * 1024 * 1024
 
-        /**
-         * A 128px avatar is a few tens of kilobytes once base64'd. Generous for
-         * that and far below anything Discord would refuse, so a phone photo
-         * that was never scaled down is caught here rather than as an opaque
-         * 400 from Discord.
-         */
+        /** Generous for a scaled-down avatar; catches a photo that never was. */
         const val MAX_AVATAR_CHARS = 400_000
     }
 }
@@ -209,4 +166,5 @@ fun webhookHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .writeTimeout(30, TimeUnit.SECONDS)
     .readTimeout(20, TimeUnit.SECONDS)
     .callTimeout(60, TimeUnit.SECONDS)
+    .addInterceptor(HttpTrace("Discord"))
     .build()

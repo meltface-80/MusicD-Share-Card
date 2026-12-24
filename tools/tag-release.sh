@@ -1,32 +1,16 @@
 #!/bin/sh
-# GIVE THE VERSION MAIN IS OFFERING ITS OWN TAG AND RELEASE.
+# Gives the version the default branch is offering its own tag and release. Run
+# by CI after dist/ is committed.
 #
-# Run by the publish job once dist/ is committed. Asked for as "this needs to
-# create release tags for newer versions": until now a release existed only if
-# somebody pushed a tag by hand, and nobody ever had.
+# Everything is read back from that branch and not from the build that is running,
+# so the APK on the release is the one the app downloads, and a release that
+# failed halfway is made by the next run. Its text is that version's section of
+# CHANGELOG.md.
 #
-# WHAT IS PUBLISHED IS WHAT IS TAGGED. Everything here is read back off the
-# default branch rather than taken from the build that is running: the version,
-# the APK, and the commit that published it. So the file on the release is byte
-# for byte the one the app downloads, with the hash the manifest names, and what
-# it says about itself is that version's section of CHANGELOG.md.
-#
-# THE TAG IS ON THE "PUBLISH" COMMIT, NOT ON THE ONE IT WAS BUILT FROM, and that
-# is GitHub's rule rather than a preference. A release may not be created on a
-# commit that changes a workflow file unless a branch or a tag already points at
-# it, and once the publish commit is on top of a merge nothing points at the
-# merge. The very change that added this script would have been refused. The
-# publish commit touches dist/ and two pages, never a workflow, and it is the
-# source of that version with its own files and links beside it. The notes say
-# which commit was compiled.
+# The tag goes on the commit that published, not the one it was built from: GitHub
+# refuses a release on a commit that changes a workflow, unless a branch or a tag
+# is already there.
 # https://github.blog/changelog/2023-11-02-github-actions-enforcing-workflow-scope-when-creating-a-release
-#
-# IT ASKS WHETHER THE RELEASE IS THERE, NOT WHETHER THIS RUN PUBLISHED. Every
-# push to main lands here and nearly all of them change no version. And a
-# release that failed halfway is made by the next run instead of being lost.
-#
-# Only versions from here on. The older ones have no tag and are not invented:
-# their files are in git's history, and a tag dated today says otherwise.
 #
 # Needs GITHUB_REPOSITORY, GITHUB_REF_NAME and a gh that may write contents.
 set -eu

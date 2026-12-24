@@ -9,11 +9,8 @@ import java.net.InetAddress
 import java.net.Inet4Address
 
 /**
- * Which addresses the multicast-free fallback will knock on.
- *
- * The arithmetic here decides both whether the scan finds the speakers and
- * whether it is a reasonable thing to do at all — a wrong prefix turns a
- * 254-address sweep into 65,000 connects from a phone.
+ * Which addresses are tried when multicast finds nothing. A wrong prefix would
+ * turn a sweep of 254 addresses into one of 65,000.
  */
 class SubnetScanTest {
 
@@ -40,8 +37,6 @@ class SubnetScanTest {
 
     @Test
     fun `a range bigger than a home network is refused rather than attempted`() {
-        // A /16 is 65,000 connects. That is not discovery, it is a denial of
-        // service against the user's own network.
         assertTrue(subnet("172.16.4.9", 16).addresses().isEmpty())
         assertTrue(subnet("10.0.0.1", 8).addresses().isEmpty())
     }
@@ -54,8 +49,7 @@ class SubnetScanTest {
 
     @Test
     fun `the octets are computed unsigned`() {
-        // A byte above 127 is negative in Kotlin, and a sign-extended octet
-        // turns 192.168.200.x into nonsense.
+        // A byte above 127 is negative in Kotlin.
         val addresses = subnet("192.168.200.40", 24).addresses()
         assertTrue(addresses.contains("192.168.200.1"))
         assertTrue(addresses.contains("192.168.200.254"))

@@ -7,17 +7,10 @@ import com.musicd.sharecard.source.ZoneRef
 import java.net.URI
 
 /**
- * Roon, as a source of cards.
+ * Roon as a source of cards.
  *
- * THIS IS WHY THE ABSTRACTION EXISTS. Roon streaming to a Sonos speaker hands
- * it a session id — "Roon" followed by 32 hex characters — where the title
- * should be, and no artist, no album and no cover at all. Read through the
- * speaker the record is simply not there. Asked directly, Roon knows exactly
- * what it is playing, because it is the thing playing it.
- *
- * `now_playing.three_line` is the shape that matters: line1 is the track,
- * line2 the artist, line3 the ALBUM. The two_line and one_line variants fold
- * those together, which is why [NowPlaying.parse] prefers three.
+ * Roon is asked itself because a speaker it plays to does not know the record: a Sonos
+ * is given a session id where the title should be, and no album, artist or cover.
  */
 class RoonSource(private val client: RoonClient) : Source {
 
@@ -42,8 +35,6 @@ class RoonSource(private val client: RoonClient) : Source {
         val zone = if (zoneId != null) {
             client.zone(zoneId) ?: return null
         } else {
-            // Roon holds the whole household in memory, so picking the playing
-            // one costs nothing — unlike a speaker, which has to be asked.
             client.zones().firstOrNull { it.isPlaying }
                 ?: client.zones().firstOrNull { it.nowPlaying != null }
                 ?: return null
@@ -57,9 +48,6 @@ class RoonSource(private val client: RoonClient) : Source {
             source = name,
             zoneId = ZoneRef.idFor(name, zone.zoneId),
             zoneName = zone.displayName,
-            // three_line puts the album on line3 and the artist on line2. Read
-            // in the wrong order this produces a card headed with a track name,
-            // which looks almost right and is not.
             album = np.line3,
             artist = np.line2,
             track = np.line1,
@@ -69,20 +57,17 @@ class RoonSource(private val client: RoonClient) : Source {
                 "stopped" -> PlayState.STOPPED
                 else -> PlayState.UNKNOWN
             },
-            // Roon knows what a live stream is and reports it as a record
-            // anyway; there is no separate flag worth inventing here.
+            // Roon reports a live stream as a record, with nothing to tell them apart.
             isStream = false,
             artUrl = np.imageKey?.let { client.imageUrl(it) }.orEmpty()
         )
     }
 
     /**
-     * What the user has to do about Roon, in one sentence, or nothing.
+     * What the user has to do about Roon, in one sentence.
      *
-     * EVERY stage that is not PAIRED gets a line. Only AWAITING_APPROVAL did at
-     * first, which meant a Core that was never found, or one that refused the
-     * registration, said nothing at all — and "Roon is not working" with no
-     * explanation is exactly the position this app kept putting people in.
+     * It speaks only when a Core is really there. Most people do not run Roon, and must
+     * not be told that it is missing.
      */
     override fun notice(): String? = when (client.status.stage) {
         RoonStage.AWAITING_APPROVAL ->
@@ -90,20 +75,11 @@ class RoonSource(private val client: RoonClient) : Source {
                 "Extensions, then press refresh."
         RoonStage.ERROR ->
             "Roon: " + (client.status.detail ?: "not connected") + "."
-        // SILENT UNLESS A CORE IS ACTUALLY THERE. ABSENT means the network was
-        // asked and holds no Core, and most people running this app do not run
-        // Roon — "Looking for your Roon Core…" sat on their screen for ever,
-        // under a card that had worked perfectly, about a product they do not
-        // own. DISCOVERING and CONNECTING are moments in passing and need no
-        // commentary either.
         RoonStage.ABSENT, RoonStage.DISCOVERING, RoonStage.CONNECTING,
         RoonStage.IDLE, RoonStage.PAIRED -> null
     }
 
-    /**
-     * The Core's own address, so the art proxy will fetch from its image
-     * service and from nothing else on the network.
-     */
+    /** The Core's own address, so that the art proxy may fetch from it. */
     override fun artHosts(): Collection<String> =
         listOfNotNull(client.coreHost)
 

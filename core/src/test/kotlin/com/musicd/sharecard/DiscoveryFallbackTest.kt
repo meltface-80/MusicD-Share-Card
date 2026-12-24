@@ -8,13 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What happens when multicast does not work.
- *
- * This is not hypothetical: the first install of this app reported "No Sonos
- * players found" on a network full of speakers, because SSDP was the only way
- * it knew how to look. Mesh systems, guest VLANs and switches with client
- * isolation all drop multicast, and on those networks no amount of care in the
- * SSDP code helps.
+ * What happens when multicast does not work. Mesh systems, guest networks and
+ * switches with client isolation all drop it, so a scan stands behind it.
  */
 class DiscoveryFallbackTest {
 
@@ -61,8 +56,7 @@ class DiscoveryFallbackTest {
 
     @Test
     fun `the scan is NOT run when multicast already found a player`() {
-        // Hundreds of TCP connects where one datagram did the job is not a
-        // reasonable thing to do on every cold start.
+        // It is hundreds of connections where one datagram did the job.
         val (h, scans) = household(ssdp = listOf("10.0.0.1"), scan = listOf("10.0.0.1"))
         h.refresh()
         assertTrue("the scan should not have run: $scans", scans.isEmpty())
@@ -85,10 +79,8 @@ class DiscoveryFallbackTest {
 
     @Test
     fun `finding nothing at all is reported as unreachable, not as silence`() {
-        // The distinction that matters: "I cannot see your speakers" and "your
-        // speakers are not playing anything" are different problems, and
-        // reporting the second for the first sent the first round of debugging
-        // in the wrong direction.
+        // "I cannot see your speakers" and "nothing is playing" have different
+        // fixes.
         val (h, _) = household(ssdp = emptyList(), scan = emptyList())
         h.refresh()
         assertTrue(h.groups().isEmpty())

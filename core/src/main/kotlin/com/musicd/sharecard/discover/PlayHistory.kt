@@ -8,32 +8,13 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * What this app has actually made a card for.
+ * The acts this app has made a card for, which is what "based on your listening"
+ * means on the Discover screen.
  *
- * THE FOURTH THING IN THIS APP THAT WRITES TO DISK, and it was a decision
- * before it was a file. The other three are a pairing token, the webhook URLs
- * and the metadata cache; this one is a record of what somebody listened to,
- * which is a different kind of thing to keep and is why it is worth being
- * explicit about what it is for and what it is not.
- *
- * IT EXISTS BECAUSE "NEW MUSIC BASED ON YOUR LISTENING" NEEDS A SOURCE OF
- * TRUTH AND THIS APP HAD NONE. It drew a card and forgot. Offered a
- * ListenBrainz username instead, or keying off whatever is on screen right
- * now, the owner chose this: it needs no account, it works the same for Roon,
- * Sonos, Lyrion and UPnP, and it is the only one of the three where the words
- * mean what they say. The cost, stated rather than discovered: it starts
- * empty, so the screen it feeds is thin until the app has been used for a
- * while.
- *
- * WHAT IT HOLDS IS DELIBERATELY THIN. An artist, an album, and when it was
- * last seen. No track, no timestamps per play, no count of how many times —
- * none of that is needed to ask "what is new by acts this person hears", and
- * a record of what somebody played and when is worth more to a stranger than
- * a list of names. It is also capped: [LIMIT] acts, oldest dropped first.
- *
- * NOTHING ON THE NETWORK REACHES IT. The same rule the other three keep: no
- * route returns it, no route writes it, and the only caller is the card path
- * after the request that drew the card has already been answered.
+ * It holds as little as it can: an act, their last album and when it was seen. No
+ * tracks, no counts, no list of plays, because a record of what somebody listened
+ * to and when is private. No route returns it and none writes it; only the card
+ * path adds to it, after the card has been answered.
  */
 interface PlayHistory {
 
@@ -44,28 +25,16 @@ interface PlayHistory {
     fun recent(limit: Int = LIMIT): List<Heard>
 
     /**
-     * Remember a card that was drawn.
-     *
-     * FOLDED ON THE ARTIST, NOT ON THE PAIR. The question this feeds is "what
-     * is new by acts this person hears", so a household that plays six Bowie
-     * records should weigh as Bowie once and not crowd out everyone else — and
-     * the album is kept only so the screen can say why an act is in the list.
+     * Remember a card that was drawn. One entry per act, not per record, so that a
+     * house that plays six albums by one act does not crowd out everybody else.
      */
     fun remember(artist: String, album: String)
 
     companion object {
-        /**
-         * How many acts are kept.
-         *
-         * Enough that a household's taste is represented and few enough that
-         * the file stays small and a lookup over it stays cheap. Oldest out
-         * first, so an act nobody has played for months stops shaping the
-         * screen — which is the behaviour wanted from something called "based
-         * on your listening".
-         */
+        /** How many acts are kept. The one heard longest ago goes first. */
         const val LIMIT = 60
 
-        /** Remembers nothing, for tests and for a host with no storage. */
+        /** Kept in memory only, for the tests and for a host with no storage. */
         fun inMemory(): PlayHistory = object : PlayHistory {
             private val held = ArrayList<Heard>()
             override fun recent(limit: Int): List<Heard> =
@@ -76,11 +45,8 @@ interface PlayHistory {
         }
 
         /**
-         * Add or move-to-front, in place, and cap.
-         *
-         * Shared by both implementations so there is ONE rule for what
-         * "remember" means — the file store and the in-memory one falling out
-         * of step is how a test passes against behaviour the app does not have.
+         * Adds an act or moves them to the end, and drops the oldest over [LIMIT].
+         * Both implementations use it, so there is one meaning of "remember".
          */
         internal fun fold(into: MutableList<Heard>, artist: String, album: String, now: Long) {
             val act = artist.trim()
@@ -95,17 +61,9 @@ interface PlayHistory {
 }
 
 /**
- * [PlayHistory] as one small JSON file.
+ * [PlayHistory] as one small JSON file, held in memory after the first read.
  *
- * WRITTEN WHOLE AND ATOMICALLY, like the settings: beside and moved into
- * place, so a kill halfway through leaves the previous file rather than half
- * of this one. Held in memory after the first read because the screen asks for
- * it and the card path appends to it.
- *
- * A BAD FILE COSTS THE HISTORY, NEVER THE APP — the rule every store here
- * keeps. A file from a version that shaped it differently, or a half-written
- * one, means an empty history and a thin screen, which is visible and
- * recoverable, rather than a server that will not start.
+ * A file that cannot be read or written costs the history and never the app.
  */
 class FilePlayHistory(private val file: File) : PlayHistory {
 
@@ -122,8 +80,7 @@ class FilePlayHistory(private val file: File) : PlayHistory {
             val list = load()
             val before = list.toList()
             PlayHistory.fold(list, artist, album, System.currentTimeMillis())
-            // NOTHING CHANGED MEANS NOTHING IS WRITTEN. The same record playing
-            // through a page refresh must not rewrite the file every time.
+            // The same record drawn again, by a refresh, is not worth a write.
             if (before.size == list.size && before.lastOrNull()?.artist == list.lastOrNull()?.artist &&
                 before.lastOrNull()?.album == list.lastOrNull()?.album
             ) return
@@ -154,6 +111,7 @@ class FilePlayHistory(private val file: File) : PlayHistory {
         return list
     }
 
+    /** Written beside the file and moved into place, so a kill halfway leaves the old one. */
     private fun save(list: List<PlayHistory.Heard>) {
         try {
             file.parentFile?.mkdirs()
@@ -171,9 +129,7 @@ class FilePlayHistory(private val file: File) : PlayHistory {
                 tmp.delete()
             }
         } catch (t: Throwable) {
-            // It still applies for as long as this process lives; it simply
-            // will not survive a restart. Refusing here would take the card
-            // down with it, which is never the trade.
+            // What was heard still counts until the app restarts.
             Log.w(TAG, "could not write ${file.name}: $t")
         }
     }

@@ -1,0 +1,25 @@
+package com.musicd.sharecard.android
+
+import android.content.Context
+import com.musicd.sharecard.meta.FileCacheStore
+import com.musicd.sharecard.roon.FileTokenStore
+import com.musicd.sharecard.settings.FileSettingsStore
+import com.musicd.sharecard.webhook.FileWebhookStore
+import java.io.File
+
+/*
+ * Where the app's files are: its private storage, which no other app can read. What
+ * is in them, and what happens to a damaged one, is in `:core`.
+ */
+
+/** What the metadata lookups found. */
+class CacheFile(context: Context) : FileCacheStore(File(context.filesDir, "cache"))
+
+/** The token Roon gave when the extension was enabled. */
+class RoonTokenFile(context: Context) : FileTokenStore(File(context.filesDir, "roon.json"))
+
+/** Which services, reviews and rooms are switched on. */
+class SettingsFile(context: Context) : FileSettingsStore(File(context.filesDir, "settings.json"))
+
+/** Discord webhooks. Whoever has the address of one can post to its channel. */
+class WebhookFile(context: Context) : FileWebhookStore(File(context.filesDir, "webhooks.json"))

@@ -282,6 +282,41 @@ class UpdaterTest {
     }
 
     @Test
+    fun `the page is told how much has arrived`() {
+        val tls = Tls()
+        lateinit var server: okhttp3.mockwebserver.MockWebServer
+        val apk = ByteArray(1_000_000)
+        server = tls.server(dispatcher { request ->
+            if (request.path?.endsWith(".apk") == true) {
+                okhttp3.mockwebserver.MockResponse().setBody(okio.Buffer().write(apk))
+                    .throttleBody(200_000, 50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } else {
+                okhttp3.mockwebserver.MockResponse().setBody(
+                    manifest(url = server.url("/a.apk").toString()).put("sha256", JSONObject.NULL).toString()
+                )
+            }
+        })
+        val u = Updater(
+            tls.client(), "0.13.0", server.url("/latest.json").toString(),
+            Files.createTempDirectory("updater-progress").toFile(), {}
+        )
+        try {
+            u.check()
+            assertEquals(0, u.status().getInt("progress"))
+            val seen = mutableListOf<Int>()
+            val worker = Thread { u.apply { it.run() } }.apply { start() }
+            while (worker.isAlive) {
+                seen += u.status().getInt("progress")
+                Thread.sleep(5)
+            }
+            assertTrue("$seen", seen.any { it in 1..99 })
+            assertEquals("installing", u.status().getJSONObject("phase").getString("name"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `status is the shape the page reads`() {
         val s = updater("0.13.0").status()
         assertEquals("0.13.0", s.getString("current"))

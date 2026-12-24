@@ -1,18 +1,7 @@
 #!/bin/sh
-# A KEPT COPY MAY NEVER STOP THE THING IT IS A COPY OF.
-#
-# WHY THIS EXISTS. The account's artifact storage filled up and "Upload test
-# report" was refused, on a run whose every test and check had passed. That one
-# red step skipped the APK, because it needs the job the step was in, so a full
-# drawer somewhere else would have stopped every release until it emptied.
-#
-# Nothing here downloads an artifact. What is published is committed to dist/,
-# and what fails a build is a test. If a job is ever made to read one back, its
-# upload has to be allowed to fail and this should say so.
-#
-# The same rule as TtlCache, one layer out: a full disk, a permission that
-# changed underneath, every one of those has to end as "we did not remember that
-# one" and never as a failure of the work.
+# Whether a refused upload can fail a build. The account's artifact storage once
+# filled up, and a run that had passed everything went red and built no APK.
+# Nothing reads an artifact back, so every upload is allowed to fail.
 set -eu
 
 WORKFLOW="${1:-.github/workflows/build.yml}"

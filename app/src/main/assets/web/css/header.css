@@ -1,0 +1,112 @@
+/* The top bar, the line that offers an update, and the two tabs. */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    14px calc(16px + env(safe-area-inset-left));
+  background: var(--bg);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-family: var(--serif);
+  font-size: 18px;
+  letter-spacing: .01em;
+}
+
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.zone-wrap { min-width: 0; }
+
+/* A brass disc with a charcoal glyph, as Mandarin's buttons are. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.icon-btn svg { width: 19px; height: 19px; }
+.icon-btn:active { transform: scale(.95); }
+.icon-btn[disabled] { opacity: .6; }
+.icon-btn.spinning svg { animation: spin 900ms linear infinite; }
+
+.zone {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  max-width: 46vw;
+  padding: 8px 30px 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface-2) no-repeat right 11px center
+    url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23c9a45c' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));
+  border-top: 1px solid var(--edge);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+.update-text { flex: 1 1 12rem; min-width: 0; }
+.update-go {
+  flex: none;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.update-go:active { transform: scale(.97); }
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--edge);
+}
+.tab {
+  appearance: none;
+  padding: 11px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.on {
+  border-bottom-color: var(--accent);
+  color: var(--accent-text);
+}

@@ -10,17 +10,8 @@ import java.security.SecureRandom
 /**
  * Discord webhooks, kept in one JSON file.
  *
- * THE FILE HOLDS CREDENTIALS. It is in `filesDir`, private to the app and not on
- * shared storage — unlike `hosts.txt`, which is deliberately world-editable
- * because a speaker's IP address is not a secret — and it is written owner-only
- * as well.
- *
- * Nothing on the network can read it back: no route returns a URL, only the
- * mask. See [Webhook.masked].
- *
- * IT LIVES IN :core FOR THE TESTS — see
- * [com.musicd.sharecard.roon.FileTokenStore] for the same reasoning at more
- * length.
+ * The file holds credentials: it belongs in the app's private directory and is
+ * written owner-only. No route returns a URL, only [Webhook.masked].
  */
 open class FileWebhookStore(private val file: File) : WebhookStore {
 
@@ -39,8 +30,7 @@ open class FileWebhookStore(private val file: File) : WebhookStore {
         try {
             file.parentFile?.mkdirs()
             file.writeText(json.toString())
-            // Belt and braces on top of a private directory: no group or other
-            // access, in case the file was ever created differently.
+            // Owner only, in case the file was ever created differently.
             runCatching {
                 file.setReadable(false, false)
                 file.setReadable(true, true)
@@ -71,8 +61,7 @@ open class FileWebhookStore(private val file: File) : WebhookStore {
 
     override fun add(webhook: Webhook) {
         val json = read()
-        // Replace rather than duplicate: adding the same URL twice is somebody
-        // renaming it, not asking for two buttons that post to one channel.
+        // The same URL again is a rename, not a second button for one channel.
         val kept = all().filter { it.id != webhook.id } + webhook
         json.put("webhooks", rows(kept))
         write(json)
@@ -96,13 +85,7 @@ open class FileWebhookStore(private val file: File) : WebhookStore {
         }
     }
 
-    /**
-     * The PIN another device needs in order to add or remove a webhook.
-     *
-     * Six digits from SecureRandom, minted once and kept. Not derived from
-     * anything — a PIN computed from the device id or the install time is a PIN
-     * somebody else can compute.
-     */
+    /** Six random digits, minted once and kept. Never derived from anything. */
     override fun pin(): String {
         read().str("pin").takeIf { it.length == PIN_LENGTH }?.let { return it }
         val random = SecureRandom()

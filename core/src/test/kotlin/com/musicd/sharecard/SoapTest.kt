@@ -14,16 +14,9 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 /**
- * The SOAP exchange, against a server that answers like a player.
- *
- * Written after every player in a real household answered the scan on port 1400
- * and then refused to describe itself — a failure this code could report only
- * as "would not describe the household", which named no cause and pointed at no
- * fix. Each test here is one of the replies that produced that, and what the
- * user should be told about it.
- *
- * The shapes come from the UPnP-to-Sonos bridge, which is working code against
- * real Sonos hardware.
+ * The SOAP exchange, against a server that answers like a player. Each failure
+ * has to say what went wrong, because "would not describe the household" points
+ * at no fix.
  */
 class SoapTest {
 
@@ -101,9 +94,7 @@ class SoapTest {
 
     @Test
     fun `a UPnP fault on a 500 is reported with its error code, not as unreachable`() {
-        // This is the reply a player sends when it refuses an action, and
-        // treating the 500 as "not responding" throws away the only thing that
-        // says why.
+        // This is how a player refuses an action, and the code says why.
         server.enqueue(
             MockResponse().setResponseCode(500).setBody(
                 envelope(
@@ -125,12 +116,13 @@ class SoapTest {
 
     @Test
     fun `an unexpected wrapper name is still read`() {
-        // The bridge carries the comment "some devices answer with an
-        // unexpected wrapper name" — learned against real hardware. Insisting
-        // on an exact <action>Response turns a usable reply into a failure.
+        // Real devices are known to answer with other wrapper names.
         server.enqueue(
             MockResponse().setBody(
-                envelope("<u:GetZoneGroupStateResult xmlns:u=\"x\"><ZoneGroupState>ok</ZoneGroupState></u:GetZoneGroupStateResult>")
+                envelope(
+                    "<u:GetZoneGroupStateResult xmlns:u=\"x\"><ZoneGroupState>ok</ZoneGroupState>" +
+                        "</u:GetZoneGroupStateResult>"
+                )
             )
         )
         assertEquals("ok", call()["ZoneGroupState"])

@@ -101,7 +101,7 @@ class MusicBrainzYearTest {
         releaseGroups = theRecord
         releases = reissuesOnly
 
-        val answer = metadata().musicBrainzRelease("#1 Record", "Big Star")
+        val answer = metadata().musicBrainz.release("#1 Record", "Big Star")
 
         assertEquals(1972, answer.year)
         assertEquals("bs", answer.artistMbid)
@@ -110,7 +110,7 @@ class MusicBrainzYearTest {
     @Test
     fun `the release group is what gets asked for`() {
         releaseGroups = theRecord
-        metadata().musicBrainzRelease("#1 Record", "Big Star")
+        metadata().musicBrainz.release("#1 Record", "Big Star")
 
         assertTrue(
             "asked: $asked",
@@ -128,7 +128,7 @@ class MusicBrainzYearTest {
         releaseGroups = """{"release-groups":[]}"""
         releases = reissuesOnly
 
-        val answer = metadata().musicBrainzRelease("#1 Record", "Big Star")
+        val answer = metadata().musicBrainz.release("#1 Record", "Big Star")
 
         assertEquals(2003, answer.year)
         assertEquals("bs", answer.artistMbid)
@@ -152,7 +152,89 @@ class MusicBrainzYearTest {
         """.trimIndent()
         releases = """{"releases":[]}"""
 
-        assertNull(metadata().musicBrainzRelease("#1 Record", "Big Star").year)
+        assertNull(metadata().musicBrainz.release("#1 Record", "Big Star").year)
+    }
+
+    /**
+     * THE WHOLE DATE, NOT JUST ITS YEAR. MusicBrainz answers "1972-04-24" and
+     * the card has always known how to write "24 APR 1972"; the lookup between
+     * them kept the first four characters. Reported as the release date being
+     * missing.
+     */
+    @Test
+    fun `the day is kept, not only the year`() {
+        releaseGroups = theRecord
+        assertEquals("1972-04-24", metadata().musicBrainz.release("#1 Record", "Big Star").released)
+    }
+
+    /**
+     * A PRESSING'S DAY IS THE PRESSING'S. The fallback can still say which year,
+     * as it always has, but a day out of an arbitrary five reissues would be a
+     * precise answer to a question nobody asked.
+     */
+    @Test
+    fun `a pressing only ever answers with a year`() {
+        releases = reissuesOnly
+        assertEquals("2003", metadata().musicBrainz.release("#1 Record", "Big Star").released)
+    }
+
+    /**
+     * A title track is usually a single with the album's own name and a
+     * different day on it. Drawn as a year the two mostly agreed, so nobody
+     * could see which one had answered; drawn as a day they do not.
+     */
+    @Test
+    fun `the album's date is preferred over the single named after it`() {
+        fun group(type: String, date: String) =
+            "{\"score\":100,\"title\":\"Western Stars\",\"primary-type\":\"$type\"," +
+                "\"first-release-date\":\"$date\"," +
+                "\"artist-credit\":[{\"artist\":{\"id\":\"x\",\"name\":\"Bruce Springsteen\"}}]}"
+        releaseGroups = "{\"release-groups\":[" +
+            group("Single", "2019-05-17") + "," + group("Album", "2019-06-14") + "]}"
+        val lookup = metadata()
+        assertEquals("2019-06-14", lookup.musicBrainz.release("Western Stars", "Bruce Springsteen").released)
+
+        // Only a single: that is the record, and its date is the answer.
+        releaseGroups = "{\"release-groups\":[" + group("Single", "2019-05-17") + "]}"
+        assertEquals("2019-05-17", lookup.musicBrainz.release("Western Stars", "Bruce Springsteen").released)
+    }
+
+    /** And the record with exactly this name before a longer one that begins with it. */
+    @Test
+    fun `the record of this name is preferred over a longer one`() {
+        releaseGroups = """
+            {"release-groups":[
+              {"score":100,"title":"#1 Record / Radio City","primary-type":"Album",
+               "first-release-date":"1978-01-01"},
+              {"score":98,"title":"#1 Record","primary-type":"Album",
+               "first-release-date":"1972-04-24"}
+            ]}
+        """.trimIndent()
+        assertEquals("1972-04-24", metadata().musicBrainz.release("#1 Record", "Big Star").released)
+    }
+
+    /**
+     * Streaming services sell the remaster, and MusicBrainz files the record
+     * under its plain name, so asking with the brackets on finds no group.
+     */
+    @Test
+    fun `an edition is asked about as the record it is an edition of`() {
+        releaseGroups = theRecord
+        val answer = metadata().musicBrainz.release("#1 Record (Deluxe Edition)", "Big Star")
+        assertEquals("1972-04-24", answer.released)
+        assertTrue("asked: $asked", asked.none { it.contains("Deluxe") })
+    }
+
+    /** MusicBrainz knows some records only to the month or the year. */
+    @Test
+    fun `a date is kept exactly as precisely as it is known`() {
+        for ((raw, kept) in listOf(
+            "1972-04" to "1972-04", "1972" to "1972", "1972-13-01" to "1972",
+            "1972-04-31x" to "1972-04", "1972-00-00" to "1972"
+        )) {
+            releaseGroups = theRecord.replace("1972-04-24", raw)
+            assertEquals(raw, kept, metadata().musicBrainz.release("#1 Record", "Big Star").released)
+        }
     }
 
     /**
@@ -162,6 +244,6 @@ class MusicBrainzYearTest {
     @Test
     fun `a hash title still matches its spelled-out twin`() {
         releaseGroups = theRecord
-        assertEquals(1972, metadata().musicBrainzRelease("Number 1 Record", "Big Star").year)
+        assertEquals(1972, metadata().musicBrainz.release("Number 1 Record", "Big Star").year)
     }
 }

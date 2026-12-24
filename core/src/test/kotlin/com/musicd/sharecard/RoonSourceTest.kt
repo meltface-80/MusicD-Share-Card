@@ -9,16 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Reading Roon's zone feed.
- *
- * THIS IS THE WHOLE REASON ROON IS A SOURCE. Roon streaming to a Sonos speaker
- * hands it "Roon" + 32 hex characters where the title should be, no artist, no
- * album and no cover — a card made from the speaker's view of it is headed with
- * a hash. Asked directly, Roon has all four.
- *
- * `three_line` is the shape that matters and the order is easy to get wrong:
- * line1 is the TRACK, line2 the ARTIST, line3 the ALBUM. Read in the wrong
- * order it produces a card headed with a track name, which looks almost right.
+ * Reading Roon's zones. In `three_line` the first line is the track, the second the
+ * artist and the third the album.
  */
 class RoonSourceTest {
 
@@ -53,8 +45,6 @@ class RoonSourceTest {
 
     @Test
     fun `two_line is used when three_line is absent`() {
-        // Not every source gives Roon three lines; the parser falls back rather
-        // than reporting an empty now-playing.
         val json = JSONObject()
             .put("zone_id", "z").put("display_name", "Study").put("state", "playing")
             .put(

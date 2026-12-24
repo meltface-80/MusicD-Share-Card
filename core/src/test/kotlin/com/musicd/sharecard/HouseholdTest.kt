@@ -12,12 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Which room the card is about.
- *
- * This is the decision the whole app turns on — the user opens the page and
- * expects a card for whatever is playing, without naming a room — and it is
- * made from the transport state of every group at once. Driven here with
- * scripted players, because the alternative is four speakers and a stopwatch.
+ * Which room the card is about, worked out from what every group is doing.
+ * Driven with scripted players.
  */
 class HouseholdTest {
 
@@ -67,9 +63,7 @@ class HouseholdTest {
 
     @Test
     fun `a grouped room resolves to the coordinator that is actually playing`() {
-        // Asking for the Kitchen, which is grouped under the Living Room, must
-        // answer with the group rather than nothing: the music IS coming out
-        // of the kitchen, it just is not coordinated there.
+        // The music is coming out of the kitchen; it is coordinated elsewhere.
         val h = household()
         h.refresh()
         assertEquals("RINCON_A", h.group("RINCON_B")?.uid)
@@ -103,9 +97,6 @@ class HouseholdTest {
 
     @Test
     fun `a playing room beats the one the user picked but which has stopped`() {
-        // The app's purpose is a card for what is ON. Answering with an
-        // hour-old paused album because that room was chosen once is the wrong
-        // answer to the question being asked.
         val h = household()
         h.refresh()
         players["10.0.0.1"]!!.state = TransportState.STOPPED
@@ -128,7 +119,6 @@ class HouseholdTest {
 
         val state = h.nowPlaying(preferUid = "RINCON_A")
         assertEquals("Loveless", state!!.nowPlaying.album)
-        // One round trip to one speaker: the other rooms are never disturbed.
         assertTrue(
             "the other room should not have been asked: ${players["10.0.0.3"]!!.asked}",
             players["10.0.0.3"]!!.asked.isEmpty()
@@ -213,8 +203,7 @@ class HouseholdTest {
         val track = NowPlaying(track = "Drover", streamContent = "Bill Callahan - Drover")
         val media = NowPlaying(track = "BBC 6 Music", album = "", artUri = "/getaa?x=1")
         val merged = Didl.merge(track, media)
-        // The song's own title survives; the station supplies only what was
-        // missing. Taking one whole record or the other loses one of them.
+        // The station supplies only what the song's own metadata left out.
         assertEquals("Drover", merged.track)
         assertEquals("/getaa?x=1", merged.artUri)
         assertEquals("Bill Callahan - Drover", merged.streamContent)

@@ -2,10 +2,10 @@ package com.musicd.sharecard.meta
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.bool
-import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
 import org.json.JSONObject
 import java.io.File
 import java.net.URI
@@ -14,28 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * In-app updates: notice a newer APK, fetch it, hand it to Android to install.
+ * Updating from inside the app: notice a newer APK, fetch it, check it, and hand
+ * it to Android, which asks before it installs. An app cannot replace itself.
  *
- * Ported from MusicD Remote Lite, which does exactly this and has been doing it
- * since its 0.1.8 — the same manifest shape, the same phase machine, the same
- * split between what can be tested here and what needs a device.
- *
- * AN APP CANNOT REPLACE ITSELF. Only the system installer may, and it always
- * asks the user first. So "apply" here means download, verify, and then present
- * the install — everything up to the point where Android takes over.
- *
- * THE WHOLE THING RESTS ON STABLE SIGNING. Android refuses to install an APK
- * over one signed with a different certificate, and all it says is "App not
- * installed" — no reason, nothing in a log anybody will see. CI mints a fresh
- * debug key on every runner, so an unsigned-release build can never be updated
- * over. That is what the manifest's `signed` flag is for: when it is false this
- * refuses to start a download that could only ever end in that dialog, and says
- * why instead. See [State.blocked].
- *
- * The download and the install are separated by an [install] callback so that
- * everything except the Android intent is a plain JVM class with tests: the
- * version compare, the manifest parsing, the host check, the phase machine and
- * the digest check all run without a device.
+ * All of it rests on one signing key. Android refuses an APK signed with another
+ * and says only "App not installed", so a build the manifest calls unsigned is
+ * never downloaded, and the reason is given instead.
  */
 class Updater(
     private val http: OkHttpClient,
@@ -46,11 +30,7 @@ class Updater(
     private val install: (File) -> Unit
 ) {
 
-    /**
-     * What the page shows while this is running.
-     *
-     * The page matches on the wire names, so the two change together.
-     */
+    /** The page matches on [wire], so the two change together. */
     enum class Phase(val wire: String) {
         IDLE("idle"),
         CHECKING("checking"),
@@ -65,54 +45,43 @@ class Updater(
         val url: String,
         val sha256: String?,
         val notes: String?,
-        /**
-         * Whether CI signed this build with the release key.
-         *
-         * False means a throwaway debug key, which Android will not accept over
-         * an existing install however correct everything else is.
-         */
+        /** Whether it carries the release key, without which it cannot install over this one. */
         val signed: Boolean
     )
 
-    data class State(
+    private data class State(
         val phase: Phase = Phase.IDLE,
         val error: String? = null,
-        val latest: Release? = null
+        val latest: Release? = null,
+        /** How much of the download has arrived, in percent. */
+        val progress: Int = 0
     )
 
     private val state = AtomicReference(State())
     private val busy = AtomicBoolean(false)
 
-    /** Newer than what is running, and installable over it. */
     private fun isNewer(release: Release?): Boolean =
         release != null && compareVersions(release.version, currentVersion) > 0
 
-    /**
-     * Why an available update cannot be installed in place, or null.
-     *
-     * This is the one thing worth saying out loud rather than letting Android
-     * say "App not installed" and leaving somebody to work it out.
-     */
-    private fun blockedReason(release: Release?): String? = when {
-        release == null -> null
-        !release.signed ->
-            "This build isn't signed with a release key, so Android can't install " +
-                "it over the top — uninstall the app first, then install ${release.version}."
-        else -> null
-    }
+    /** Why an update that is there cannot be installed over this app, or null. */
+    private fun blockedReason(release: Release?): String? =
+        if (release == null || release.signed) null
+        else "This build isn't signed with a release key, so Android can't install " +
+            "it over the top — uninstall the app first, then install ${release.version}."
 
     fun status(): JSONObject {
         val s = state.get()
         val latest = s.latest
         return JSONObject()
+            .put("supported", true)
             .put("current", currentVersion)
             .put("available", isNewer(latest))
             .put("latest", latest?.version ?: JSONObject.NULL)
             .put("notes", latest?.notes ?: JSONObject.NULL)
             .put("url", latest?.url ?: JSONObject.NULL)
-            // False means "downloading it would end in App not installed".
             .put("installable", latest != null && latest.signed)
             .put("blocked", blockedReason(latest) ?: JSONObject.NULL)
+            .put("progress", s.progress)
             .put(
                 "phase", JSONObject()
                     .put("name", s.phase.wire)
@@ -120,39 +89,34 @@ class Updater(
             )
     }
 
-    /** Re-reads the manifest. Synchronous: the page asks, and reads the answer. */
+    /** Reads the manifest again, and answers with what it says. */
     fun check(): JSONObject {
-        val phase = state.get().phase
-        if (phase == Phase.DOWNLOADING || phase == Phase.AWAITING_INSTALL) return status()
+        // What is on its way must not be forgotten by somebody looking again.
+        if (busy.get()) return status()
         return accept(runCatching { fetchManifest() }.getOrNull())
     }
 
     /** What [check] does with whatever the manifest turned out to be. */
     internal fun accept(release: Release?): JSONObject {
+        Log.i(TAG, "running $currentVersion, published: ${release?.version ?: "could not be read"}")
         state.set(
-            if (release == null) State(Phase.ERROR, "Couldn't read the update manifest", null)
-            else State(Phase.IDLE, null, release)
+            if (release == null) State(Phase.ERROR, "Couldn't read the update manifest")
+            else State(latest = release)
         )
         return status()
     }
 
-    internal fun fetchManifest(): Release? {
+    private fun fetchManifest(): Release? {
         val body = get(manifestUrl) ?: return null
-        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
-        return parseManifest(json)
+        return runCatching { JSONObject(body) }.getOrNull()?.let(::parseManifest)
     }
 
     /**
-     * Read one manifest, and refuse anything this app should not fetch.
+     * Reads one manifest, and refuses one this app should not follow.
      *
-     * THE HOST CHECK IS THE POINT, not the https check. The URL in here names a
-     * file this app will download and hand to Android's installer, so a
-     * manifest that could point anywhere is a manifest that could install
-     * anything. It must name the same host the manifest itself came from.
-     *
-     * The app this was ported from carries a comment saying exactly that and
-     * then only checks the scheme — so a manifest served from GitHub could name
-     * an APK on any https host in the world. Fixed here rather than copied.
+     * Its address names a file that is handed to Android's installer, so it has to
+     * be on the host the manifest itself came from. One that could point anywhere
+     * could install anything.
      */
     internal fun parseManifest(json: JSONObject): Release? {
         val version = json.strOrNull("version") ?: return null
@@ -162,86 +126,46 @@ class Updater(
             Log.w(TAG, "manifest names a download on another host: $url")
             return null
         }
-        return Release(
-            version = version,
-            url = url,
-            sha256 = json.strOrNull("sha256"),
-            notes = json.strOrNull("notes"),
-            // Absent means "an older manifest that predates the flag", and the
-            // safe reading of that is unsigned.
-            signed = json.bool("signed")
-        )
+        // A manifest that does not say it is signed is taken as not signed.
+        return Release(version, url, json.strOrNull("sha256"), json.strOrNull("notes"), json.bool("signed"))
     }
 
     /**
-     * Download the newest APK and hand it to the installer.
-     *
-     * Returns immediately; the page polls [status]. One at a time — a second
-     * tap while a download runs must not start another writing the same file.
+     * Starts fetching the newest APK, and returns at once: the page asks [status]
+     * how it is going. A second tap while one is running starts nothing.
      */
     fun apply(runner: (Runnable) -> Unit): JSONObject {
-        val release = state.get().latest ?: run { check(); state.get().latest }
-        if (release == null) {
-            state.set(State(Phase.ERROR, "There is no update to install", null))
-            return status()
+        if (state.get().latest == null) check()
+        val release = state.get().latest
+        val refusal = when {
+            release == null -> "There is no update to install"
+            !isNewer(release) -> "This is already the newest version"
+            else -> blockedReason(release)
         }
-        if (!isNewer(release)) {
-            state.set(State(Phase.ERROR, "This is already the newest version", release))
-            return status()
+        if (release == null || refusal != null) {
+            fail(refusal.orEmpty(), release)
+        } else if (busy.compareAndSet(false, true)) {
+            state.set(State(Phase.DOWNLOADING, latest = release))
+            runner(Runnable { download(release) })
         }
-        blockedReason(release)?.let { why ->
-            // Refused here rather than after a two-megabyte download that ends
-            // in a dialog saying nothing.
-            state.set(State(Phase.ERROR, why, release))
-            return status()
-        }
-        if (!busy.compareAndSet(false, true)) return status()
-        state.set(State(Phase.DOWNLOADING, null, release))
-        runner(Runnable { download(release) })
         return status()
     }
 
     private fun download(release: Release) {
         try {
-            downloadDir.mkdirs()
-            // One file, replaced each time. A cache of every version ever
-            // offered would grow without bound on a device nobody ever opens
-            // the settings of.
-            downloadDir.listFiles()?.forEach { it.delete() }
-            val target = File(downloadDir, "update.apk")
-
-            http.newCall(Request.Builder().url(release.url).build()).execute().use { response ->
-                if (!response.isSuccessful) {
-                    fail("The download failed (HTTP ${response.code})", release)
-                    return
-                }
-                val body = response.body ?: run { fail("The download was empty", release); return }
-                if (body.contentLength() > MAX_BYTES) {
-                    fail("That download is far too large to be this app", release)
-                    return
-                }
-                target.outputStream().use { out -> body.byteStream().copyTo(out) }
+            Log.i(TAG, "downloading ${release.version} from ${release.url}")
+            val apk = fetch(release) ?: return
+            state.set(State(Phase.VERIFYING, latest = release))
+            if (release.sha256 != null && !sha256(apk).equals(release.sha256, ignoreCase = true)) {
+                apk.delete()
+                fail("The download didn't match its checksum", release)
+                return
             }
-
-            state.set(State(Phase.VERIFYING, null, release))
-            if (release.sha256 != null) {
-                val actual = sha256(target)
-                if (!actual.equals(release.sha256, ignoreCase = true)) {
-                    target.delete()
-                    fail("The download didn't match its checksum", release)
-                    return
-                }
-            }
-
-            // Android takes it from here: the system installer asks, and on
-            // confirmation this process is replaced. If the user declines,
-            // nothing happens and the phase stays where it is.
-            state.set(State(Phase.AWAITING_INSTALL, null, release))
-            install(target)
+            Log.i(TAG, "${apk.length()} bytes, as published; handing them to Android")
+            state.set(State(Phase.AWAITING_INSTALL, latest = release))
+            install(apk)
         } catch (e: Throwable) {
-            // Throwable, not Exception: this runs on a background thread and a
-            // class that fails to initialise throws an Error, which would kill
-            // it silently and leave the page on "downloading" for ever.
+            // Throwable: an Error here would leave the page downloading for ever.
             Log.w(TAG, "update failed", e)
             fail(e.message ?: "The update failed", release)
         } finally {
@@ -249,91 +173,95 @@ class Updater(
         }
     }
 
+    /** The APK on disk, or null having said why not. One file, replaced each time. */
+    private fun fetch(release: Release): File? {
+        downloadDir.mkdirs()
+        downloadDir.listFiles()?.forEach { it.delete() }
+        val target = File(downloadDir, "update.apk")
+        http.newCall(Request.Builder().url(release.url).build()).execute().use { response ->
+            val body = response.body
+            val problem = when {
+                !response.isSuccessful -> "The download failed (HTTP ${response.code})"
+                body == null -> "The download was empty"
+                body.contentLength() > MAX_BYTES -> "That download is far too large to be this app"
+                else -> null
+            }
+            if (problem != null || body == null) {
+                fail(problem.orEmpty(), release)
+                return null
+            }
+            save(body, target, release)
+        }
+        return target
+    }
+
+    private fun save(body: ResponseBody, target: File, release: Release) {
+        val total = body.contentLength()
+        var done = 0L
+        target.outputStream().use { out ->
+            body.byteStream().chunks { buffer, read ->
+                out.write(buffer, 0, read)
+                done += read
+                if (total > 0) {
+                    state.set(State(Phase.DOWNLOADING, latest = release, progress = (done * 100 / total).toInt()))
+                }
+            }
+        }
+    }
+
     private fun fail(message: String, release: Release?) {
+        Log.w(TAG, message)
         state.set(State(Phase.ERROR, message, release))
     }
 
-    // --------------------------------------------------------- what happened
-
-    /**
-     * WHY THE UPDATE BUTTON DID NOTHING, IN THE PLACE PEOPLE ARE TOLD TO LOOK.
-     *
-     * Reported as exactly that, and there was nowhere to read the answer. A
-     * failure sets [Phase.ERROR] with its reason, which the bar does draw, but
-     * only while the update is still offered and the page is still open. A fact
-     * that exists and cannot be reached is the complaint the version line at
-     * the foot of the settings menu was added to fix.
-     *
-     * THE DIRECTORY IS THE LINE WORTH HAVING. Every other write in this app is
-     * survivable, so one that is refused leaves the card, the page and
-     * discovery all working while the download alone fails, and nothing on the
-     * screen connects the two.
-     *
-     * IT IS A READ, and that is not a detail. `/api/debug` is a GET and no
-     * route in this app writes to disk; probing with a temporary file would
-     * break that rule for a diagnostic. [File.canWrite] is a permission check
-     * and nothing else, which is why the wording is "looks writable" rather
-     * than a promise.
-     */
     fun diagnostics(): List<String> = diagnostics { it.canWrite() }
 
     /**
-     * [writable] is injected for one reason: these tests run as ROOT here and
-     * as somebody else in CI, and root's [File.canWrite] is true whatever the
-     * mode says — so the branch that matters most could never be exercised by
-     * making a directory read-only. Same seam the sources take for a socket.
+     * How updating stands. The folder is the line worth having: everything else in
+     * the app works without being able to write, and only the download fails.
+     *
+     * [writable] is a parameter because these tests may run as root, who may write
+     * anywhere. It asks and does not try: making this report changes nothing.
      */
     internal fun diagnostics(writable: (File) -> Boolean): List<String> {
-        val out = ArrayList<String>()
         val s = state.get()
-        out += "running $currentVersion"
-
         val latest = s.latest
-        out += when {
-            latest == null -> "nothing checked for yet this run"
-            isNewer(latest) -> "${latest.version} is offered"
-            else -> "${latest.version} is the newest published, so there is nothing to install"
-        }
-
-        // The phase and its reason, which is the whole answer when there is one.
-        out += when (s.phase) {
-            Phase.ERROR -> "LAST ATTEMPT FAILED: ${s.error ?: "no reason recorded"}"
-            Phase.IDLE -> "idle"
-            else -> "in progress: ${s.phase.wire}"
-        }
-
-        // Where the download has to land. Named rather than described, because
-        // this line gets typed out of a screen in another room.
-        val dir = downloadDir
-        val existing = generateSequence(dir) { it.parentFile }.firstOrNull { it.exists() }
-        out += when {
-            existing == null -> "${dir.path} does not exist and neither does anything above it"
-            writable(existing) -> "${dir.path} looks writable (checked ${existing.path})"
-            else -> "${existing.path} IS NOT WRITABLE by " +
-                "this app — an update cannot be downloaded"
-        }
-        return out
+        val folder = generateSequence(downloadDir) { it.parentFile }.firstOrNull { it.exists() }
+        return listOf(
+            "running $currentVersion",
+            when {
+                latest == null -> "nothing checked for yet this run"
+                isNewer(latest) -> "${latest.version} is offered"
+                else -> "${latest.version} is the newest published, so there is nothing to install"
+            },
+            when (s.phase) {
+                Phase.ERROR -> "LAST ATTEMPT FAILED: ${s.error ?: "no reason recorded"}"
+                Phase.IDLE -> "idle"
+                else -> "in progress: ${s.phase.wire}"
+            },
+            when {
+                folder == null -> "${downloadDir.path} does not exist and neither does anything above it"
+                writable(folder) -> "${downloadDir.path} looks writable (checked ${folder.path})"
+                else -> "${folder.path} IS NOT WRITABLE by this app — an update cannot be downloaded"
+            }
+        )
     }
 
-    internal fun sha256(file: File): String {
+    private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                digest.update(buffer, 0, read)
-            }
+            input.chunks { buffer, read -> digest.update(buffer, 0, read) }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun get(url: String): String? = try {
         http.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) Log.w(TAG, "$url -> HTTP ${response.code}")
             if (response.isSuccessful) response.body?.string() else null
         }
     } catch (e: Exception) {
-        Log.d(TAG, "$url failed: ${e.message}")
+        Log.w(TAG, "$url failed: ${e.message}")
         null
     }
 
@@ -342,26 +270,29 @@ class Updater(
 
         /** Anything bigger than this is not this app. */
         private const val MAX_BYTES = 200L * 1024 * 1024
+        private const val CHUNK = 64 * 1024
 
-        internal fun sameHost(a: String, b: String): Boolean {
-            val ha = runCatching { URI(a).host }.getOrNull()?.lowercase() ?: return false
-            val hb = runCatching { URI(b).host }.getOrNull()?.lowercase() ?: return false
-            return ha.isNotEmpty() && ha == hb
+        private inline fun java.io.InputStream.chunks(each: (ByteArray, Int) -> Unit) {
+            val buffer = ByteArray(CHUNK)
+            while (true) {
+                val read = read(buffer)
+                if (read < 0) return
+                each(buffer, read)
+            }
         }
 
-        /**
-         * Compares dotted versions numerically: 0.1.10 is newer than 0.1.9,
-         * which a string compare gets backwards — and a tenth release that
-         * never offers itself is a bug nobody notices for ten releases.
-         */
+        internal fun sameHost(a: String, b: String): Boolean {
+            fun host(url: String) = runCatching { URI(url).host }.getOrNull()?.lowercase()
+            return !host(a).isNullOrEmpty() && host(a) == host(b)
+        }
+
+        /** Number by number, so that 1.0.10 is newer than 1.0.9. */
         fun compareVersions(a: String, b: String): Int {
-            val pa = a.trim().split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-            val pb = b.trim().split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-            for (i in 0 until maxOf(pa.size, pb.size)) {
-                val d = (pa.getOrNull(i) ?: 0).compareTo(pb.getOrNull(i) ?: 0)
-                if (d != 0) return d
-            }
-            return 0
+            fun parts(v: String) = v.trim().split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+            val (left, right) = parts(a) to parts(b)
+            return (0 until maxOf(left.size, right.size))
+                .map { (left.getOrNull(it) ?: 0).compareTo(right.getOrNull(it) ?: 0) }
+                .firstOrNull { it != 0 } ?: 0
         }
     }
 }

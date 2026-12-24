@@ -1,20 +1,11 @@
 package com.musicd.sharecard.roon
 
 /**
- * THE ROON APPS ON A PHONE, AND THE ONE THING THAT CAN BE DONE WITH THEM.
+ * Opening Roon's own app on the phone.
  *
- * Asked for: Discover should open a record in the app somebody actually uses,
- * with Roon named beside Spotify, Qobuz and TIDAL. Roon is the one that cannot
- * be handed a record. It publishes no URL scheme for an album and has no web
- * player; `roonarc://` exists and opens ARC on whatever screen it was last on.
- * Re-checked against RoonLabs' own forum, where it is still a feature request.
- *
- * So what is offered is said for what it is: the app opens, and the record's
- * name is on the clipboard to paste into Roon's own search. The page's button
- * reads "Open Roon", never "Find on Roon", because nothing here finds anything.
- *
- * WHAT LIVES HERE IS THE DECIDING, because `:app` has no tests: which package
- * is tried first, and what goes on the clipboard.
+ * Roon cannot be sent to a record: it has no link for one and no web player. So its app
+ * is opened with the record's name on the clipboard, ready to paste into the search,
+ * and the button says "Open Roon" and never "Find on Roon".
  */
 object RoonApp {
 
@@ -25,33 +16,20 @@ object RoonApp {
     const val ARC = "com.roon.onthego"
 
     /**
-     * Every package this app may ask Android about.
-     *
-     * ALSO NAMED IN THE MANIFEST. Since Android 11 an app cannot see another
-     * one it has not declared, and the answer for an undeclared one is "not
-     * installed" rather than an error. `RoonAppTest` keeps the two in step.
+     * Every package this app asks Android about. They have to be in the manifest too:
+     * Android answers "not installed" for one that is not declared there.
      */
     val PACKAGES: List<String> = listOf(REMOTE, ARC)
 
     /**
-     * Which to open, best first.
-     *
-     * AT HOME AND AWAY ARE DIFFERENT APPS, which is Roon's design and not a
-     * preference: the remote is useless without its Core on the network, and
-     * ARC exists for when it is not. A Core this app is paired with right now
-     * is the best evidence there is of which one somebody means, and whichever
-     * is not installed is simply skipped by the caller.
+     * Which to open, best first. The remote needs its Core on the network and ARC is for
+     * when there is none, so a Core that is paired right now decides. The caller skips
+     * one that is not installed.
      */
     fun order(coreHere: Boolean): List<String> =
         if (coreHere) listOf(REMOTE, ARC) else listOf(ARC, REMOTE)
 
-    /**
-     * What to paste into Roon's search box.
-     *
-     * The same folding the queue uses, for the same reason: a new release is
-     * spelled the way a shop spells it, and "(Deluxe Edition)" is four words
-     * for a search to fail on. See [RoonBrowse.searchInput].
-     */
+    /** What to paste into Roon's search box. */
     fun searchText(artist: String, album: String): String =
-        RoonBrowse.searchInput(album, artist)
+        RoonSearch.input(album, artist)
 }

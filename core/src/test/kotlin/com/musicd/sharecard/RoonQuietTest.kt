@@ -3,7 +3,6 @@ package com.musicd.sharecard
 import com.musicd.sharecard.roon.RoonStage
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Roon says nothing when there is no Roon, and stops looking for it.
@@ -23,14 +22,8 @@ import java.io.File
  */
 class RoonQuietTest {
 
-    private fun read(path: String): String {
-        val file = File("../$path")
-        assertTrue("cannot find $path at ${file.absolutePath}", file.isFile)
-        return file.readText()
-    }
-
     private val client by lazy {
-        read("core/src/main/kotlin/com/musicd/sharecard/roon/RoonClient.kt")
+        SourceText.core("roon")
     }
 
     @Test
@@ -59,7 +52,7 @@ class RoonQuietTest {
 
     @Test
     fun `an absent Core is silent`() {
-        val source = read("core/src/main/kotlin/com/musicd/sharecard/roon/RoonSource.kt")
+        val source = SourceText.core("roon")
         val notice = source.substringAfter("override fun notice()").substringBefore("\n    }")
         // The stages that mean "no Roon here, or on the way to knowing" must
         // map to null, not to a line on somebody's screen.

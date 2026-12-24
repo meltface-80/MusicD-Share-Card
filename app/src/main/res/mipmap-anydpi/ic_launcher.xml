@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Both layers are written by tools/make-icons.py from tools/icon/source.svg: change
+  that and run it again. They are bitmaps because a vector here holds no shadow or
+  glow. Every Android this installs on draws icons this way, so there is no other.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

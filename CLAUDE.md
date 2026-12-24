@@ -68,7 +68,7 @@ the same card to any browser on the LAN, at the address it shows, and everything
 below about loopback, the PIN and other devices is about that.
 
 - **`:app` IS A SHELL AND `:core` IS THE APP.** A foreground service, a WebView
-  and a share sheet. NOTHING THAT DECIDES ANYTHING MAY LIVE IN IT, because it is
+  and a clipboard. NOTHING THAT DECIDES ANYTHING MAY LIVE IN IT, because it is
   the half with no tests.
 - **THE THREE THINGS THAT WRITE TO DISK MOVED INTO `:core` AND IMMEDIATELY
   FAILED A TEST.** `FileTokenStore`, `FileWebhookStore` and `FileCacheStore` were
@@ -395,7 +395,20 @@ was simply not there, however carefully the DIDL was parsed.
   per namespace and a rename would leave the old file in the data directory
   for ever, unread. Bump it only when a stored answer would be WRONG rather
   than merely thin: `artistMbid` was simply absent from older entries and
-  decodes to null, which costs one search and needs none of this.
+  decodes to null, which costs one search and needs none of this. **3 IS THE
+  EXCEPTION**: an entry with only a year is thin, but the day was the thing
+  reported missing and would have stayed missing for a week.
+- **THE CARD COULD ALWAYS WRITE A WHOLE DATE AND WAS NEVER GIVEN ONE.** Reported
+  as "the release date is missing" under a card reading RELEASED 1991.
+  `sharecard.js` turns "1991-09-23" into "23 Sep 1991" and always has, MusicBrainz
+  answers with the whole date, and `yearOf` in between kept four characters.
+  A DAY IS A STRONGER CLAIM THAN A YEAR, so three things that never showed had to
+  be settled with it. The album is preferred over the single of the same name,
+  which comes out weeks earlier. The record of exactly this name is preferred over
+  a longer one. And the pressings fallback still answers with a YEAR ONLY, because
+  the day it holds is the day some reissue came out. The group is also asked for
+  without its "(Deluxe Edition)", which is how streaming services name records and
+  not how MusicBrainz files them. An edition used to find no group at all.
 - **THE LOOKUPS ASK ABOUT THE FIRST CREDITED ACT, AND FOR A LONG TIME ONLY
   THE LINKS DID.** Reported with a photograph as reviews having "become
   unreliable": a Roon card of "Western Stars" credited "Bruce Springsteen /
@@ -685,12 +698,21 @@ was simply not there, however carefully the DIDL was parsed.
 - **A read route must still refuse a POST.** Widening the top-level method gate
   for the webhook routes quietly made `POST /api/now-playing` answer 200. Write
   routes are named in `fixedRoute`; everything else is GET-only.
-- **Android cannot put an image on the clipboard.** It arrives as a content://
-  URI the pasting app has no grant to read, so the write resolves and nothing
-  is pasted. Declining to shim it was NOT enough — the WebView has
-  `ClipboardItem` and `clipboard.write` natively, so the page's detect passed
-  and drew a button that did nothing. `ShareBridge` now deletes both. Share does
-  the same job and works; iOS long-press and desktop Copy are untouched.
+- **ANDROID CAN PUT AN IMAGE ON THE CLIPBOARD, AND THIS FILE SAID FOR THIRTY
+  VERSIONS THAT IT COULD NOT.** The claim was that the image arrives as a
+  content:// URI the pasting app has no grant to read, and Share was drawn
+  instead. The owner asked for Copy "just like my other projects", and two of
+  those do exactly this: `ClipData.newUri` over the app's own FileProvider.
+  Android passes the read permission on to whichever app is pasted into, as long
+  as the provider has `grantUriPermissions`. WHAT HAD ACTUALLY FAILED was the
+  WebView's own `clipboard.write`, which says it worked and pastes nothing; one
+  failure was written down as a fact about the platform. So the page asks the
+  APP (`shell.copyImage`) and never the WebView, and there is no Share button.
+  UNTESTED ON A DEVICE from this app.
+- **AND THE FILE'S NAME DECIDES WHETHER IT IS A PICTURE.** `newUri` asks the
+  provider what the file is and the provider reads that off the end of the name.
+  Share named the type itself, so nothing showed that a long title was being cut
+  to 96 characters through its ".png". `CardFile` is in `:core` for that.
 - **AN EMPTY SWEEP IS AN ANSWER, AND IT IS REMEMBERED LIKE ANY OTHER. THIS WAS
   COSTING FORTY-SEVEN SECONDS A PAGE LOAD.** All three network sources cached a
   discovery only when it SUCCEEDED — `zones.isNotEmpty()` in `Household.refresh`,
@@ -844,8 +866,9 @@ was simply not there, however carefully the DIDL was parsed.
 - **DOWNLOAD IS NOT DRAWN ON iOS.** The card is an `<img>`, so a long press there
   gives Save to Photos and the button is a second way to do something the platform
   already does better, in the row whose height the suggestions need. Asked for as
-  exactly that. Everywhere else keeps it, and the app's own WebView needs it most:
-  it has no long-press save at all.
+  exactly that. Other browsers keep it. THE APP DOES NOT HAVE IT EITHER, and never
+  did: a WebView's download link writes no file, so the shell used to pull the
+  button out of the page after it was drawn. The page does not draw it now.
 - **A SUGGESTION OFFERS SOMEWHERE TO READ ABOUT IT, AND ALLMUSIC IS THE ONE
   THAT COSTS NOTHING.** Asked for: an album review link on each suggestion,
   "either wiki, pitchfork or Allmusic". AllMusic's is built from the two names
@@ -860,12 +883,10 @@ was simply not there, however carefully the DIDL was parsed.
   `/api/debug`, which is a wall of facts somebody has to be told to open — so
   "which version are you on" was the first line of every bug report. One quiet
   line on the screen people already go to, beside a link to the project page.
-- **THE ACTION ROW IS UNIFORM ON BOTH PLATFORMS, and the filled Share button
-  was the last thing making them differ.** iOS has no Share button at all —
-  its share sheet is reached by holding the card — so it draws Download, the
-  webhook and the cog as three identical plain buttons, while Android drew a
-  filled yellow Share beside two plain ones. Same page, two apps, depending on
-  the phone. `.actions .primary` still exists and "Find my speakers" still uses
+- **THE ACTION ROW IS UNIFORM ON BOTH PLATFORMS, and a filled button was the
+  last thing making them differ.** Android drew a filled yellow Share, since
+  replaced by a plain Copy, beside buttons that were all plain on iOS. Same page,
+  two apps, depending on the phone. `.actions .primary` still exists and "Find my speakers" still uses
   it: that one appears only when discovery has failed, it is the single thing
   worth doing at that moment, and it is alone in the row.
 - **The two platforms differed because of a 420px BREAKPOINT, not a platform

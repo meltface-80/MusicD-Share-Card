@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && git config core.hooksPath .githooks && { [ -x tools/lint/node_modules/.bin/eslint ] || npm run --silent tools >/dev/null 2>&1 || echo 'npm run tools failed: the lint and type checks cannot run until it succeeds'; }"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/quality/file-length.js\" hook"
+          }
+        ]
+      }
+    ]
+  }
+}

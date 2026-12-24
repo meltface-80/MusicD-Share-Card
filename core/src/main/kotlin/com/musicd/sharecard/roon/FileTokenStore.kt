@@ -1,29 +1,15 @@
 package com.musicd.sharecard.roon
 
 import com.musicd.sharecard.Log
-import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Roon's pairing token, kept in one small JSON file.
+ * [TokenStore] as one small JSON file. Deleting the file unpairs the app.
  *
- * Without this the user would have to enable the extension in Roon → Settings →
- * Extensions on every restart — on a machine that is meant to sit in a rack and
- * never be touched.
- *
- * A JSON file rather than a database or a preferences API: there are three
- * values in it, it is written perhaps twice in the life of an install, and a
- * file can be deleted to unpair without a settings screen to build.
- *
- * IT LIVES IN :core NOW, AND THE POINT OF THAT IS THE TESTS. It was Android's
- * `RoonTokenFile`, whose only Android-shaped part was asking a Context where
- * `filesDir` is — one line, wrapped around parsing that decides whether a pair
- * survives a restart and that had nothing but the compiler behind it.
- *
- * NOTHING ON THE NETWORK REACHES THIS. No route touches it, and the server's
- * rule that every route is a read stands unchanged.
+ * A file that cannot be read or written costs one more approval in Roon, and never the
+ * connection.
  */
 open class FileTokenStore(private val file: File) : TokenStore {
 
@@ -33,8 +19,6 @@ open class FileTokenStore(private val file: File) : TokenStore {
         try {
             if (file.isFile) JSONObject(file.readText()) else JSONObject()
         } catch (e: Exception) {
-            // A corrupt file means pairing again, which is one tap in Roon —
-            // far better than refusing to start.
             Log.w(TAG, "could not read ${file.name}: ${e.message}")
             JSONObject()
         }
@@ -45,8 +29,6 @@ open class FileTokenStore(private val file: File) : TokenStore {
             file.parentFile?.mkdirs()
             file.writeText(json.toString())
         } catch (e: Exception) {
-            // Losing the token costs one re-approval; failing here must not
-            // take the Roon connection down with it.
             Log.w(TAG, "could not write ${file.name}: ${e.message}")
         }
     }

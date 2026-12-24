@@ -7,25 +7,17 @@ import com.musicd.sharecard.source.Source
 import com.musicd.sharecard.source.ZoneRef
 
 /**
- * Lyrion Music Server as a [Source].
+ * Lyrion Music Server as a [Source]. The server is asked rather than the player,
+ * because it holds the library, the metadata and the artwork.
  *
- * ASK THE SERVER, NOT THE PLAYER. A Squeezebox, a piCorePlayer or a squeezelite
- * process knows almost nothing about what it is playing — the server holds the
- * library, resolves the metadata and owns the artwork. This is the same rule
- * Roon taught: ask whoever actually knows, which here is the one machine rather
- * than the seven in the house.
- *
- * FINDING IT IS THE FRAGILE PART, so there are two ways and both are reported.
- * Lyrion answers a UDP broadcast on 3483, which is how its own players find it
- * and which nothing behind a mesh router or a guest VLAN will ever see. An
- * address typed into the same file Sonos already uses is the fallback, and on
- * those networks it is the only thing that works.
+ * It is found by broadcast, or at an address typed in by hand where a network
+ * drops broadcasts.
  */
 class LmsSource(
     private val client: LmsClient,
-    /** Addresses typed in by hand — the same list a Sonos player can be named in. */
+    /** Addresses typed in by hand, the same list a Sonos player can be named in. */
     private val hosts: () -> List<String> = { emptyList() },
-    /** Servers that answered the broadcast. Injected so a test need not open a socket. */
+    /** Servers that answered the broadcast. Injected so a test opens no socket. */
     private val discover: () -> List<LmsDiscovery.Server> = { LmsDiscovery.discover() },
     private val port: Int = LmsClient.DEFAULT_PORT
 ) : Source {
@@ -52,18 +44,9 @@ class LmsSource(
     }
 
     /**
-     * Find a server and remember what it holds.
-     *
-     * The found server is kept and re-asked rather than re-discovered, because
-     * discovery is a broadcast and this runs on a device that is never switched
-     * off. It is dropped only when it stops answering, or on Refresh.
-     *
-     * AND NOT FINDING ONE IS REMEMBERED TOO. `known != null` defeated the TTL,
-     * so every household WITHOUT a Lyrion server on it — which is most of them,
-     * this being one source of four — broadcast on UDP 3483 and then tried
-     * every seeded address on every single question. See Household.refresh:
-     * same fault, same reason, and the ladder multiplies it by the number of
-     * rooms that are switched on.
+     * Finds a server and remembers it until it stops answering. Not finding one
+     * is remembered too: most houses have none, and searching again on every
+     * question would put a broadcast into every request.
      */
     @Synchronized
     private fun scan() {
@@ -101,8 +84,8 @@ class LmsSource(
             notes = found + "$candidate -> ${answered.size} player(s)"
             return
         }
-        // Nothing answered. Forget the old server too — keeping it would mean
-        // every later read failing against a machine that has gone.
+        // The old server is forgotten too, or every later read would fail
+        // against a machine that has gone.
         base = null
         players = emptyList()
         notes = found + "asked ${candidates.size}, none answered"
@@ -123,9 +106,7 @@ class LmsSource(
     override fun nowPlaying(zoneId: String?): Playing? {
         scan()
         val server = base ?: return null
-        // A NAMED PLAYER IS A LOCK, like every other source: answer for that
-        // room, silence included, and never for a neighbour that happens to be
-        // louder. See the zone-independence rule in CLAUDE.md.
+        // A named player is a lock: never answer for a neighbour instead.
         val candidates = if (zoneId != null) players.filter { it.id == zoneId } else players
         var fallback: Playing? = null
         for (player in candidates) {
@@ -154,24 +135,13 @@ class LmsSource(
         null
     }
 
-    /**
-     * The server that answered, for anything that must ASK it something.
-     *
-     * A scan first, because this is reached from a route rather than from the
-     * read path and the base may not have been found yet. Null is the ordinary
-     * answer in a house with no Lyrion in it.
-     */
+    /** The server to send a command to, looking for it first. Null when there is none. */
     fun serverBase(): String? {
         scan()
         return base
     }
 
-    /**
-     * The server's own host, so the art proxy will fetch a cover from it.
-     *
-     * Only the server: the players serve no artwork, and naming them would open
-     * the proxy to addresses for no reason.
-     */
+    /** Only the server: the players serve no artwork. */
     override fun artHosts(): Collection<String> =
         listOfNotNull(base?.substringAfter("://")?.substringBefore(':'))
 
@@ -182,13 +152,7 @@ class LmsSource(
         }
     }
 
-    /**
-     * A server nobody can find is the same dead end Roon's approval wait was.
-     *
-     * Silent when no address is configured AND nothing answered: that is the
-     * ordinary state of a house with no Lyrion in it, and a notice there would
-     * nag every user who does not run one.
-     */
+    /** Silent, because a house with no Lyrion in it is the ordinary case. */
     override fun notice(): String? = null
 
     private companion object {

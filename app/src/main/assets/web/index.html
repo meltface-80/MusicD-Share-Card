@@ -2,41 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!--
-  maximum-scale and user-scalable turn pinch-zoom off. Android and desktop
-  honour them; iOS Safari has ignored user-scalable since iOS 10 for
-  accessibility, so app.js refuses the gesture events as well. Neither touches
-  the long press, which is how iOS copies the card.
--->
+<!-- No pinch zoom. iOS ignores this, so main.js refuses the gesture as well. -->
 <meta name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#17191c">
 <title>MusicD Share Card</title>
-
-<!--
-  The same font MusicD Remote uses, and the same weight set — 300..700, with no
-  800 even though the card draws its score at 800.
-
-  That omission is deliberate rather than an oversight to tidy up: the browser
-  synthesises 800 from 700, and MusicD Remote's card is drawn against exactly
-  that synthesis. Requesting a real 800 here would render a visibly different
-  score to the app this card is supposed to match.
--->
-<!--
-  NO REMOTE STYLESHEET HERE ANY MORE, AND THAT IS THE POINT.
-  Manrope used to be pulled from fonts.googleapis.com, and a pending stylesheet
-  blocks every script after it: measured in a real browser, the page made its
-  first API request at 379ms with that host reachable, and NEVER became
-  interactive with it stalled. The font is served from this app now - see the
-  @font-face block at the top of style.css, and fonts/OFL.txt beside it.
--->
-<!--
-  The same picture Android uses on its launcher, cut for the web by
-  tools/make-icons.py.
-  iOS will not take an SVG here, and with no apple-touch-icon it falls back to
-  a screenshot or the first letter of the title — which is why Home Screen
-  showed a bare "M".
--->
+<!-- iOS takes a Home Screen icon only as a PNG. Written by tools/make-icons.py. -->
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
@@ -44,20 +16,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.json">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/header.css">
+<link rel="stylesheet" href="/css/stage.css">
+<link rel="stylesheet" href="/css/rooms.css">
+<link rel="stylesheet" href="/css/below.css">
+<link rel="stylesheet" href="/css/discover.css">
+<link rel="stylesheet" href="/css/settings.css">
 </head>
 <body>
 
 <header class="bar">
   <div class="brand">
-    <!--
-      THE DOT WAS DECORATION AND THIS IS NOT. A yellow circle sat here saying
-      nothing; settings had to be reached through a cog in the action row,
-      which is the row that changes with the card and disappears entirely on
-      the chooser grid. A settings button belongs somewhere that is always the
-      same place, so it took the dot's.
-    -->
-    <button id="settings" class="brand-btn" aria-label="Settings">
+    <button id="settings" class="icon-btn" aria-label="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="3"/>
@@ -67,8 +39,7 @@
     <span>Share Card</span>
   </div>
   <div class="bar-right">
-    <!-- Populated only when the household has more than one group: a picker
-         offering one choice is a control that cannot be used. -->
+    <!-- Shown once there is more than one room to choose from. -->
     <label class="zone-wrap hidden" id="zone-wrap">
       <span class="sr-only">Room</span>
       <select id="zone" class="zone"></select>
@@ -82,25 +53,10 @@
   </div>
 </header>
 
-<!--
-  The update notice, above the card so it needs no scrolling to see and no
-  scrolling to dismiss. Hidden unless there is genuinely something newer.
--->
 <div class="update hidden" id="update" role="status"></div>
 
-<!--
-  TWO SCREENS, AND THE TABS ARE THE ONLY WAY BETWEEN THEM.
-
-  The card is what this app is for and stays first. Discover is new records,
-  the ones by acts this house actually plays first — it needs the internet and
-  the card does not, so it is somewhere you GO rather than something that
-  loads beside the card.
-
-  Real buttons in a tablist, not divs painted to look like tabs, so the pair is
-  reachable by keyboard and announced as what it is.
--->
 <nav class="tabs" role="tablist" aria-label="Screens">
-  <button class="tab" id="tab-card" role="tab" aria-selected="true">Playing</button>
+  <button class="tab on" id="tab-card" role="tab" aria-selected="true">Playing</button>
   <button class="tab" id="tab-new" role="tab" aria-selected="false">Discover</button>
 </nav>
 
@@ -111,34 +67,14 @@
       <div>Looking for what’s playing…</div>
     </div>
   </div>
-
-  <!--
-    The iOS tip, and any notice a source has (a Roon Core waiting to be
-    approved). DIRECTLY UNDER THE CARD, because it is about the card: at the
-    foot of the page it sat below three rows of chips and read as a footer for
-    the whole screen rather than an instruction for the picture.
-  -->
   <p class="hint" id="hint"></p>
   <p class="now" id="now"></p>
   <div class="actions" id="actions"></div>
-
-  <!--
-    Where to hear it, and the review the score came from. BELOW the actions,
-    not above: sharing the card is what somebody opened this for, and a row of
-    seven chips between the card and the Share button would push it off a
-    phone screen. Hidden until there is a record to link to.
-  -->
   <nav class="links hidden" id="links" aria-label="Find this album"></nav>
-  <!--
-    Acts to hear next. Below the links and never on the card: the card is the
-    whole message and what it says is what is playing. Empty and hidden until
-    the lookup answers, because it is asked for after the card is drawn.
-  -->
   <nav class="links similar hidden" id="similar" aria-label="If you like this, try these"></nav>
   <p class="err" id="err" role="status"></p>
 </main>
 
-<script src="/sharecard.js"></script>
-<script src="/app.js"></script>
+<script type="module" src="/js/main.js"></script>
 </body>
 </html>

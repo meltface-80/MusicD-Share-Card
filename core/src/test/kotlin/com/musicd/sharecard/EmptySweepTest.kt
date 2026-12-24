@@ -13,24 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * A SWEEP THAT FOUND NOTHING IS AN ANSWER, AND IS REMEMBERED LIKE ANY OTHER.
- *
- * All three of these cached a discovery only when it SUCCEEDED — `zones
- * .isNotEmpty()`, `renderers.isNotEmpty()`, `known != null` — so a source that
- * found nothing searched again on the very next question, for ever, inside the
- * request. Measured against the real server on a network with no players:
- * `/api/zones` 9.3 seconds and `/api/now-playing` 37 seconds, on EVERY request,
- * because the fallback ladder asks each source and then each room and every one
- * of those re-swept. With the answer remembered: 9.4 seconds once, then about a
- * millisecond until the TTL runs out or Refresh forces one. Reported as "very
- * slow to detect zones and populate sharecards".
- *
- * It is the same fault Roon's discovery had — it looked again every thirty
- * seconds for ever rather than looking once — and the same rule: asking the
- * household a question nobody is reading is what "never poll" forbids.
- *
- * REFRESH MUST STILL SWEEP. That is the bargain: a speaker switched on a moment
- * ago is one tap away rather than automatic, and a test for each says so.
+ * A sweep that found nothing is an answer, and is remembered like any other. If
+ * it were not, every question would search the network again. Refresh still
+ * looks, which is how a speaker switched on a moment ago is found.
  */
 class EmptySweepTest {
 

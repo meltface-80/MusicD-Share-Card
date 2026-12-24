@@ -11,30 +11,12 @@ import java.net.SocketTimeoutException
 import java.net.URI
 
 /**
- * Finding a Sonos player by multicast.
+ * Finds players by multicast.
  *
- * Only ONE has to be found. A single reachable player describes the entire
- * household through ZoneGroupTopology — including rooms whose own replies were
- * dropped — so this is a best-effort sweep rather than an inventory, and a
- * partial answer is a complete success.
- *
- * SENT FROM EVERY INTERFACE, ONE SOCKET EACH. This used to be a single socket
- * bound to the wildcard address, letting the kernel choose where the datagram
- * went — and on Android that is a well-known way to get nothing back at all.
- * A phone or a streamer commonly has several interfaces up at once (wifi,
- * ethernet, a VPN, `dummy0`), the default route is not necessarily the one the
- * speakers are on, and a multicast send follows the route rather than the
- * network the app cares about. Binding per interface and sending from each is
- * the only way to be sure the probe leaves on the one with the music on it.
- *
- * ANDROID ALSO DROPS INBOUND MULTICAST unless a MulticastLock is held. The
- * replies to an M-SEARCH are unicast, so the lock is not strictly needed for
- * this — but it is held anyway (see CardService), because it costs nothing and
- * the failure it prevents is silent.
- *
- * Even with all of that, multicast is filtered outright by plenty of mesh
- * systems, guest VLANs and switches with client isolation. [SonosScan] is the
- * fallback for those networks, and it needs no multicast whatsoever.
+ * One Sonos player is enough, since it describes the whole household. The probe
+ * is sent from every interface on its own socket: a single wildcard socket
+ * follows the default route, which on Android is often not the network the
+ * speakers are on. [SonosScan] is the fallback where multicast is filtered.
  */
 object Ssdp {
 
@@ -42,20 +24,14 @@ object Ssdp {
     const val ADDRESS = "239.255.255.250"
     const val PORT = 1900
 
-    /** What a sweep saw, kept so the diagnostics page can show its working. */
+    /** What a sweep saw. */
     data class Result(
         val hosts: List<String>,
         /** One line per interface tried, and what it managed. */
         val notes: List<String>,
         /**
-         * The full LOCATION URLs, not just the hosts.
-         *
-         * Sonos publishes its control paths at fixed addresses, so a host was
-         * all that was needed for it. A standard DLNA renderer does not: its
-         * description document can be on any port at any path, and LOCATION is
-         * the only thing that says where. Throwing that away and guessing ports
-         * was how the first version of the UPnP source was written, and it
-         * would have found almost nothing.
+         * The full LOCATION URLs. A DLNA renderer may publish its description on
+         * any port and path, and only this header says where.
          */
         val locations: List<String> = emptyList()
     )
@@ -96,8 +72,7 @@ object Ssdp {
         val interfaces = usableInterfaces()
         if (interfaces.isEmpty()) notes += "no usable network interface is up"
 
-        // Every interface gets its own socket and its own listen window. One
-        // that refuses to send must not stop the others being tried.
+        // One interface that refuses to send must not stop the others.
         for (nic in interfaces) {
             val before = found.size
             val note = probe(nic, message, attempts, timeoutMs, found, locations)
@@ -112,11 +87,7 @@ object Ssdp {
         return Result(found.toList(), notes, locations.toList())
     }
 
-    /**
-     * The interfaces worth probing: up, not loopback, and carrying an IPv4
-     * address. Sonos is IPv4-only, so an interface with no IPv4 address on it
-     * cannot reach a speaker whatever else is true of it.
-     */
+    /** Up, not loopback, and carrying an IPv4 address, which is all Sonos speaks. */
     private fun usableInterfaces(): List<NetworkInterface> = try {
         NetworkInterface.getNetworkInterfaces().asSequence()
             .filter {
@@ -142,8 +113,7 @@ object Ssdp {
         MulticastSocket().use { socket ->
             socket.soTimeout = 300
             socket.timeToLive = 4
-            // The line this whole class turns on: send from THIS interface
-            // rather than wherever the routing table would have gone.
+            // Send from this interface, not wherever the routing table would go.
             runCatching { socket.networkInterface = nic }
                 .onFailure { return "cannot bind (${it.message})" }
 
@@ -156,8 +126,7 @@ object Ssdp {
                 } catch (e: Exception) {
                     return "send failed (${e.message})"
                 }
-                // Listen between sends, not only after the last one, so a
-                // player that answers the first probe is recorded either way.
+                // Listen between sends as well as after the last one.
                 val slice = if (attempt + 1 < attempts) 400L else timeoutMs.toLong()
                 collectUntil(
                     socket, minOf(deadline, System.currentTimeMillis() + slice), into, locations
@@ -180,7 +149,7 @@ object Ssdp {
             val packet = DatagramPacket(buffer, buffer.size)
             try {
                 socket.receive(packet)
-            } catch (e: SocketTimeoutException) {
+            } catch (expected: SocketTimeoutException) {
                 continue
             } catch (e: Exception) {
                 Log.w(TAG, "receive failed: ${e.message}")
@@ -188,8 +157,8 @@ object Ssdp {
             }
             val reply = String(packet.data, 0, packet.length, Charsets.US_ASCII)
             if (!isSearchResponse(reply)) continue
-            // The LOCATION header names the player's own address; the packet's
-            // source address is the fallback for a reply that omits it.
+            // LOCATION names the player's own address; the packet's source is
+            // the fallback for a reply that omits it.
             val location = headerOf(reply, "location")
             if (!location.isNullOrBlank()) locations += location.trim()
             val host = hostOfLocation(location) ?: packet.address?.hostAddress

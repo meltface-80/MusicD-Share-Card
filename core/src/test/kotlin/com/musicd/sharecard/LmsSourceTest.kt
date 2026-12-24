@@ -15,11 +15,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Lyrion source, driven through a real HTTP server.
- *
- * MockWebServer rather than a stubbed client, so the JSON-RPC envelope itself
- * is exercised: a request this app builds wrongly is the single most likely way
- * this breaks against real hardware, and a fake client would never notice.
+ * The Lyrion source against a real HTTP server, so the JSON-RPC envelope this
+ * app builds is exercised too.
  */
 class LmsSourceTest {
 
@@ -85,7 +82,6 @@ class LmsSourceTest {
             listOf("Kitchen", "Study"),
             zones.map { it.name }
         )
-        // Prefixed, so two sources cannot collide on one room.
         assertTrue(zones.all { it.id.startsWith("lyrion:") })
     }
 
@@ -93,7 +89,7 @@ class LmsSourceTest {
     fun `it asks the documented JSON-RPC envelope`() {
         source().zones()
         val players = asked.first { it.contains("\"players\"") }
-        // The shape LMS documents: a player slot, then the command array.
+        // A player slot, then the command.
         assertTrue(players, players.contains("\"method\":\"slim.request\""))
         assertTrue(players, players.contains("\"params\":[\"\",[\"players\""))
     }
@@ -103,7 +99,7 @@ class LmsSourceTest {
         source().nowPlaying("00:04:20:aa:bb:cc")
         val status = asked.first { it.contains("\"status\"") }
         assertTrue(status, status.contains("\"00:04:20:aa:bb:cc\""))
-        // "-" is LMS's own word for the track playing now.
+        // "-" is the track playing now.
         assertTrue(status, status.contains("\"status\",\"-\",1"))
         assertTrue(status, status.contains("tags:"))
     }
@@ -117,7 +113,6 @@ class LmsSourceTest {
 
     @Test
     fun `a named player that is idle answers for itself, not for the neighbour`() {
-        // Each zone is independent — the same lock every other source applies.
         val now = source().nowPlaying("00:04:20:dd:ee:ff")
         assertTrue(
             "it must not describe the room that IS playing",
