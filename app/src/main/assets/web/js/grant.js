@@ -23,7 +23,7 @@ export function showGrant(withBack) {
       `<span class="set-row-note">${escapeHtml(byHand)}</span></span></div>`;
   show('<div class="wh set grant">' +
     '<h3 class="grant-title">Android is hiding what this phone is playing</h3>' +
-    '<p class="wh-note">Share Card needs notification access to see what Spotify, ' +
+    '<p class="set-note">Share Card needs notification access to see what Spotify, ' +
     "Qobuz and your other music apps are playing. It never reads your notifications.</p>" +
     step("grant-open", "1. Turn on notification access",
       "Tap the switch for Share Card, even if it looks greyed out",
@@ -32,9 +32,9 @@ export function showGrant(withBack) {
     step("grant-restricted", "2. If Android refused, allow it here",
       "Opens App info. Tap ⋮ at the top right, then Allow restricted settings, then do step 1 again",
       "Settings → Apps → Share Card → ⋮ → Allow restricted settings, then do step 1 again") +
-    '<p class="wh-note">No ⋮ on App info? Android adds it only after it has refused ' +
+    '<p class="set-note">No ⋮ on App info? Android adds it only after it has refused ' +
     "you in step 1, so go back and tap that switch first.</p>" +
-    '<div class="wh-buttons">' +
+    '<div class="set-buttons">' +
     (withBack ? '<button id="grant-back">Back</button>' : "") +
     '<button id="grant-check">Check again</button></div></div>');
   bind("grant-open", () => app?.openNotificationAccess?.());

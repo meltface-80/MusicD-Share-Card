@@ -55,7 +55,7 @@ async function drawReport(back) {
 /** The log says what has been listened to, so another device needs the PIN to save it. */
 function pinRow() {
   const field = pinField();
-  return field && `<div class="wh-row">${field}</div>`;
+  return field && `<div class="set-fields">${field}</div>`;
 }
 
 /** @param {HTMLButtonElement} b */

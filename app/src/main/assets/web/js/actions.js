@@ -1,8 +1,8 @@
 // @ts-check
-/* The buttons under the card: copy it, download it, post it. */
-import { actions, button, errEl, flash, relabel } from "./dom.js";
+/* The buttons under the card: copy it, download it. */
+import { actions, button, errEl, flash } from "./dom.js";
 import { state } from "./state.js";
-import { errorText, send } from "./net.js";
+import { errorText } from "./net.js";
 import { isIOS, shell } from "./shell.js";
 import { drawHint } from "./hint.js";
 import { dataUrl } from "./card-screen.js";
@@ -31,11 +31,6 @@ export function buildActions(card) {
   // An iPhone saves the picture from a long press, and a WebView's download
   // link writes no file.
   if (!isIOS && !shell) actions.appendChild(downloadLink(card));
-  for (const hook of state.webhooks) {
-    const b = button("", hook.name);
-    b.onclick = () => post(hook, card, b);
-    actions.appendChild(b);
-  }
   drawHint(state.notice ||
     (isIOS ? "Press and hold the card to copy it, save it to Photos or share it." : ""));
 }
@@ -75,21 +70,4 @@ function fileName(card) {
   const part = (/** @type {string} */ s, /** @type {string} */ fallback) =>
     s.replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "") || fallback;
   return `${part(card.artist, "artist")}-${part(card.album, "album")}.png`;
-}
-
-/** @param {import("./state.js").Webhook} hook @param {Card} card @param {HTMLButtonElement} b */
-async function post(hook, card, b) {
-  errEl.textContent = "";
-  b.disabled = true;
-  relabel(b, "Posting…");
-  try {
-    await send(`/api/webhooks/${encodeURIComponent(hook.id)}/post`, "POST", card.blob);
-    relabel(b, hook.name);
-    flash(b, "Posted");
-  } catch (e) {
-    relabel(b, hook.name);
-    errEl.textContent = errorText(e);
-  } finally {
-    b.disabled = false;
-  }
 }

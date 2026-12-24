@@ -54,7 +54,7 @@ class DiagnosticsFileTest {
     @Test
     fun `no secret is in it`() {
         val text = String(DiagnosticsFile(log, "1").build {
-            JSONObject().put("hook", "https://discord.com/api/webhooks/12/s3cret")
+            JSONObject().put("asked", "/api/settings?pin=s3cret")
         })
         assertFalse(text, text.contains("s3cret"))
     }

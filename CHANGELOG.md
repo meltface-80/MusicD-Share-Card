@@ -3,6 +3,12 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.42
+
+- Webhooks are gone: the button under the card, the **Webhooks** screen, and everything behind
+  them. Any Discord address you had saved is deleted from the phone when the new version starts.
+- The PIN for other devices stays the same.
+
 ## 1.0.41
 
 - The suggestions under the card add to Spotify whichever room the card is from. With Spotify

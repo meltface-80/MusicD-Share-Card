@@ -51,24 +51,24 @@ const TITLE = '<h2 class="set-title">Spotify</h2>';
 const BACK = '<button id="set-back">Back</button>';
 
 function drawElsewhere() {
-  panel(TITLE, '<p class="wh-note">Open this screen on the phone running Share Card.</p>',
-    `<div class="wh-buttons">${BACK}</div>`);
+  panel(TITLE, '<p class="set-note">Open this screen on the phone running Share Card.</p>',
+    `<div class="set-buttons">${BACK}</div>`);
 }
 
 /** @param {Account} account */
 function drawSteps(account) {
   panel(
     TITLE,
-    '<p class="wh-note">Tap a record to add it to the end of what Spotify is playing, and not after ' +
+    '<p class="set-note">Tap a record to add it to the end of what Spotify is playing, and not after ' +
       "the song that is on. It needs Spotify Premium and a free Client ID of your own:</p>",
-    '<ol class="wh-note steps">' +
+    '<ol class="set-note steps">' +
       `<li>Open <a href="${DASHBOARD}" rel="noreferrer">Spotify’s dashboard</a> and press <b>Create app</b>.</li>` +
       "<li>Give it any name and description.</li>" +
       `<li>As the Redirect URI put <b class="pick">${escapeHtml(account.returnTo)}</b> (hold it to copy it).</li>` +
       "<li>Save, and copy the <b>Client ID</b> here. Leave the Client Secret where it is.</li></ol>",
-    '<input class="wh-input" id="sp-client" autocomplete="off" autocapitalize="off" spellcheck="false" ' +
+    '<input class="set-input" id="sp-client" autocomplete="off" autocapitalize="off" spellcheck="false" ' +
       `placeholder="${account.hasClientId ? "Client ID (kept)" : "Client ID"}">`,
-    `<div class="wh-buttons"><button class="primary" id="sp-connect">Connect</button>${BACK}</div>`
+    `<div class="set-buttons"><button class="primary" id="sp-connect">Connect</button>${BACK}</div>`
   );
   bind("sp-connect", connect);
 }
@@ -78,13 +78,13 @@ async function connect() {
   const field = /** @type {HTMLInputElement} */ (document.getElementById("sp-client"));
   let url;
   try {
-    url = (await send("/api/spotify/sign-in", "POST", { clientId: field.value.trim() })).url;
+    url = (await send("/api/spotify/sign-in", { clientId: field.value.trim() })).url;
   } catch (e) {
     errEl.textContent = errorText(e);
     return;
   }
-  panel(TITLE, '<p class="wh-note">Sign in on the page that opens, and then come back here.</p>',
-    `<div class="wh-buttons"><button class="primary" id="sp-done">I have signed in</button>${BACK}</div>`);
+  panel(TITLE, '<p class="set-note">Sign in on the page that opens, and then come back here.</p>',
+    `<div class="set-buttons"><button class="primary" id="sp-done">I have signed in</button>${BACK}</div>`);
   bind("sp-done", showSpotify);
   bind("set-back", () => showSettings());
   window.location.assign(url);
@@ -94,13 +94,13 @@ async function connect() {
 function drawConnected(account) {
   panel(
     TITLE,
-    '<p class="wh-note">Connected. A tap on a suggestion, or on <b>Add to Spotify</b> in Discover, adds that ' +
+    '<p class="set-note">Connected. A tap on a suggestion, or on <b>Add to Spotify</b> in Discover, adds that ' +
       "record to the end of the album that is playing.</p>",
     ...WAYS.map((way) => `<button class="set-row" data-way="${way.id}" aria-pressed="${way.id === account.addWhen}">` +
       `<span class="set-row-text"><b>${way.name}</b><span class="set-row-note">${way.note}</span></span>` +
       '<span class="set-tick" aria-hidden="true">✓</span></button>'),
     ...waitingRows(account),
-    `<div class="wh-buttons"><button id="sp-off">Disconnect</button>${BACK}</div>`
+    `<div class="set-buttons"><button id="sp-off">Disconnect</button>${BACK}</div>`
   );
   /** @type {NodeListOf<HTMLButtonElement>} */
   const ways = stage.querySelectorAll("[data-way]");
@@ -113,15 +113,15 @@ function drawConnected(account) {
 function waitingRows(account) {
   if (!account.waiting.length) return [];
   const names = account.waiting.map((r) => `<b>${escapeHtml(r.album)}</b> by ${escapeHtml(r.artist)}`);
-  return [`<p class="wh-note">Waiting for the last song: ${names.join(", ")}.</p>`,
-    '<div class="wh-buttons"><button id="sp-forget">Do not add them</button></div>'];
+  return [`<p class="set-note">Waiting for the last song: ${names.join(", ")}.</p>`,
+    '<div class="set-buttons"><button id="sp-forget">Do not add them</button></div>'];
 }
 
 /** @param {object} what */
 async function change(what) {
   errEl.textContent = "";
   try {
-    draw(await send("/api/spotify", "POST", what));
+    draw(await send("/api/spotify", what));
   } catch (e) {
     errEl.textContent = errorText(e);
   }

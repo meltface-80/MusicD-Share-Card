@@ -105,8 +105,9 @@ real page on port 8748, without a phone.
 
 * **A GET changes nothing**, on disk or off it. A new route that writes goes behind
   `Access.mayConfigure` in the same change.
-* **A webhook's address never leaves the process**, by a route or in the log. It is a
-  credential, and so are the PIN and Roon's token: `Secrets` keeps them out of the log.
+* **A credential never leaves the process**, by a route or in the log: the PIN, Roon's token
+  and the sign-in to Spotify. `Secrets` keeps them out of the log. The PIN is shown on the
+  device itself and nowhere else.
 * **Never poll.** The app looks when somebody opens it or presses Refresh. Coming back to
   it is not a request.
 * **Remembering may never break the thing remembered.** A full disk, a refused upload or an

@@ -6,7 +6,6 @@
 
 /**
  * @typedef {{ uid: string, name: string, source?: string, canQueue?: boolean, enabled?: boolean }} Zone
- * @typedef {{ id: string, name: string, masked: string, username?: string }} Webhook
  * @typedef {{ onDevice: boolean, mayConfigure: boolean, pin: string | null, version: string }} Setup
  * @typedef {{ id: string, name: string, enabled: boolean, kind?: string }} Choice
  * @typedef {{ services: Choice[], reviews: Choice[], zones: Zone[] }} Settings
@@ -44,9 +43,6 @@ export const state = {
 
   /** The PIN typed on this page. Every settings screen is redrawn with it still in the field. */
   pin: "",
-
-  /** @type {Webhook[]} */
-  webhooks: [],
 
   /** @type {Setup} */
   setup: { onDevice: false, mayConfigure: false, pin: null, version: "" },

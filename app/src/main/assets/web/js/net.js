@@ -13,17 +13,14 @@ export async function getJson(url, options) {
 /**
  * Anything that changes something, carrying the PIN when one was typed.
  * @param {string} url
- * @param {"POST" | "DELETE"} method
- * @param {object | string | Blob} [body] a picture, plain text, or JSON
+ * @param {object} [body]
  */
-export async function send(url, method, body) {
-  const raw = typeof body === "string" || body instanceof Blob;
-  const type = body instanceof Blob ? body.type : raw ? "text/plain" : "application/json";
+export async function send(url, body) {
   return answerOf(await fetch(url + pinParam(), {
-    method,
+    method: "POST",
     cache: "no-store",
-    headers: body === undefined ? {} : { "Content-Type": type },
-    body: raw ? body : JSON.stringify(body)
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
   }));
 }
 
@@ -36,7 +33,7 @@ async function answerOf(response) {
 
 /** The PIN off the screen, or the one typed on an earlier one. */
 export function pinParam() {
-  const field = /** @type {HTMLInputElement | null} */ (document.getElementById("wh-pin"));
+  const field = /** @type {HTMLInputElement | null} */ (document.getElementById("set-pin"));
   if (field && field.value) state.pin = field.value.trim();
   return state.pin ? "?pin=" + encodeURIComponent(state.pin) : "";
 }

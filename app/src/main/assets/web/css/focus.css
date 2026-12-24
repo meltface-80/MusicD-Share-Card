@@ -91,9 +91,9 @@
 .genre-styles .focus-chip { background: var(--surface-2); }
 .genre-styles .focus-chip.on { background: var(--accent); }
 
-.focus-foot .wh-row { margin-bottom: 8px; }
-.focus-foot .wh-buttons { margin: 0; }
-.focus-foot .wh-buttons button { padding: 12px 6px; }
+.focus-foot .set-fields { margin-bottom: 8px; }
+.focus-foot .set-buttons { margin: 0; }
+.focus-foot .set-buttons button { padding: 12px 6px; }
 .focus-foot button:disabled { color: var(--text-faint); cursor: default; }
 #focus-keep {
   flex: none;

@@ -7,9 +7,8 @@ import com.musicd.sharecard.http.Response
 /**
  * Who may change something.
  *
- * Reading the card, the rooms and the art is open to the whole LAN, and so is
- * posting a card to a webhook that is already set up. Changing configuration is
- * not: it needs the PIN, because a webhook URL is a credential.
+ * Reading the card, the rooms and the art is open to the whole LAN. Changing
+ * something is not: it needs the PIN.
  *
  * A request from loopback needs no PIN. It comes from the app's own page on the
  * device, and standing in front of it is a stronger claim than a PIN.

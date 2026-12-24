@@ -9,7 +9,6 @@ import { showReviews, showServices, showZones } from "./switches.js";
 import { showServicePicker } from "./music-app.js";
 import { showSpotify } from "./spotify.js";
 import { showUpdates } from "./updates.js";
-import { showWebhookSettings } from "./webhooks.js";
 
 const PROJECT_URL = "https://meltface-80.github.io/MusicD-Share-Card/";
 
@@ -21,10 +20,9 @@ export function showSettings() {
     menuRow("settings-spotify", "Spotify", "Add records to the end of what it is playing"),
     menuRow("settings-reviews", "Reviews", "Album reviews and scores"),
     menuRow("settings-zones", "Zones", "Which rooms this app may show"),
-    menuRow("settings-webhooks", "Webhooks", "Post the card to a Discord channel"),
     menuRow("settings-updates", "Updates", "Check for a new version and install it here"),
     menuRow("settings-diagnostics", "Diagnostics", "What this app found, and its log as a file"),
-    '<div class="wh-buttons"><button id="set-back">Done</button></div>',
+    '<div class="set-buttons"><button id="set-back">Done</button></div>',
     '<p class="set-foot">MusicD Share Card <span id="set-version"></span> &middot; ' +
       `<a href="${PROJECT_URL}" rel="noreferrer">${new URL(PROJECT_URL).host}</a></p>`
   );
@@ -33,7 +31,6 @@ export function showSettings() {
   bind("settings-spotify", () => showSpotify());
   bind("settings-reviews", showReviews);
   bind("settings-zones", showZones);
-  bind("settings-webhooks", showWebhookSettings);
   bind("settings-updates", showUpdates);
   bind("settings-diagnostics", showDiagnostics);
   bind("set-back", () => load(false));

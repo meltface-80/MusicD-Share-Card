@@ -12,3 +12,9 @@ internal fun File.replaceWith(text: String) {
         beside.delete()
     }
 }
+
+/**
+ * What to log when a file with a credential in it cannot be read. Only what kind of fault it
+ * was: Android's own words for damaged JSON quote all of the file.
+ */
+internal fun File.unread(fault: Throwable): String = "could not read $name: ${fault.javaClass.simpleName}"

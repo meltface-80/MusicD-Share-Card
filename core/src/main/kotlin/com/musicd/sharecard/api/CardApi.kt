@@ -21,8 +21,6 @@ import com.musicd.sharecard.roon.RoonBrowse
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.spotify.Spotify
-import com.musicd.sharecard.webhook.DiscordPoster
-import com.musicd.sharecard.webhook.WebhookStore
 import org.json.JSONObject
 
 /** One tag for every route, so the log can be filtered on the API. */
@@ -46,8 +44,8 @@ class CardApi(
     assets: Assets,
     private val version: String,
     private val hostNotes: () -> List<String> = { emptyList() },
-    webhooks: WebhookStore = WebhookStore.inMemory(),
-    discord: DiscordPoster = DiscordPoster(),
+    /** What another device changes settings with. Empty means that none may. */
+    pin: () -> String = { "" },
     /** Null where this host cannot install an APK. */
     private val updater: Updater? = null,
     qobuz: QobuzAlbum? = null,
@@ -71,13 +69,12 @@ class CardApi(
     private val spotify: Spotify? = null
 ) : HttpServer.Handler {
 
-    private val access = Access { webhooks.pin() }
+    private val access = Access(pin)
     private val queue = QueueRoutes(roonBrowse, lmsQueue, spotify, access)
     private val card = CardRoutes(sources, settingsStore, queue, history, access)
     private val lookups = LookupRoutes(metadata, pitchfork, qobuz, alike, settingsStore, queue)
     private val discover = DiscoverRoutes(newMusic)
-    private val settings = SettingsRoutes(settingsStore, sources, webhooks, access, version)
-    private val webhook = WebhookRoutes(webhooks, discord, access)
+    private val settings = SettingsRoutes(settingsStore, sources, pin, access, version)
     private val account = SpotifyRoutes(spotify, access)
     private val update = UpdateRoutes(updater, version, access)
     private val pictures = ArtRoute(art)
@@ -100,7 +97,6 @@ class CardApi(
         "/api/spotify/signed-in" to write(change = account::signedIn),
         "/api/setup" to read(settings::setup),
         "/api/settings" to readOrWrite(settings::read, settings::write),
-        "/api/webhooks" to readOrWrite(webhook::list, webhook::add),
         "/api/update/status" to read(update::status),
         "/api/update/check" to update.ifSupported(write(POST_ONLY, update::check)),
         "/api/update/apply" to update.ifSupported(write(POST_ONLY, update::install)),
@@ -127,9 +123,7 @@ class CardApi(
     }
 
     /** Anything that is not a route is a file of the page. */
-    private fun routeFor(path: String): Route =
-        if (path.startsWith(WebhookRoutes.PREFIX)) webhook::one
-        else routes[path] ?: read(page::serve)
+    private fun routeFor(path: String): Route = routes[path] ?: read(page::serve)
 
     /** Changes nothing, so it is open to the LAN. Anything but a GET is refused. */
     private fun read(answer: Route): Route = { request ->
@@ -176,7 +170,7 @@ class CardApi(
     )
 
     private companion object {
-        val ALLOWED_METHODS = setOf("GET", "HEAD", "POST", "DELETE")
+        val ALLOWED_METHODS = setOf("GET", "HEAD", "POST")
         val READ_METHODS = setOf("GET", "HEAD")
 
         const val NOT_USED = "That method is not used here."

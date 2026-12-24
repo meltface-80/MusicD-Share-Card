@@ -1,9 +1,10 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.FileCacheStore
 import com.musicd.sharecard.roon.FileTokenStore
-import com.musicd.sharecard.webhook.FileWebhookStore
-import com.musicd.sharecard.webhook.Webhook
+import com.musicd.sharecard.settings.FilePin
+import com.musicd.sharecard.spotify.FileSpotifyStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -102,64 +103,80 @@ class FileStoresTest {
         assertNull(store.lastCore())
     }
 
-    // ------------------------------------------------------------- webhooks
+    // -------------------------------------------------------------- the PIN
+
+    private val pinFile get() = File(temp.root, "pin.txt")
+    private val oldFile get() = File(temp.root, "webhooks.json")
 
     @Test
-    fun `webhooks survive a restart and a rename replaces rather than doubles`() {
-        val file = File(temp.root, "webhooks.json")
-        val store = FileWebhookStore(file)
-        store.add(Webhook("a", "Music", "https://discord.com/api/webhooks/1/aaa", "DJ", ""))
-        store.add(Webhook("b", "Other", "https://discord.com/api/webhooks/2/bbb", "", ""))
-        // Same id: this is somebody renaming it, not asking for two buttons
-        // that post to one channel.
-        store.add(Webhook("a", "Now Playing", "https://discord.com/api/webhooks/1/aaa", "DJ", ""))
-
-        val reopened = FileWebhookStore(file).all()
-        assertEquals(2, reopened.size)
-        assertEquals("Now Playing", reopened.single { it.id == "a" }.name)
-        assertEquals("Other", reopened.single { it.id == "b" }.name)
-        assertEquals("https://discord.com/api/webhooks/1/aaa", reopened.single { it.id == "a" }.url)
+    fun `the PIN is made once and kept`() {
+        val first = FilePin(pinFile, oldFile).read()
+        assertTrue(first, first.matches(Regex("[0-9]{6}")))
+        assertEquals(first, FilePin(pinFile, oldFile).read())
     }
 
     @Test
-    fun `removing answers whether there was anything to remove`() {
-        val file = File(temp.root, "webhooks.json")
-        val store = FileWebhookStore(file)
-        store.add(Webhook("a", "Music", "https://discord.com/api/webhooks/1/aaa", "", ""))
-        assertFalse(store.remove("b"))
-        assertTrue(store.remove("a"))
-        assertTrue(FileWebhookStore(file).all().isEmpty())
+    fun `a PIN from an older version is kept, and the addresses beside it are deleted`() {
+        oldFile.writeText("""{"pin":"482913","webhooks":[{"id":"a","url":"https://discord.com/api/webhooks/1/aaa"}]}""")
+        assertEquals("482913", FilePin(pinFile, oldFile).read())
+        assertFalse("the addresses are still on the phone", oldFile.exists())
+        assertEquals("482913", FilePin(pinFile, oldFile).read())
     }
 
     @Test
-    fun `the PIN is minted once and kept`() {
-        val file = File(temp.root, "webhooks.json")
-        val first = FileWebhookStore(file).pin()
-        assertEquals(6, first.length)
-        assertTrue(first.all { it in '0'..'9' })
-        // A PIN that changed on restart would be one nobody could ever have
-        // written down.
-        assertEquals(first, FileWebhookStore(file).pin())
+    fun `an old file brought back by a backup is deleted and does not change the PIN`() {
+        val first = FilePin(pinFile, oldFile).read()
+        oldFile.writeText("""{"pin":"482913"}""")
+        assertEquals(first, FilePin(pinFile, oldFile).read())
+        assertFalse(oldFile.exists())
     }
 
     @Test
-    fun `minting the PIN does not lose the webhooks`() {
-        val file = File(temp.root, "webhooks.json")
-        val store = FileWebhookStore(file)
-        store.add(Webhook("a", "Music", "https://discord.com/api/webhooks/1/aaa", "", ""))
-        store.pin()
-        assertEquals(1, FileWebhookStore(file).all().size)
+    fun `an old file that says nothing of a PIN is deleted all the same`() {
+        for (text in listOf("", "{", "{}", """{"pin":null}""", """{"pin":"12"}""")) {
+            pinFile.delete()
+            oldFile.writeText(text)
+            assertEquals(text, 6, FilePin(pinFile, oldFile).read().length)
+            assertFalse(text, oldFile.exists())
+        }
+    }
+
+    /** A folder in the file's place is a write that fails, as a full disk would. */
+    @Test
+    fun `a PIN that cannot be written still holds, and stays where it was`() {
+        File(pinFile, "in the way").mkdirs()
+        oldFile.writeText("""{"pin":"482913"}""")
+        val pin = FilePin(pinFile, oldFile)
+        assertEquals("482913", pin.read())
+        assertEquals("482913", pin.read())
+        assertTrue("the only copy of the PIN is gone", oldFile.exists())
     }
 
     @Test
-    fun `a webhook with no url is not a webhook`() {
-        val file = File(temp.root, "webhooks.json")
-        file.writeText("""{"webhooks":[{"id":"a","name":"Music"},{"id":"","url":"https://x"}]}""")
-        assertTrue(FileWebhookStore(file).all().isEmpty())
-        // Same row with an explicit JSON null, which is the shape Android's
-        // org.json turns into the four characters n-u-l-l.
-        file.writeText("""{"webhooks":[{"id":"a","name":null,"url":null}]}""")
-        assertTrue(FileWebhookStore(file).all().isEmpty())
+    fun `one that could not be written is still the same each time it is asked for`() {
+        File(pinFile, "in the way").mkdirs()
+        val pin = FilePin(pinFile, oldFile)
+        assertEquals(pin.read(), pin.read())
+    }
+
+    /** Android's words for damaged JSON quote all of it. Here they do not, so this asks for none of them. */
+    @Test
+    fun `a damaged file with a credential in it is named in the log and not quoted`() {
+        val log = EventLog(temp.newFolder("log"))
+        Log.sink = log
+        try {
+            for (name in listOf("roon.json", "spotify.json", "webhooks.json")) {
+                File(temp.root, name).writeText("{ s3cret")
+            }
+            FileTokenStore(File(temp.root, "roon.json")).tokenFor("core-1")
+            FileSpotifyStore(File(temp.root, "spotify.json")).read()
+            FilePin(pinFile, oldFile).read()
+        } finally {
+            Log.sink = null
+        }
+        val said = String(log.tail()).lines().filter { "could not read" in it }
+        assertEquals(said.toString(), 3, said.size)
+        for (line in said) assertTrue(line, line.contains(Regex("""\.json: JSONException(,|$)""")))
     }
 
     // ---------------------------------------------------------- the caches

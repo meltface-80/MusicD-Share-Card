@@ -24,14 +24,14 @@ export function toggleRow(key, label, note, on) {
 /** The PIN field, only where the server will ask for one. */
 export function pinField() {
   return state.setup.mayConfigure ? "" :
-    '<input class="wh-input" id="wh-pin" inputmode="numeric" placeholder="PIN from the device"' +
+    '<input class="set-input" id="set-pin" inputmode="numeric" placeholder="PIN from the device"' +
     ` value="${escapeHtml(state.pin)}">`;
 }
 
 /** The PIN itself, only on the device that owns it. */
 export function pinLine() {
   return state.setup.onDevice && state.setup.pin
-    ? `<p class="wh-note">PIN for other devices: <b>${escapeHtml(state.setup.pin)}</b></p>`
+    ? `<p class="set-note">PIN for other devices: <b>${escapeHtml(state.setup.pin)}</b></p>`
     : "";
 }
 
@@ -39,10 +39,10 @@ export function pinLine() {
 export function backRow() {
   const field = pinField();
   return (field
-    ? '<p class="wh-note">Changes need the PIN from the device running Share Card.</p>' +
-      `<div class="wh-row">${field}</div>`
+    ? '<p class="set-note">Changes need the PIN from the device running Share Card.</p>' +
+      `<div class="set-fields">${field}</div>`
     : "") +
-    '<div class="wh-buttons"><button id="set-back">Back</button></div>' + pinLine();
+    '<div class="set-buttons"><button id="set-back">Back</button></div>' + pinLine();
 }
 
 /**
@@ -67,7 +67,7 @@ export function wireToggles(group, redraw) {
 async function write(group, key, value, redraw) {
   let refused = "";
   try {
-    state.settings = await send("/api/settings", "POST", { [group]: { [key]: value } });
+    state.settings = await send("/api/settings", { [group]: { [key]: value } });
   } catch (e) {
     refused = errorText(e);
   }

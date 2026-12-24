@@ -5,7 +5,7 @@ import { claimStage, panel, spinnerHtml } from "../stage.js";
 import { backRow, loadSettings, refreshSetup, toggleRow, wireToggles } from "./parts.js";
 
 /** @param {string} text */
-const say = (text) => `<p class="wh-note">${text}</p>`;
+const say = (text) => `<p class="set-note">${text}</p>`;
 
 /** @param {import("../state.js").Choice[]} choices */
 const switches = (choices) => choices.map((c) => toggleRow(c.id, c.name, "", c.enabled)).join("");

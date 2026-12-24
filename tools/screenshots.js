@@ -99,7 +99,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.41" },
+  setup: { version: "1.0.42" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", score: 8.7, isBestNewMusic: true,
     reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
@@ -113,7 +113,6 @@ const house = {
     const own = {
       "/api/settings": { json: SETTINGS },
       "/api/zones": { json: { selected: null, zones: ROOMS } },
-      "/api/webhooks": { json: { webhooks: [{ id: "1", name: "Now playing", masked: "discord.com/api/webhooks/…" }], mayConfigure: true } },
       "/api/spotify": { json: { connected: true, onDevice: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
@@ -148,7 +147,7 @@ async function setting(row, ready, name = row) {
   await page.click("#settings-" + row);
   await page.waitForSelector(ready);
   await shot(name, "#stage");
-  await page.click("#set-back, #wh-back");
+  await page.click("#set-back");
 }
 
 await page.waitForSelector(".room-grid");
@@ -172,7 +171,6 @@ await shot("settings", "#stage");
 await setting("zones", ".set-toggle");
 await setting("services", ".set-toggle");
 await setting("reviews", ".set-toggle");
-await setting("webhooks", "#wh-url");
 await setting("spotify", "[data-way]");
 
 /** @param {string} name @param {string[]} chips tapped in this order, starting from nothing */

@@ -9,7 +9,6 @@ import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.Sources
-import com.musicd.sharecard.webhook.WebhookStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -17,7 +16,7 @@ import org.json.JSONObject
 internal class SettingsRoutes(
     private val store: SettingsStore,
     private val sources: Sources,
-    private val webhooks: WebhookStore,
+    private val pin: () -> String,
     private val access: Access,
     private val version: String
 ) {
@@ -61,7 +60,7 @@ internal class SettingsRoutes(
             JSONObject()
                 .put("onDevice", onDevice)
                 .put("mayConfigure", access.mayConfigure(request))
-                .put("pin", if (onDevice) webhooks.pin() else JSONObject.NULL)
+                .put("pin", if (onDevice) pin() else JSONObject.NULL)
                 .put("version", version)
         )
     }
