@@ -9,6 +9,12 @@ What changed in each version, newest first. Versions before 1.0.30 are in the
   version has been removed: there is no container image, server download or
   compose file any more. If you were running one it keeps working as it is, but
   it gets no more updates.
+- The steps for letting the app see what your phone is playing now say the two
+  things that were missing: tap the notification switch even if it looks greyed
+  out, and the ⋮ menu on App info only appears after Android has refused you once.
+- Signed with a new key, because the old one was lost. Android will not install
+  this over any earlier version: uninstall the app once, then install this one.
+  Versions after it update over the top again.
 - What is new since 1.0.29 on the phone is everything listed under 1.0.30, which
   went out without its signature and could not be installed as an update.
 

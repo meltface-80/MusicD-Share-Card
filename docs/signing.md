@@ -33,7 +33,7 @@ installed has to uninstall before they can install again.
 ## What is already done
 
 - **The keystore.** EC secp256r1, alias `sharecard`, `CN=MusicD Share Card`,
-  valid until January 2054. A certificate that expires is a certificate that
+  valid until May 2054. A certificate that expires is a certificate that
   ends updates, so it is deliberately long-lived.
 - **The pin.** `tools/release-key.sha256` already holds that certificate's
   fingerprint, so from the first signed build CI **fails** anything signed with

@@ -87,11 +87,13 @@ open **Settings → Zones** and turn on *This device*. Android also has to grant
 **notification access** before the app can see any of it, and until it does the
 app shows the two steps with a button for each:
 
-1. **Turn on notification access** opens the switch.
-2. **Only if Android refuses**, which it usually does the first time for an app
-   that did not come from the Play Store: this opens App info, where the three
-   dots at the top have **Allow restricted settings**. Then do step 1 again.
-   Android may ask for this again after an update.
+1. **Turn on notification access** opens the switch. Tap it even if it looks
+   greyed out.
+2. **If Android refused**, which it usually does the first time for an app that
+   did not come from the Play Store: this opens App info, where the three dots at
+   the top have **Allow restricted settings**. Then do step 1 again. The three
+   dots are only there once Android has refused, so if you can't see them, tap
+   the switch in step 1 first. Android may ask for this again after an update.
 
 It sees what is playing and never reads a notification.
 
@@ -155,8 +157,8 @@ of the page; press **Update** and it downloads it, checks it, and hands it to
 Android to install. The button is only on the device running the app, because
 that is where it installs.
 
-Every version is signed with the same key, so a new one installs straight over
-the top and keeps your settings.
+Every version from 1.0.31 on is signed with the same key, so a new one installs
+straight over the top and keeps your settings.
 
 ## Using it from your other devices
 

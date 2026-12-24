@@ -1925,6 +1925,11 @@ was simply not there, however carefully the DIDL was parsed.
   and `tag-release.sh` refuses a manifest that does not say `signed`.
   `check-publish.sh` RUNS the step out of the YAML with and without the key,
   because "is it gated" was already asserted and was true the day this shipped.
+- **AND THE FIRST KEY WAS LOST, SO 1.0.31 HAS A NEW ONE.** The secrets were the
+  only copy left and GitHub never shows a secret back. The owner, the only person
+  with the app installed, said to start afresh. Nothing signed before 1.0.31 can
+  be updated over, and the app that is installed cannot say so: it reads `signed:
+  true`, offers the update, and Android answers "App not installed".
 - **THE PUBLISH STEP REGENERATES THE DERIVED FILES EVERY RUN AND COPIES THE APK
   ONCE.** It used to exit the moment `dist/$APK` existed, treating "the file is
   here" as "the manifest is right". Those came apart as soon as a BRANCH
@@ -2604,6 +2609,13 @@ was simply not there, however carefully the DIDL was parsed.
   block with a key. The refusal names the escape now, in the system's own
   words ("App was denied access") so it is recognisable on the screen it
   appears on.
+- **AND THE MENU IT SENDS SOMEBODY TO IS NOT THERE UNTIL THEY HAVE BEEN REFUSED.**
+  Photographed again on 1.0.30: App info with no three dots on it at all, from
+  somebody who had followed the steps. The refusal is what makes the menu exist,
+  the switch that has to be tapped to get one can look disabled, and the page
+  said neither, though a comment above the code said both. The steps say both now
+  and so does the report. ANDROID'S OWN SOURCE IS NOT REACHABLE FROM HERE, so the
+  rule is several people's guides agreeing with two photographs, not a citation.
 - **AND IT IS NOT A ONE-OFF SIDELOAD.** `ApkInstaller` hands the APK to
   `ACTION_VIEW`, the legacy install flow, so EVERY self-update this app
   performs is marked restricted the same way and the block returns after each

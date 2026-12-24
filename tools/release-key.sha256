@@ -1,4 +1,4 @@
-e37c46d366db31124f231d68755cd9856b146e3f437fc5a99ff190701be84c21
+0596e3a88e2d0c9d1a2bc6746cd670b6cfc9207ade97c02c27c4ab029bcd20eb
 
 # SHA-256 of the certificate every published APK must be signed with.
 #
@@ -12,7 +12,9 @@ e37c46d366db31124f231d68755cd9856b146e3f437fc5a99ff190701be84c21
 # fresh debug key per runner, so no published build could ever install over
 # another, and Android's whole explanation was "App not installed".
 #
-# The key is EC secp256r1, alias "sharecard", valid until January 2054. The
+# The key is EC secp256r1, alias "sharecard", valid until May 2054. It replaced
+# the first one in 1.0.31, whose private half was lost, so nothing signed before
+# that can be updated over. The
 # private half belongs in the SHARECARD_KEYSTORE_BASE64 repository secret and
 # NOWHERE ELSE — not in this repository, and it must never be. If it is lost a
 # new one can be generated, but everybody with the app installed has to

@@ -177,7 +177,9 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
                 "  blocking it because this app was not installed from the Play",
                 "  Store. Settings -> Apps -> this app -> the three dots at the",
                 "  top -> Allow restricted settings, then grant it. It comes back",
-                "  after every update, because the updater sideloads too."
+                "  after every update, because the updater sideloads too.",
+                "  NO THREE DOTS? They appear only once Android has refused, so",
+                "  tap the toggle first, even if it looks greyed out."
             ) + detailLines(report)
 
             Access.GRANTED -> {

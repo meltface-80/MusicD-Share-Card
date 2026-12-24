@@ -198,7 +198,7 @@ class DeviceSource(
             "\"This device\" is switched on, but Android has not given this app " +
                 "notification access, so it cannot see what your music apps are playing. " +
                 "Settings → Apps → Special app access → Notification access. If that " +
-                "toggle refuses, first allow restricted settings for this app."
+                "toggle refuses, allow restricted settings for this app and try it again."
         } else {
             null
         }

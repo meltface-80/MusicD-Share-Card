@@ -523,6 +523,12 @@
    * way past it is in a menu that appears only after it has refused once. So
    * the order matters and the rows are numbered.
    *
+   * AND BOTH HALVES OF THAT HAVE TO BE ON THE SCREEN. The first wording said
+   * "Tap ⋮" and left the rest up here. It came back as a photograph of an App
+   * info page with no ⋮ on it, from somebody who had done as they were told: a
+   * switch that looks greyed out does not look like something to tap, and it is
+   * the tap that makes the menu exist.
+   *
    * In a browser on the phone there is no shell to open anything, so the same
    * two steps are given as paths.
    */
@@ -538,12 +544,16 @@
       '<p class="wh-note">Share Card needs notification access to see what Spotify, ' +
       "Qobuz and your other music apps are playing. It never reads your notifications.</p>" +
       step("grant-open", "1. Turn on notification access",
-        "Opens the switch in Android’s settings",
-        "Settings → Apps → Special app access → Notification access → Share Card") +
-      step("grant-restricted", "2. Only if Android refuses",
-        "Opens App info. Tap ⋮, then Allow restricted settings, then do step 1 again",
+        "Tap the switch for Share Card, even if it looks greyed out",
+        "Settings → Apps → Special app access → Notification access → Share Card. " +
+          "Tap the switch even if it looks greyed out") +
+      step("grant-restricted", "2. If Android refused, allow it here",
+        "Opens App info. Tap ⋮ at the top right, then Allow restricted settings, " +
+          "then do step 1 again",
         "Settings → Apps → Share Card → ⋮ → Allow restricted settings, " +
           "then do step 1 again") +
+      '<p class="wh-note">No ⋮ on App info? Android adds it only after it has refused ' +
+      "you in step 1, so go back and tap that switch first.</p>" +
       '<div class="wh-buttons">' +
       (withBack ? '<button id="grant-back">Back</button>' : "") +
       '<button id="grant-check">Check again</button></div></div>'
@@ -581,7 +591,7 @@
     if (!stage.querySelector(".grant")) return;
     if (!here.grant) { load(false); return; }
     if (asked) {
-      errEl.textContent = "Android is still refusing. If the switch will not stay on, " +
+      errEl.textContent = "Not on yet. Tap the switch in step 1. If Android refuses, " +
         "do step 2 and then step 1 again.";
     }
   }
