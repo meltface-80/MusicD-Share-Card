@@ -38,6 +38,24 @@ The owner wanted both, and chooses in Settings.
   whether Spotify is what is playing, and Spotify is asked when the tap comes.
 - A device that would need the PIN is not offered it. Its button opens Spotify.
 
+## Its devices as rooms
+
+The owner's FiiO R7 runs Spotify's app. It answers no search of the network and need not be steered
+from the phone, so only Spotify knows what it plays. `SpotifySource` is written from the
+documentation, and has not been seen with a real device.
+
+- `GET /me/player/devices` lists what Spotify is open on. Some models are left out of it, and
+  `GET /me/player` names the one that is playing whatever it is, so both are asked.
+- A room is known by its name. The ids are only "persistent to some extent", and a room that was
+  switched on must not be lost with one.
+- The names are kept, so that the room is there when the app is opened. The list is asked for
+  when the house is searched, and nothing waits for it.
+- One question answers for all of its rooms, so an answer is good for two seconds. With none of
+  them switched on Spotify is not asked what it plays.
+- This phone, and speakers that UPnP finds as well, are in the list too. One name is one room on
+  the card; the phone has another name there than "This device" and stays a second one.
+- The sign-in needs nothing new: reading what is playing includes the devices.
+
 ## Hearing the last song
 
 - `SongWatcher` is told by Android when Spotify's media session changes its song. Nothing asks
@@ -46,6 +64,8 @@ The owner wanted both, and chooses in Settings.
   Spotify's server may still be on the song before, so an answer about another title is asked
   for again, four times in all.
 - It needs the same notification access as reading what the phone plays.
+- It hears the Spotify app on this phone and no other. Whether that follows the songs of a
+  player that was started by hand has not been seen.
 
 ## The sign-in
 

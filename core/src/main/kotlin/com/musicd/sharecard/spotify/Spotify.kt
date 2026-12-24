@@ -19,6 +19,12 @@ class Spotify(
 
     private val signIn = SpotifySignIn(http, store, returnTo, accounts)
     private val web = SpotifyApi(http, signIn, api)
+
+    /** For the card, which does not wait long for anybody. */
+    internal val player = SpotifyPlayer(
+        SpotifyApi(http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0)
+    )
+
     private val waiting = Waiting(store)
     private val queue = SpotifyQueue(web, SpotifyAlbums(web), store, waiting, ::listen)
     private val lastSong = LastSong(songs, waiting, ::later, queue::songStarted)
@@ -76,4 +82,8 @@ class Spotify(
     internal fun add(album: String, artist: String): SpotifyQueue.Outcome = queue.add(album, artist)
 
     internal fun attempts(): List<String> = queue.attempts()
+
+    private companion object {
+        const val CARD_S = 4L
+    }
 }

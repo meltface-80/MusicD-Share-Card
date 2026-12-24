@@ -3,6 +3,13 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.47
+
+- **Players that run Spotify themselves can be rooms**, such as a FiiO R7. They answer nobody on the
+  network, so Spotify is asked what it is open on. With Spotify connected, open it on the player,
+  then switch the player on under **Settings → Zones**. It is listed while Spotify is open there.
+- A suggestion can be added to what such a player is playing, like anywhere else Spotify plays.
+
 ## 1.0.46
 
 - **Only the music apps you have.** Services and Music apps list Spotify, and Qobuz, TIDAL and
