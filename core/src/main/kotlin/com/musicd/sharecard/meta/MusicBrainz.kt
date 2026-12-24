@@ -22,24 +22,33 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
     }
 
     /**
-     * The record first, and its pressings only if that finds no date.
-     *
-     * A release group is the record itself, with the day it first came out. A
-     * release is one pressing of it: a search returns an arbitrary five, and the
-     * original is routinely not among them, which is how a 1972 album was once
-     * drawn as 2003. The group is asked for by its plain name, since services
-     * sell "(Deluxe Edition)" and MusicBrainz does not file it under that.
+     * The record itself, which MusicBrainz calls a release group and dates by the day it
+     * first came out. The date is only ever that one: a pressing has the day of the
+     * reissue. It is asked for by its plain name, since services sell "(Deluxe Edition)"
+     * and nothing is filed under that.
      */
     fun release(title: String, artist: String): Release {
         if (title.isBlank()) return Release()
-        val group = searchGroups(Normalize.stripEdition(title), artist)
-        if (group.released != null && group.artistMbid != null) return group
-        val pressings = searchPressings(title, artist)
-        return Release(
-            group.released ?: pressings.released,
-            group.artistMbid ?: pressings.artistMbid,
-            group.group
+        val plain = Normalize.stripEdition(title)
+        val row = searchGroups(plain, artist) ?: groupOfPressing(title, artist)
+        note(
+            when {
+                row == null -> "nothing found for \"$plain\" by ${artist.ifBlank { "anyone" }}"
+                else -> "\"$plain\" first released ${dateOf(row) ?: "on no known day"}, ${row.str("id")}"
+            }
         )
+        return Release(row?.let(::dateOf), row?.let { artistMbidOf(it, artist) }, row?.strOrNull("id"))
+    }
+
+    /**
+     * The year each of [records], an album and its act, first came out, in one question.
+     * Null for one that is not found.
+     */
+    fun originalYears(records: List<Pair<String, String>>): List<Int?> {
+        if (records.isEmpty()) return emptyList()
+        val query = records.joinToString(" OR ") { (title, artist) -> "(${terms("releasegroup", title, artist)})" }
+        val rows = groups(query)
+        return records.map { (title, artist) -> original(rows, title, artist)?.let(::dateOf)?.take(4)?.toInt() }
     }
 
     /** What kind of music the record is, in the broadest word for it: "Metal". */
@@ -52,95 +61,80 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
         }
     }
 
-    private fun query(what: String, title: String, artist: String): String {
+    private fun terms(what: String, title: String, artist: String): String {
         fun quoted(s: String) = "\"" + s.replace("\"", "\\\"") + "\""
         val act = if (artist.isBlank()) "" else " AND artist:" + quoted(artist)
-        return urlEncode("$what:" + quoted(title) + act)
+        return "$what:" + quoted(title) + act
     }
 
-    private fun searchGroups(title: String, artist: String): Release {
-        val json = host.get(
-            "/ws/2/release-group/?query=${query("releasegroup", title, artist)}&fmt=json&limit=$GROUPS"
-        ) ?: return Release()
-        val found = readGroups(json, title, artist)
-        note(
-            if (found.released == null) "no release group dated \"$title\" by ${artist.ifBlank { "anyone" }}"
-            else "\"$title\" first released ${found.released} (release group)"
-        )
-        return found
-    }
+    private fun groups(query: String): List<JSONObject> =
+        rowsOf(host.get("/ws/2/release-group/?query=${urlEncode(query)}&fmt=json&limit=$ROWS"), "release-groups")
 
-    private fun searchPressings(title: String, artist: String): Release {
-        val json = host.get(
-            "/ws/2/release/?query=${query("release", title, artist)}&fmt=json&limit=$PRESSINGS"
-        ) ?: return Release()
-        val found = readPressings(json, artist)
-        note(
-            if (found.released == null) "nothing found for \"$title\""
-            else "fell back to pressings for \"$title\" -> ${found.released}, a year only"
-        )
-        return found
+    private fun searchGroups(title: String, artist: String): JSONObject? =
+        original(groups(terms("releasegroup", title, artist)).filter(::isGood), title, artist)
+
+    /** The record a pressing of this name is of, for one that is filed under another name. */
+    private fun groupOfPressing(title: String, artist: String): JSONObject? {
+        val query = urlEncode(terms("release", title, artist))
+        val id = rowsOf(host.get("/ws/2/release/?query=$query&fmt=json&limit=$PRESSINGS"), "releases")
+            .filter(::isGood)
+            .filter { Normalize.namesOverlap(it.str("title"), title) && isBy(it, artist) }
+            .firstNotNullOfOrNull { it.optJSONObject("release-group")?.strOrNull("id") } ?: return null
+        return host.get("/ws/2/release-group/${urlEncode(id)}?inc=artists&fmt=json")
     }
 
     /**
-     * The search is ordered by how well the words match, so the first row may be
-     * a twofer that merely contains the title: the names have to overlap. Among
-     * those, exactly this name comes first, and an album before the single named
-     * after it, which came out weeks earlier. Both are preferences, because
-     * sometimes a single is all there is.
+     * Which of [rows] is the record of this name. An act has several: the album, the single
+     * named after it, a collection, a bootleg with no more than a year. So exactly this name
+     * and this act come first, then an album, then one that is not a live record or a
+     * collection, and of those still alike the one that came out first.
      */
-    private fun readGroups(json: JSONObject, title: String, artist: String): Release {
-        val groups = json.optJSONArray("release-groups") ?: return Release()
+    private fun original(rows: List<JSONObject>, title: String, artist: String): JSONObject? {
         val wanted = Normalize.text(title)
-        val matches = (0 until groups.length()).mapNotNull { groups.optJSONObject(it) }
-            .filter { it.optInt("score", 0) >= GOOD_SCORE }
-            .filter { Normalize.namesOverlap(it.str("title"), title) }
-            .sortedWith(
-                compareByDescending<JSONObject> { Normalize.text(it.str("title")) == wanted }
-                    .thenByDescending { it.str("primary-type").equals("Album", ignoreCase = true) }
-            )
-        return Release(
-            matches.firstNotNullOfOrNull { dateOf(it.str("first-release-date")) },
-            matches.firstNotNullOfOrNull { artistMbidOf(it, artist) },
-            matches.firstNotNullOfOrNull { it.strOrNull("id") }
+        val act = Normalize.text(artist)
+        return rows.filter { Normalize.namesOverlap(it.str("title"), title) && isBy(it, artist) }.minWithOrNull(
+            compareBy<JSONObject> { Normalize.text(it.str("title")) != wanted }
+                .thenBy { row -> credits(row).none { Normalize.text(it.str("name")) == act } }
+                .thenByDescending { TYPES.indexOf(it.str("primary-type").lowercase()) }
+                .thenBy { (it.optJSONArray("secondary-types")?.length() ?: 0) > 0 }
+                .thenBy { dateOf(it)?.take(4)?.toInt() ?: Int.MAX_VALUE }
+                .thenByDescending { dateOf(it)?.length ?: 0 }
         )
     }
 
-    /** Only the year: the day on a pressing is the day that pressing came out. */
-    private fun readPressings(json: JSONObject, artist: String): Release {
-        val rows = json.optJSONArray("releases") ?: return Release()
-        val good = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-            .filter { it.optInt("score", 0) >= GOOD_SCORE }
-        return Release(
-            good.mapNotNull { yearOf(it.str("date")) }.minOrNull()?.toString(),
-            good.firstNotNullOfOrNull { artistMbidOf(it, artist) }
-        )
+    private fun isGood(row: JSONObject) = row.optInt("score", 0) >= GOOD_SCORE
+
+    /** Whether [artist] is credited. A row that credits nobody is not refused for it. */
+    private fun isBy(row: JSONObject, artist: String): Boolean {
+        val names = credits(row).map { it.str("name") }
+        return artist.isBlank() || names.isEmpty() || names.any { Normalize.namesOverlap(it, artist) } ||
+            Normalize.mentions(names.joinToString(" "), artist)
+    }
+
+    private fun credits(row: JSONObject): List<JSONObject> =
+        rowsOf(row, "artist-credit").mapNotNull { it.optJSONObject("artist") }
+
+    private fun rowsOf(json: JSONObject?, name: String): List<JSONObject> {
+        val rows = json?.optJSONArray(name) ?: return emptyList()
+        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
     }
 
     /** Each genre the record has been given, and by how many people. */
-    private fun readGenres(json: JSONObject): List<Pair<String, Int>> {
-        val rows = json.optJSONArray("genres") ?: return emptyList()
-        return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-            .mapNotNull { row -> row.strOrNull("name")?.let { it to row.optInt("count", 0) } }
-    }
+    private fun readGenres(json: JSONObject): List<Pair<String, Int>> =
+        rowsOf(json, "genres").mapNotNull { row -> row.strOrNull("name")?.let { it to row.optInt("count", 0) } }
 
     /**
      * The id of the act the player named, and of nobody else: a wrong one would
      * fill "If you like this" with acts similar to a stranger.
      */
-    private fun artistMbidOf(row: JSONObject, artist: String): String? {
-        val credits = row.optJSONArray("artist-credit") ?: return null
-        return (0 until credits.length())
-            .mapNotNull { credits.optJSONObject(it)?.optJSONObject("artist") }
-            .filter { artist.isBlank() || Normalize.namesOverlap(it.str("name"), artist) }
+    private fun artistMbidOf(row: JSONObject, artist: String): String? =
+        credits(row).filter { artist.isBlank() || Normalize.namesOverlap(it.str("name"), artist) }
             .firstNotNullOfOrNull { it.strOrNull("id") }
-    }
-
-    private fun yearOf(date: String): Int? = date.take(4).toIntOrNull()?.takeIf { it in YEARS }
 
     /** As far as the date holds up: a part that is not one ends it there. */
-    private fun dateOf(raw: String): String? {
-        val year = yearOf(raw) ?: return null
+    private fun dateOf(row: JSONObject): String? {
+        val raw = row.str("first-release-date")
+        val year = raw.take(4).toIntOrNull()?.takeIf { it in YEARS } ?: return null
         val parts = raw.trim().split("-")
         val month = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return "$year"
         val upToMonth = "$year-" + month.toString().padStart(2, '0')
@@ -152,9 +146,12 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
         /** Below this the match is a different record that shares a word. */
         private const val GOOD_SCORE = 70
 
-        /** Every record that shares a title, the single and the live one included. */
-        private const val GROUPS = 25
+        /** As many as it gives: an act's own name is in the title of dozens of its records. */
+        private const val ROWS = 100
         private const val PRESSINGS = 5
+
+        /** What a record named by a player is likeliest to be, last. */
+        private val TYPES = listOf("ep", "album")
         private val YEARS = 1880..2100
     }
 }

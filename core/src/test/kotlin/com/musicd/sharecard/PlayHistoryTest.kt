@@ -118,7 +118,7 @@ class PlayHistoryTest {
                 {"artist":"Iron Maiden • Lossless","album":"Iron Maiden (2015 Remaster)","seenAt":3}]"""
         )
         assertEquals(
-            listOf("Iron Maiden" to "Iron Maiden (2015 Remaster)", "Slint" to "Tweez"),
+            listOf("Iron Maiden" to "Iron Maiden", "Slint" to "Tweez"),
             store().recent().map { it.artist to it.album }
         )
     }

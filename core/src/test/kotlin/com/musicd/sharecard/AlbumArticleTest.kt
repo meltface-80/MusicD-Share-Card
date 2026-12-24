@@ -66,6 +66,16 @@ class AlbumArticleTest {
     }
 
     @Test
+    fun `OBSERVED the band's own page is not the page of the album named after it`() {
+        val band = "Iron Maiden are an English heavy metal band formed in Leyton, East London, in 1975."
+        assertFalse(albumArticleFits("Iron Maiden", band, "Iron Maiden", "Iron Maiden"))
+        assertFalse(albumArticleFits("Boston (band)", "Boston is an American rock band.", "Boston", "Boston"))
+        assertFalse(albumArticleFits("Seal (British musician)", "Seal is a singer.", "Seal", "Seal"))
+        val album = "Iron Maiden is the debut studio album by English heavy metal band Iron Maiden."
+        assertTrue(albumArticleFits("Iron Maiden (album)", album, "Iron Maiden", "Iron Maiden"))
+    }
+
+    @Test
     fun `an ampersand in the speaker's artist is not a mismatch`() {
         // The speaker writes "&"; Wikipedia's sentence writes "and". Refusing
         // the right article over a conjunction is the obvious way to make this

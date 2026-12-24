@@ -1,5 +1,6 @@
 package com.musicd.sharecard.source
 
+import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.library.SoundQuality
 
 /**
@@ -69,9 +70,9 @@ internal fun quality(playing: Playing): Int = when {
     else -> -1
 }
 
-/** The same answer without the sound quality an app wrote beside a name. */
+/** The same answer without the edition or the sound quality an app wrote beside a name. */
 internal fun Playing.plainlyNamed(): Playing = copy(
-    album = SoundQuality.strip(album),
+    album = Normalize.albumName(album),
     artist = SoundQuality.strip(artist),
     track = SoundQuality.strip(track)
 )

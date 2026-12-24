@@ -9,6 +9,7 @@ has just reviewed, and what is new this week.
 - Acts you play lead and cannot fill the screen, and each act has one record.
 - ListenBrainz's window is one request however many acts there are. Only the latest few are
   widened with `Similar`, because each of those is a rate-limited lookup.
+- A record sold again goes by its own name, with no date: the day of the reissue is not it.
 - Albums only. The type is checked before the act's one place is taken, or a single hides the
   album. A row with no type is left out. A soundtrack or a live record is still an album.
 - Seen: `editorial/0/releases` on Deezer answered an empty list. Replacing it with a chart

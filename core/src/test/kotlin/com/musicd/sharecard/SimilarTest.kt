@@ -1,5 +1,6 @@
 package com.musicd.sharecard
 
+import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.metadataHttpClient
 import okhttp3.mockwebserver.Dispatcher
@@ -8,8 +9,10 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /**
  * A whole lookup of acts to hear next, against one server standing in for
@@ -26,7 +29,11 @@ class SimilarTest {
     fun tearDown() = servers.forEach { it.shutdown() }
 
     /** A [Similar] whose three hosts are one server that answers by path. */
-    private fun similar(answer: (String) -> MockResponse): Similar {
+    private fun similar(
+        store: CacheStore = CacheStore.NONE,
+        years: (List<Pair<String, String>>) -> List<Int?> = { it.map { null } },
+        answer: (String) -> MockResponse
+    ): Similar {
         val server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request.path.orEmpty())
@@ -36,7 +43,7 @@ class SimilarTest {
         val base = server.url("/").toString().trimEnd('/')
         return Similar(
             metadataHttpClient(), "test",
-            listenBrainz = base, musicBrainz = base, deezer = base
+            listenBrainz = base, musicBrainz = base, deezer = base, store = store, originalYears = years
         )
     }
 
@@ -217,11 +224,46 @@ class SimilarTest {
         val acts = similar.forArtist("Talk Talk", "mbid")
         assertEquals(listOf("Bark Psychosis"), acts.map { it.name })
         assertEquals("Hex", acts[0].album)
-        assertEquals(1994, acts[0].year)
+        assertNull("Deezer dates the edition it sells, so its year is not shown", acts[0].year)
         assertTrue(
             "the diagnostics have to say the first one fell through",
             similar.attempts().any { it.contains("falling through") }
         )
+    }
+
+    private val ozzy = { path: String ->
+        when {
+            path.startsWith("/search/artist") -> ok("""{"data": [{"id": 1, "name": "Iron Maiden"}]}""")
+            path.startsWith("/artist/1/related") -> ok("""{"data": [{"id": 2, "name": "Ozzy Osbourne"}]}""")
+            path.startsWith("/artist/2/albums") -> ok(
+                """{"data": [{"title": "Bark At The Moon (Expanded Edition)", "release_date": "1992-01-01",
+                              "record_type": "album"}]}"""
+            )
+            else -> missing()
+        }
+    }
+
+    @Test
+    fun `OBSERVED a reissue on Deezer is suggested as the record it is of, and by its year`() {
+        val asked = ArrayList<Pair<String, String>>()
+        val act = similar(years = { asked += it; listOf(1983) }, answer = ozzy).forArtist("Iron Maiden", null).single()
+        assertEquals("Bark At The Moon" to 1983, act.album to act.year)
+        assertEquals(listOf("Bark At The Moon" to "Ozzy Osbourne"), asked)
+    }
+
+    @Test
+    fun `years nobody could be asked for are left out and asked for again`() {
+        var tries = 0
+        val similar = similar(years = { if (tries++ == 0) throw IOException("busy") else listOf(1983) }, answer = ozzy)
+        assertEquals(listOf(null, 1983, 1983), List(3) { similar.forArtist("Iron Maiden", null).single().year })
+        assertEquals("a whole answer is kept", 2, tries)
+    }
+
+    @Test
+    fun `suggestions kept by a version that showed Deezer's years are not used`() {
+        val old = """[{"n":"Ozzy Osbourne","m":null,"a":"Bark At The Moon (Expanded Edition)","y":1992}]"""
+        val kept = shelfWith("similar", "iron maiden" to old)
+        assertNull(similar(kept, answer = ozzy).cachedForArtist("Iron Maiden"))
     }
 
     @Test

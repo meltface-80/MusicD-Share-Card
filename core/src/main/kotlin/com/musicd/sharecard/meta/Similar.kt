@@ -28,7 +28,12 @@ class Similar(
     private val musicBrainz: String = MUSICBRAINZ,
     private val deezer: String = DEEZER,
     /** Where answers are kept across a restart. */
-    store: CacheStore = CacheStore.NONE
+    store: CacheStore = CacheStore.NONE,
+    /**
+     * The year each album and its act first came out, or null. Deezer dates the edition it
+     * sells, so its own year is never shown. Throws when nobody could be asked.
+     */
+    private val originalYears: (List<Pair<String, String>>) -> List<Int?> = { it.map { null } }
 ) {
 
     /** One suggestion. An act whose records could not be named has no [album]. */
@@ -38,6 +43,9 @@ class Similar(
         val album: String?,
         val year: Int?
     )
+
+    /** One answer, and whether it is all there: one that is not is not remembered. */
+    private class Found(val acts: List<Act>, val whole: Boolean = true)
 
     /** Keeps the empty answers too: finding one out costs as much as a full one. */
     private val cache = TtlCache<String, List<Act>>(
@@ -59,17 +67,17 @@ class Similar(
     fun forArtist(credit: String, mbid: String?): List<Act> {
         val artist = Normalize.primaryArtist(credit)
         if (artist.isBlank()) return emptyList()
-        return cache.get(key(artist)) {
-            val fromListenBrainz = if (mbid.isNullOrBlank()) {
-                notes.note("$artist -> no MusicBrainz id, so ListenBrainz was not asked")
-                emptyList()
-            } else {
-                runCatching { viaListenBrainz(mbid) }.getOrElse { emptyList() }
-            }
-            fromListenBrainz.ifEmpty {
-                runCatching { viaDeezer(artist) }.getOrElse { emptyList() }
-            }
+        cache.peek(key(artist))?.let { return it }
+        val fromListenBrainz = if (mbid.isNullOrBlank()) {
+            notes.note("$artist -> no MusicBrainz id, so ListenBrainz was not asked")
+            emptyList()
+        } else {
+            runCatching { viaListenBrainz(mbid) }.getOrElse { emptyList() }
         }
+        val found = if (fromListenBrainz.isNotEmpty()) Found(fromListenBrainz)
+        else dated(runCatching { viaDeezer(artist) }.getOrElse { emptyList() })
+        if (found.whole) cache.put(key(artist), found.acts)
+        return found.acts
     }
 
     /** What [forArtist] would answer without going near the network. */
@@ -144,8 +152,17 @@ class Similar(
 
     private fun withDeezerAlbum(id: String, name: String): Act {
         val json = dzGate.run { getJson("$deezer/artist/$id/albums?limit=50") }
-        val (title, year) = SimilarAnswers.deezerAlbum(json)
-        return Act(name, null, title, year)
+        return Act(name, null, SimilarAnswers.deezerAlbum(json), year = null)
+    }
+
+    private fun dated(acts: List<Act>): Found {
+        val named = acts.filter { it.album != null }
+        if (named.isEmpty()) return Found(acts)
+        val years = runCatching { originalYears(named.map { it.album.orEmpty() to it.name }) }
+            .onFailure { notes.note("no year for the suggestions (${it.message})") }
+            .getOrNull() ?: return Found(acts, whole = false)
+        val known = named.zip(years).toMap()
+        return Found(acts.map { it.copy(year = known[it]) })
     }
 
     // ---------------------------------------------------------- the requests
@@ -185,18 +202,20 @@ class Similar(
 
     // --------------------------------------------------------------- on disk
 
-    private fun encode(acts: List<Act>): String = JSONArray(
-        acts.map {
+    private fun encode(acts: List<Act>): String {
+        val rows = acts.map {
             JSONObject()
                 .put("n", it.name)
                 .put("m", it.mbid ?: JSONObject.NULL)
                 .put("a", it.album ?: JSONObject.NULL)
                 .put("y", it.year ?: JSONObject.NULL)
         }
-    ).toString()
+        return JSONObject().put("acts", JSONArray(rows)).toString()
+    }
 
+    /** A bare list was written when the years were Deezer's, so it is asked for again. */
     private fun decode(text: String): List<Act>? {
-        val array = runCatching { JSONArray(text) }.getOrNull() ?: return null
+        val array = runCatching { JSONObject(text).getJSONArray("acts") }.getOrNull() ?: return null
         return (0 until array.length()).mapNotNull { i ->
             val o = array.optJSONObject(i) ?: return@mapNotNull null
             val name = o.strOrNull("n") ?: return@mapNotNull null

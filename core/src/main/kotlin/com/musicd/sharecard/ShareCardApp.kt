@@ -117,10 +117,11 @@ class ShareCardApp(
         Updater(metaHttp, version, UPDATE_MANIFEST_URL, it.downloadDir, it.install)
     }
 
-    /** Shared with Discover, so an act looked up for one is already known to the other. */
-    private val similar = Similar(metaHttp, agent, store = cacheStore)
-    private val editorial = Editorial(metaHttp, agent)
     private val metadata = Metadata(metaHttp, agent, cacheStore)
+
+    /** Shared with Discover, so an act looked up for one is already known to the other. */
+    private val similar = Similar(metaHttp, agent, store = cacheStore, originalYears = { metadata.originalYears(it) })
+    private val editorial = Editorial(metaHttp, agent)
 
     private val api = CardApi(
         sources = sources,

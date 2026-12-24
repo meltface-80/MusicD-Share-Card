@@ -54,6 +54,7 @@ class MusicBrainzYearTest {
                 val path = request.path.orEmpty()
                 asked += path
                 val body = when {
+                    path.startsWith("/ws/2/release-group/rg1") -> theGroup
                     path.startsWith("/ws/2/release-group/") -> releaseGroups
                     path.startsWith("/ws/2/release/") -> releases
                     else -> "{}"
@@ -80,12 +81,18 @@ class MusicBrainzYearTest {
      */
     private val reissuesOnly = """
         {"releases":[
-          {"score":100,"date":"2003-05-20","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
-          {"score":100,"date":"2009-11-02","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
-          {"score":100,"date":"2012-03-01","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
-          {"score":100,"date":"2014-07-15","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
-          {"score":98,"date":"2016-01-01","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]}
+          {"score":100,"title":"#1 Record","release-group":{"id":"rg1"},"date":"2003-05-20","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
+          {"score":100,"title":"#1 Record","release-group":{"id":"rg1"},"date":"2009-11-02","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
+          {"score":100,"title":"#1 Record","release-group":{"id":"rg1"},"date":"2012-03-01","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
+          {"score":100,"title":"#1 Record","release-group":{"id":"rg1"},"date":"2014-07-15","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]},
+          {"score":98,"title":"#1 Record","release-group":{"id":"rg1"},"date":"2016-01-01","artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]}
         ]}
+    """.trimIndent()
+
+    /** One release group, asked for by its id. */
+    private val theGroup = """
+        {"id":"rg1","title":"#1 Record","primary-type":"Album","first-release-date":"1972-04-24",
+         "artist-credit":[{"artist":{"id":"bs","name":"Big Star"}}]}
     """.trimIndent()
 
     private val theRecord = """
@@ -130,8 +137,9 @@ class MusicBrainzYearTest {
 
         val answer = metadata().musicBrainz.release("#1 Record", "Big Star")
 
-        assertEquals(2003, answer.year)
+        assertEquals("the day of the record, not of the pressing", "1972-04-24", answer.released)
         assertEquals("bs", answer.artistMbid)
+        assertEquals("rg1", answer.group)
         assertTrue("asked: $asked", asked.any { it.startsWith("/ws/2/release/") })
     }
 
@@ -167,15 +175,11 @@ class MusicBrainzYearTest {
         assertEquals("1972-04-24", metadata().musicBrainz.release("#1 Record", "Big Star").released)
     }
 
-    /**
-     * A PRESSING'S DAY IS THE PRESSING'S. The fallback can still say which year,
-     * as it always has, but a day out of an arbitrary five reissues would be a
-     * precise answer to a question nobody asked.
-     */
+    /** A reissue's year is a wrong answer to when the record came out, and none is better. */
     @Test
-    fun `a pressing only ever answers with a year`() {
-        releases = reissuesOnly
-        assertEquals("2003", metadata().musicBrainz.release("#1 Record", "Big Star").released)
+    fun `a pressing of nothing known gives no date at all`() {
+        releases = reissuesOnly.replace(""""release-group":{"id":"rg1"},""", "")
+        assertNull(metadata().musicBrainz.release("#1 Record", "Big Star").released)
     }
 
     /**

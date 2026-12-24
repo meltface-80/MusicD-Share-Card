@@ -51,6 +51,15 @@ class NewMusicTest {
     }
 
     @Test
+    fun `an old record sold again goes by its own name, and not by the day of the reissue`() {
+        val again = fresh.replace("Spiderland II", "Spiderland (35th Anniversary Edition)")
+        val pick = newMusic(historyOf("Slint", "Tweez"), mapOf("listenbrainz" to again)).screen().picks.first()
+        assertEquals("Spiderland" to "", pick.album to pick.released)
+        val new = newMusic(historyOf("Slint", "Tweez"), mapOf("listenbrainz" to fresh)).screen().picks.first()
+        assertEquals("Spiderland II" to "2026-09-11", new.album to new.released)
+    }
+
+    @Test
     fun `a first run is the editorial list and does not pretend otherwise`() {
         val picks = newMusic(
             PlayHistory.inMemory(),

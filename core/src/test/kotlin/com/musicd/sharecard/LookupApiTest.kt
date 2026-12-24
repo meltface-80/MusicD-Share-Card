@@ -75,7 +75,7 @@ class LookupApiTest {
         val body = remembered(
             "Laughing Stock", "Talk Talk",
             JSONObject()
-                .put("v", 5)
+                .put("v", 6)
                 .put("date", "1991-09-16")
                 .put("bio", "The fifth and final studio album by Talk Talk.")
                 .put("src", "Wikipedia")
@@ -93,7 +93,7 @@ class LookupApiTest {
     @Test
     fun `a record remembered before Pitchfork was switched on is asked about again`() {
         val key = Normalize.text("Spiderland") + "||" + Normalize.text("Slint")
-        val facts = shelfWith("extras", key to JSONObject().put("v", 5).put("date", "1991-03-27").toString())
+        val facts = shelfWith("extras", key to JSONObject().put("v", 6).put("date", "1991-03-27").toString())
         fun whole(shelf: CacheStore) =
             TwoRooms().api(shelf).get("/api/extras", record("Spiderland", "Slint")).json.getBoolean("whole")
 
@@ -145,7 +145,7 @@ class LookupApiTest {
         similar = Similar(
             metadataHttpClient(), "test",
             store = shelfWith(
-                "similar", Normalize.text("Talk Talk") to JSONArray(acts.toList()).toString()
+                "similar", Normalize.text("Talk Talk") to JSONObject().put("acts", JSONArray(acts.toList())).toString()
             )
         )
     )

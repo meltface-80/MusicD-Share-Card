@@ -114,7 +114,7 @@ object Normalize {
         while (true) {
             val m = TRAILING_BRACKET.find(out) ?: break
             val inside = m.groupValues[1].ifEmpty { m.groupValues[2] }
-            if (!EDITIONS.containsMatchIn(inside)) break
+            if (!EDITIONS.containsMatchIn(text(inside))) break
             val next = out.removeRange(m.range).trim().trimEnd('-', '\u2013').trim()
             if (next.isEmpty()) break
             out = next
@@ -122,14 +122,22 @@ object Normalize {
         return out
     }
 
+    /** An album as the record itself is called: no edition, and nothing about the sound. */
+    fun albumName(title: String): String = SoundQuality.strip(stripEdition(SoundQuality.strip(title)))
+
     // Every literal bracket is escaped: Android's regex engine refuses a bare one.
     private val TRAILING_BRACKET = Regex("\\s*(?:\\(([^()]*)\\)|\\[([^\\[\\]]*)\\])\\s*$")
 
-    /** Not "version": "(Taylor's Version)" is another record, not another edition. */
+    /**
+     * Whole words, looked for in what [text] makes of a bracket. Not "version" by itself:
+     * "(Taylor's Version)" is another record, not another edition. Nor "live" or "remix",
+     * unless the remix is dated, which is how an old record mixed again is sold.
+     */
     private val EDITIONS = Regex(
-        "deluxe|remaster|expanded|anniversary|edition|explicit|clean|" +
-            "bonus track|reissue|mono|stereo|special|super deluxe",
-        RegexOption.IGNORE_CASE
+        """\b(?:deluxe|expanded|limited|bonus|collectors?|anniversary|mono|stereo|explicit""" +
+            """|editions?|edicion|edicao|edizione|special version|clean version|box ?set""" +
+            """|re ?master\w*|re ?issued?|re ?releas\w*|re ?press(?:ed|ing)?""" +
+            """|(?:19|20)\d\d (?:digital )?(?:re ?)?(?:mix|master))\b|^clean$"""
     )
 
     /**
