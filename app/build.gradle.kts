@@ -15,8 +15,8 @@ android {
         targetSdk = 36
         // A new versionName on the default branch is what publishes. versionCode
         // must rise with it, or Android refuses the update.
-        versionCode = 90
-        versionName = "1.0.33"
+        versionCode = 91
+        versionName = "1.0.34"
     }
 
     buildFeatures {
@@ -61,7 +61,7 @@ android {
         // Sonos players and most renderers speak plain HTTP and have no other way in, at
         // addresses that cannot be listed ahead. Everything on the internet is https.
         disable += "InsecureBaseConfiguration"
-        // The icon is a picture. In one colour it is a blob.
+        // The icon is to be the same as Mandarin's, which has no one-colour version.
         disable += "MonochromeLauncherIcon"
     }
 

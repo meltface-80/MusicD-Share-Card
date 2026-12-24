@@ -107,7 +107,7 @@ class Sources(private val sources: List<Source>) {
      */
     fun here(): Playing? {
         val playing = sources.firstNotNullOfOrNull { source ->
-            runCatching { source.here() }
+            runCatching { source.here()?.plainlyNamed() }
                 .onFailure { Log.w(TAG, "${source.name} would not answer for this device: ${it.message}") }
                 .getOrNull()
         }
@@ -146,7 +146,7 @@ class Sources(private val sources: List<Source>) {
         val volunteered = eachSource(
             sources.map { source ->
                 {
-                    runCatching { source.nowPlaying(null) }
+                    runCatching { source.nowPlaying(null)?.plainlyNamed() }
                         .onFailure { Log.w(TAG, "${source.name} would not answer: ${it.message}") }
                         .getOrNull()
                 }
@@ -260,7 +260,7 @@ class Sources(private val sources: List<Source>) {
     private fun ask(zoneId: String): Playing? {
         val owner = ZoneRef.sourceOf(zoneId) ?: return null
         val source = sources.firstOrNull { it.name.equals(owner, ignoreCase = true) } ?: return null
-        return runCatching { source.nowPlaying(ZoneRef.rawOf(zoneId)) }
+        return runCatching { source.nowPlaying(ZoneRef.rawOf(zoneId))?.plainlyNamed() }
             .onFailure { Log.w(TAG, "${source.name} would not answer for $zoneId: ${it.message}") }
             .getOrNull()
     }

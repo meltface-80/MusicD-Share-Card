@@ -75,14 +75,14 @@ class LookupApiTest {
         val body = remembered(
             "Laughing Stock", "Talk Talk",
             JSONObject()
-                .put("v", 4)
+                .put("v", 5)
                 .put("date", "1991-09-16")
                 .put("bio", "The fifth and final studio album by Talk Talk.")
                 .put("src", "Wikipedia")
                 .put("url", article)
-                .put("genres", JSONArray(listOf("Post-Rock", "Art Rock")))
+                .put("genre", "Alt. & Indie")
         )
-        assertEquals("""["Post-Rock","Art Rock"]""", body.getJSONArray("genres").toString())
+        assertEquals("Alt. & Indie", body.getString("genre"))
         assertEquals("Wikipedia", body.getString("bioSource"))
         assertEquals(article, body.getString("bioUrl"))
         assertEquals("1991-09-16", body.getString("release"))
@@ -93,7 +93,7 @@ class LookupApiTest {
     @Test
     fun `a record remembered before Pitchfork was switched on is asked about again`() {
         val key = Normalize.text("Spiderland") + "||" + Normalize.text("Slint")
-        val facts = shelfWith("extras", key to JSONObject().put("v", 4).put("date", "1991-03-27").toString())
+        val facts = shelfWith("extras", key to JSONObject().put("v", 5).put("date", "1991-03-27").toString())
         fun whole(shelf: CacheStore) =
             TwoRooms().api(shelf).get("/api/extras", record("Spiderland", "Slint")).json.getBoolean("whole")
 

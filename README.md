@@ -5,14 +5,14 @@ https://meltface-80.github.io/MusicD-Share-Card/
 An Android app that makes a share card for whatever you're playing, and posts it
 wherever you want it.
 
-![A share card: the cover with its Pitchfork score, the release date, the title, the artist, two genres and a few lines about the record](docs/screenshots/card.jpg)
+![A share card: the cover with its Pitchfork score, the release date, the title, the artist, its genre and a few lines about the record](docs/screenshots/card.jpg)
 
 The pictures here are the app's own screens, with made-up records.
 
 ## What it does
 
 Open it and you get a card for the record that's on: cover, title, artist, release
-date, genres, a short description from **Wikipedia** and a **Pitchfork** score where
+date, its genre, a short description from **Wikipedia** and a **Pitchfork** score where
 there is one. Then copy it and paste it anywhere, or post it to Discord with a webhook.
 
 Under the card it links out to what's been written about the record —

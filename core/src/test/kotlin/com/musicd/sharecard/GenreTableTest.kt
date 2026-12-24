@@ -53,6 +53,16 @@ class GenreTableTest {
     }
 
     @Test
+    fun `a record is filed under the genre of its most chosen tag`() {
+        val okComputer = listOf("art rock" to 15, "alternative rock" to 22, "rock" to 12, "british" to 40)
+        assertEquals("Alt. & Indie", Genres.parent(okComputer)?.title)
+        val tied = listOf("pop" to 3, "techno" to 3, "house" to 2)
+        assertEquals("of two chosen as often, the one with more behind it", "Electronic", Genres.parent(tied)?.title)
+        assertNull(Genres.parent(listOf("british" to 9)))
+        assertNull(Genres.parent(emptyList()))
+    }
+
+    @Test
     fun `a genre is searched for by its word, and by the styles that word would miss`() {
         val terms = Genres.searchTerms(Genres.genre("rock")!!)
         assertTrue("rock" in terms && "krautrock" in terms)

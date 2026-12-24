@@ -1,7 +1,7 @@
 // @ts-check
 import * as S from "./sizes.js";
 import { fitText, formatReleaseDate } from "./text.js";
-import { measureGenres } from "./genres.js";
+import { measureGenre } from "./genre.js";
 
 /**
  * Everything the card needs to know before it can be sized: the height is a
@@ -14,11 +14,11 @@ export function measure(ctx, data) {
   const meta = release ? "RELEASED " + release.toUpperCase() : "";
   const title = fitText(ctx, data.title, S.TEXT_W, 4, 700, S.TITLE_SIZES, S.TITLE_LH);
   const artist = fitText(ctx, "by " + data.artist, S.TEXT_W, 4, 400, S.ARTIST_SIZES, S.ARTIST_LH);
-  const genres = measureGenres(ctx, data.genres, S.TEXT_X, S.LOGO_X);
+  const genre = measureGenre(ctx, data.genre);
 
   const wordsH = (meta ? S.META_H + S.META_GAP : 0) +
     title.lines.length * title.lh + S.BLOCK_GAP +
-    artist.lines.length * artist.lh + genres.h;
+    artist.lines.length * artist.lh + genre.h;
   const headerH = Math.max(S.ART, wordsH);
 
   const source = data.reviewSource.trim();
@@ -38,7 +38,7 @@ export function measure(ctx, data) {
   const top = Math.max(S.PAD, Math.round((cardH - contentH) / 2));
 
   return {
-    meta, title, artist, genres, review,
+    meta, title, artist, genre, review,
     // Only drawn with the words it credits.
     source: review ? source : "",
     cardH,

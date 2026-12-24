@@ -2,6 +2,7 @@ package com.musicd.sharecard.discover
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.library.Normalize
+import com.musicd.sharecard.library.SoundQuality
 import com.musicd.sharecard.str
 import org.json.JSONArray
 import org.json.JSONObject
@@ -99,7 +100,9 @@ class FilePlayHistory(private val file: File) : PlayHistory {
                     val row = rows.optJSONObject(i) ?: continue
                     val artist = row.str("artist")
                     if (artist.isBlank()) continue
-                    out += PlayHistory.Heard(artist, row.str("album"), row.optLong("seenAt"))
+                    // Written before the sound quality was taken off a name.
+                    val act = SoundQuality.strip(artist)
+                    PlayHistory.fold(out, act, SoundQuality.strip(row.str("album")), row.optLong("seenAt"))
                 }
                 out
             }

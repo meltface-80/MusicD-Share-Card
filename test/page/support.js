@@ -61,7 +61,7 @@ function extras(house, u) {
     ({ service, name, url: `https://${service}.example/search` }));
   return {
     release: "1991-09-23", bio: fast ? null : "An album.", bioSource: "Wikipedia",
-    bioUrl: fast ? null : "https://en.wikipedia.org/x", genres: fast ? [] : ["Rock"],
+    bioUrl: fast ? null : "https://en.wikipedia.org/x", genre: fast ? null : "Rock",
     reading: [{ name: "AllMusic", url: "https://www.allmusic.com/x" }],
     links: links.filter((l) => (house.on || []).includes(l.service)),
     preferred: links.find((l) => l.service === u.searchParams.get("service")) || null,
