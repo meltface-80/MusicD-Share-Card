@@ -94,9 +94,9 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.33" },
+  setup: { version: "1.0.34" },
   extras: {
-    release: "1994-10-17", genres: ["Dream Pop", "Indie Rock"], score: 8.7, isBestNewMusic: true,
+    release: "1994-10-17", genre: "Alt. & Indie", score: 8.7, isBestNewMusic: true,
     reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
       "in a boathouse, with the tide audible under most of its songs, and is named after the last thing the " +

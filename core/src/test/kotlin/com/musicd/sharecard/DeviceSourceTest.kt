@@ -6,6 +6,7 @@ import com.musicd.sharecard.device.DeviceAudio.Report
 import com.musicd.sharecard.device.DeviceAudio.Session
 import com.musicd.sharecard.device.DeviceSource
 import com.musicd.sharecard.source.PlayState
+import com.musicd.sharecard.source.Sources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -241,6 +242,14 @@ class DeviceSourceTest {
         val here = source(granted(spotify, qobuz)).here()
         assertEquals("Ensoulment", here?.album)
         assertEquals("android:this", here?.zoneId)
+    }
+
+    @Test
+    fun `OBSERVED Spotify's Lossless is not on the card for this phone`() {
+        val playing = spotify.copy(artist = "Iron Maiden • Lossless", album = "Iron Maiden (2015 Remaster)")
+        val here = Sources(listOf(source(granted(playing)))).here()
+        assertEquals("Iron Maiden", here?.artist)
+        assertEquals("Iron Maiden (2015 Remaster)", here?.album)
     }
 
     @Test

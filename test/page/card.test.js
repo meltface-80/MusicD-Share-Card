@@ -23,7 +23,7 @@ function spyOnCanvas() {
   };
 }
 
-test("the card says the date, the record, the act, its genres and the review", async () => {
+test("the card says the date, the record, the act, its genre and the review", async () => {
   const page = await app.open({ ...record, extras: { score: 9.4, isBestNewMusic: true } }, { before: spyOnCanvas });
   await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("Rock"));
   await page.waitForSelector("#stage img");
@@ -39,7 +39,7 @@ test("the card says the date, the record, the act, its genres and the review", a
 });
 
 test("a score not looked up before is added to a card that was remembered", async () => {
-  const known = { release: "1991-09-23", bio: "An album.", genres: ["Rock"], reading: [], links: [] };
+  const known = { release: "1991-09-23", bio: "An album.", genre: "Rock", reading: [], links: [] };
   const page = await app.open({ ...record, answer: (_, u) => u.pathname !== "/api/extras" ? undefined :
     { json: u.searchParams.get("fast") ? { ...known, whole: false } : { ...known, score: 9.4, whole: true } }
   }, { before: spyOnCanvas });

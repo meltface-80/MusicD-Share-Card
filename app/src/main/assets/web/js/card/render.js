@@ -19,7 +19,7 @@
  */
 import * as S from "./sizes.js";
 import { measure } from "./measure.js";
-import { drawGenres } from "./genres.js";
+import { drawGenre } from "./genre.js";
 import { drawScore, drawServiceMark } from "./badges.js";
 import { drawCover, drawSoftened, loadImage, roundRectPath } from "./shapes.js";
 
@@ -33,7 +33,7 @@ import { drawCover, drawSoftened, loadImage, roundRectPath } from "./shapes.js";
  * @property {string} releaseRaw "1991-09-23", "1991-09" or "1991"
  * @property {string} review
  * @property {string} reviewSource
- * @property {string[]} genres
+ * @property {string} genre
  * @property {number | null} score
  * @property {boolean} bestNewMusic
  * @property {string} service "qobuz", "tidal" or anything else for no mark
@@ -127,7 +127,7 @@ function drawWords(ctx, layout) {
   }
   y = drawLines(ctx, layout.title, 700, S.INK_TITLE, S.TEXT_X, y) + S.BLOCK_GAP;
   y = drawLines(ctx, layout.artist, 400, S.INK_ARTIST, S.TEXT_X, y);
-  drawGenres(ctx, layout.genres, y);
+  drawGenre(ctx, layout.genre, S.TEXT_X, y);
 }
 
 /** @param {CanvasRenderingContext2D} ctx @param {import("./measure.js").Layout} layout */

@@ -3,6 +3,16 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.34
+
+- The card no longer says "Lossless", or a format, bit depth or bit rate, after a name.
+  Spotify writes it into the artist, and the same goes for any other app or player.
+- Records from Spotify get their release date and genre. They were being looked up as
+  "Iron Maiden • Lossless", which is nobody.
+- The card has one genre, the broad one: Metal, and not Heavy Metal or NWOBHM.
+- Acts already remembered with "Lossless" in their name are put right on Discover.
+- The app's icon is Mandarin's duck on brass.
+
 ## 1.0.33
 
 - Discover can be narrowed to the genres you want. Press **Focus** at the top of it

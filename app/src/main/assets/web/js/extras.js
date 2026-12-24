@@ -8,7 +8,7 @@
  * @property {string} bio
  * @property {string} bioSource
  * @property {string} bioUrl
- * @property {string[]} genres
+ * @property {string} genre
  * @property {number | null} score
  * @property {boolean} isBestNewMusic
  * @property {string} reviewUrl
@@ -21,7 +21,7 @@
 
 /** @type {Extras} */
 export const EMPTY = {
-  release: "", bio: "", bioSource: "", bioUrl: "", genres: [], score: null,
+  release: "", bio: "", bioSource: "", bioUrl: "", genre: "", score: null,
   isBestNewMusic: false, reviewUrl: "", reading: [], links: [], preferred: null, whole: false
 };
 
@@ -34,7 +34,7 @@ export function extrasOf(j) {
     bio: answer.bio || "",
     bioSource: answer.bioSource || "",
     bioUrl: answer.bioUrl || "",
-    genres: list(answer.genres).map(String),
+    genre: answer.genre || "",
     score: typeof answer.score === "number" ? answer.score : null,
     isBestNewMusic: !!answer.isBestNewMusic,
     reviewUrl: answer.reviewUrl || "",
@@ -56,7 +56,7 @@ export function merge(a, b) {
     bio: b.bio || a.bio,
     bioSource: b.bioSource || a.bioSource,
     bioUrl: b.bioUrl || a.bioUrl,
-    genres: b.genres.length ? b.genres : a.genres,
+    genre: b.genre || a.genre,
     score: b.score ?? a.score,
     isBestNewMusic: b.isBestNewMusic || a.isBestNewMusic,
     reviewUrl: b.reviewUrl || a.reviewUrl,
@@ -70,6 +70,6 @@ export function merge(a, b) {
 /** Whether `next` would change the card or the links under it. @param {Extras} was @param {Extras} next */
 export function saysMore(was, next) {
   const shown = (/** @type {Extras} */ e) =>
-    JSON.stringify([e.release, e.bio, e.score, e.genres, e.reviewUrl, e.bioUrl]);
+    JSON.stringify([e.release, e.bio, e.score, e.genre, e.reviewUrl, e.bioUrl]);
   return shown(was) !== shown(next);
 }

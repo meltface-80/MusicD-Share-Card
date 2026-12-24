@@ -50,6 +50,18 @@ object Genres {
     }
 
     /**
+     * The one genre a record is filed under, from its tags and how many people chose
+     * each: where the most chosen one belongs. Of two chosen as often, the genre more
+     * people chose in all.
+     */
+    fun parent(votes: List<Pair<String, Int>>): Genre? {
+        val placed = votes.mapNotNull { (tag, count) -> place(tag)?.genre?.let { it to count } }
+        val most = placed.maxOfOrNull { it.second } ?: return null
+        return placed.filter { it.second == most }.map { it.first }.distinct()
+            .maxByOrNull { genre -> placed.filter { it.first == genre }.sumOf { it.second } }
+    }
+
+    /**
      * What to search MusicBrainz's tags for to find [genre]. A tag is matched by its
      * words, so "rock" finds "hard rock" and only the styles without it are added.
      */

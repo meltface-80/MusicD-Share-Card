@@ -62,7 +62,7 @@ internal class LookupRoutes(
                 .putOrNull("bio", bio?.description)
                 .putOrNull("bioSource", bio?.source)
                 .putOrNull("bioUrl", bio?.url)
-                .put("genres", Json.strings(extras?.genres.orEmpty()))
+                .putOrNull("genre", extras?.genre)
                 .put("reading", reading(chosen, artist, album, extras?.artist?.url))
                 .put("score", review?.score ?: JSONObject.NULL)
                 .put("isBestNewMusic", review?.isBestNewMusic ?: false)

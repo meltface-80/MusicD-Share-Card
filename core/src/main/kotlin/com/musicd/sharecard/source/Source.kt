@@ -1,5 +1,7 @@
 package com.musicd.sharecard.source
 
+import com.musicd.sharecard.library.SoundQuality
+
 /**
  * Something that can say what is playing: Roon, Lyrion, Sonos, a UPnP renderer,
  * the phone itself.
@@ -66,6 +68,13 @@ internal fun quality(playing: Playing): Int = when {
     playing.track.isNotEmpty() -> 0
     else -> -1
 }
+
+/** The same answer without the sound quality an app wrote beside a name. */
+internal fun Playing.plainlyNamed(): Playing = copy(
+    album = SoundQuality.strip(album),
+    artist = SoundQuality.strip(artist),
+    track = SoundQuality.strip(track)
+)
 
 /** One room a card can be about, named uniquely across sources. */
 data class ZoneRef(

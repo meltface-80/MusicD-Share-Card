@@ -110,4 +110,16 @@ class PlayHistoryTest {
         h.remember("Slint", "Tweez")
         assertEquals(listOf("Slint", "Low"), h.recent().map { it.artist })
     }
+
+    @Test
+    fun `an act written down with the sound quality is read back without it`() {
+        File(tmp.root, "history.json").writeText(
+            """[{"artist":"Iron Maiden","album":"Killers","seenAt":1},{"artist":"Slint","album":"Tweez","seenAt":2},
+                {"artist":"Iron Maiden • Lossless","album":"Iron Maiden (2015 Remaster)","seenAt":3}]"""
+        )
+        assertEquals(
+            listOf("Iron Maiden" to "Iron Maiden (2015 Remaster)", "Slint" to "Tweez"),
+            store().recent().map { it.artist to it.album }
+        )
+    }
 }

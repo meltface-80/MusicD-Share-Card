@@ -42,10 +42,7 @@ first key was lost, so nothing before 1.0.31 can be updated over. The fingerprin
 
 ## Icons
 
-- `tools/icon/source.svg` is the icon. Every other one is generated; an edit to an output is
-  put back by the next run.
-- Two steps: `make-icons.py --render` draws the two masters in a browser, and
-  `make-icons.py` makes the rest from them. CI checks the second, because two browsers do
-  not draw the same edges.
-- The Android icon is two bitmaps: a vector there holds no shadow or glow. The artwork is
-  sized by its radius, to stay inside a round mask.
+- The Android icon is Mandarin's: its duck, copied from that app as it is at every size,
+  on its brass. A smaller size made here from the largest was not the same picture.
+- `make-icons.py` makes the page's icons and the project page's from the largest of those,
+  and CI checks that they are what it makes.

@@ -25,6 +25,11 @@ ListenBrainz and Deezer.
 - Stored answers carry a version. Raise it when old ones would be wrong, or the fix looks
   as if it did nothing for a week.
 
+## The genre
+
+- One, and a broad one: the genre in `Genres` that the record's most chosen MusicBrainz
+  genre belongs to. The owner asked for the parent and not the style.
+
 ## The write-up
 
 Wikipedia's ranking does not choose the record. `albumArticleFits` wants the act named in the

@@ -10,6 +10,9 @@ shell copies them into plain data and `:core` decides.
 - Everywhere else it is the last source, and one room, "This device", however many apps
   hold a session.
 - Spotify and Qobuz were both seen giving title, artist, album and cover.
+- Spotify was seen giving the act as "Iron Maiden • Lossless". `Sources` takes that off
+  every answer (`SoundQuality`), or the record has no date and no genre: nobody is filed
+  under that name.
 
 ## Covers
 

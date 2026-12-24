@@ -5,7 +5,6 @@ import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import okhttp3.OkHttpClient
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -37,7 +36,8 @@ class Metadata(
         val artist: Bio? = null,
         /** What the similar-artist lookup asks with; the date search finds it anyway. */
         val artistMbid: String? = null,
-        val genres: List<String> = emptyList()
+        /** One broad genre, as the card writes it: "Metal". */
+        val genre: String? = null
     ) {
         val year: Int? get() = released?.take(4)?.toIntOrNull()
     }
@@ -88,7 +88,7 @@ class Metadata(
             album = part { wikipedia.album(title, artist) },
             artist = part { wikipedia.artist(artist, title) },
             artistMbid = release?.artistMbid,
-            genres = release?.group?.let { part { musicBrainz.genres(it) } }.orEmpty()
+            genre = release?.group?.let { part { musicBrainz.genre(it) } }
         )
         // A host that did not answer has not said there is nothing. Kept, one
         // busy moment would be a record with no date for a week.
@@ -127,18 +127,17 @@ class Metadata(
         .put("src", extras.album?.source ?: JSONObject.NULL)
         .put("url", extras.album?.url ?: JSONObject.NULL)
         .put("amb", extras.artistMbid ?: JSONObject.NULL)
-        .put("genres", JSONArray(extras.genres))
+        .put("genre", extras.genre ?: JSONObject.NULL)
         .toString()
 
     private fun decode(text: String): AlbumExtras? {
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return null
         if (json.optInt("v", 1) < SHAPE) return null
-        val genres = json.optJSONArray("genres")
         return AlbumExtras(
             released = json.strOrNull("date"),
             album = json.strOrNull("bio")?.let { Bio(it, json.str("src"), json.strOrNull("url")) },
             artistMbid = json.strOrNull("amb"),
-            genres = genres?.let { list -> (0 until list.length()).map { list.getString(it) } }.orEmpty()
+            genre = json.strOrNull("genre")
         )
     }
 
@@ -156,8 +155,8 @@ class Metadata(
 
         /**
          * Raised when what is already on disk should be looked up again: 2 for
-         * dates that were a pressing's, 3 for whole dates, 4 for genres.
+         * dates that were a pressing's, 3 for whole dates, 4 for genres, 5 for one genre.
          */
-        const val SHAPE = 4
+        const val SHAPE = 5
     }
 }

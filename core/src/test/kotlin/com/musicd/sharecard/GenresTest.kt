@@ -1,7 +1,6 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.meta.Metadata
-import com.musicd.sharecard.meta.MusicBrainz
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -12,7 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The genres under the artist, from the page of the record itself. */
+/** The genre under the artist, from the page of the record itself. */
 class GenresTest {
 
     private val server = MockWebServer()
@@ -39,10 +38,9 @@ class GenresTest {
     private val metadata = Metadata(OkHttpClient(), "test/1.0", musicBrainzBase = host, wikipediaBase = host)
 
     @Test
-    fun `the most agreed-on come first, four at most, written as a card writes them`() {
-        val genres = metadata.extras("Screamadelica", "Primal Scream").genres
-        assertEquals(listOf("Rock", "Acid House", "Electronic", "House"), genres)
-        assertEquals("kept for next time", genres, metadata.cachedExtras("Screamadelica", "Primal Scream")?.genres)
+    fun `a card has one broad genre, where the most agreed-on name belongs`() {
+        assertEquals("Rock", metadata.extras("Screamadelica", "Primal Scream").genre)
+        assertEquals("kept for next time", "Rock", metadata.cachedExtras("Screamadelica", "Primal Scream")?.genre)
     }
 
     @Test
@@ -50,16 +48,15 @@ class GenresTest {
         genresAnswer = MockResponse().setResponseCode(503)
         val extras = metadata.extras("Screamadelica", "Primal Scream")
         assertEquals("1991-09-23", extras.released)
-        assertEquals(emptyList<String>(), extras.genres)
+        assertNull(extras.genre)
         assertNull("not an answer, so asked again next time", metadata.cachedExtras("Screamadelica", "Primal Scream"))
     }
 
     @Test
-    fun `names are capitalised and initials stay initials`() {
-        assertEquals("Alternative/Indie Rock", MusicBrainz.titleCase("alternative/indie rock"))
-        assertEquals("Neo-Psychedelia", MusicBrainz.titleCase("neo-psychedelia"))
-        assertEquals("Contemporary R&B", MusicBrainz.titleCase("contemporary r&b"))
-        assertEquals("UK Garage", MusicBrainz.titleCase("uk garage"))
+    fun `a style is never what the card says, only the genre it is a style of`() {
+        genresAnswer = MockResponse().setBody("""{"genres":[{"count":2,"name":"rock"},
+            {"count":11,"name":"heavy metal"},{"count":7,"name":"nwobhm"},{"count":1,"name":"british"}]}""")
+        assertEquals("Metal", metadata.extras("Screamadelica", "Primal Scream").genre)
     }
 
     private companion object {

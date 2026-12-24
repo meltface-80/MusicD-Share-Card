@@ -82,7 +82,7 @@ async function paint(mine, playing, extras) {
     releaseRaw: extras.release,
     review: trimReview(extras.bio),
     reviewSource: extras.bioSource,
-    genres: extras.genres,
+    genre: extras.genre,
     score: extras.score,
     bestNewMusic: extras.isBestNewMusic,
     service: playing.service || ""

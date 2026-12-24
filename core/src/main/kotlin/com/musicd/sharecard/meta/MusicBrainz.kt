@@ -1,10 +1,10 @@
 package com.musicd.sharecard.meta
 
+import com.musicd.sharecard.genre.Genres
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
-import java.util.Locale
 
 /** When a record came out, what kind of music it is and which act made it. */
 internal class MusicBrainz(private val host: JsonHost, private val note: (String) -> Unit) {
@@ -42,10 +42,14 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
         )
     }
 
-    /** What kind of music the record is, the most agreed-on first. */
-    fun genres(group: String): List<String> {
-        val json = host.get("/ws/2/release-group/${urlEncode(group)}?inc=genres&fmt=json") ?: return emptyList()
-        return readGenres(json).also { note("genres: ${it.joinToString().ifEmpty { "none given" }}") }
+    /** What kind of music the record is, in the broadest word for it: "Metal". */
+    fun genre(group: String): String? {
+        val json = host.get("/ws/2/release-group/${urlEncode(group)}?inc=genres&fmt=json") ?: return null
+        val votes = readGenres(json)
+        return Genres.parent(votes)?.title.also { genre ->
+            val from = votes.joinToString { "${it.first} ${it.second}" }.ifEmpty { "nothing" }
+            note("genre: ${genre ?: "none"}, from $from")
+        }
     }
 
     private fun query(what: String, title: String, artist: String): String {
@@ -113,13 +117,11 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
         )
     }
 
-    private fun readGenres(json: JSONObject): List<String> {
+    /** Each genre the record has been given, and by how many people. */
+    private fun readGenres(json: JSONObject): List<Pair<String, Int>> {
         val rows = json.optJSONArray("genres") ?: return emptyList()
         return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-            .sortedByDescending { it.optInt("count", 0) }
-            .mapNotNull { it.strOrNull("name") }
-            .map(::titleCase)
-            .take(MAX_GENRES)
+            .mapNotNull { row -> row.strOrNull("name")?.let { it to row.optInt("count", 0) } }
     }
 
     /**
@@ -153,16 +155,6 @@ internal class MusicBrainz(private val host: JsonHost, private val note: (String
         /** Every record that shares a title, the single and the live one included. */
         private const val GROUPS = 25
         private const val PRESSINGS = 5
-        private const val MAX_GENRES = 4
         private val YEARS = 1880..2100
-
-        /** "alternative rock" as a card writes it; "r&b" and "uk garage" are initials. */
-        internal fun titleCase(genre: String): String =
-            Regex("[^ /-]+").replace(genre) { word ->
-                if (word.value in INITIALS) word.value.uppercase(Locale.ROOT)
-                else word.value.replaceFirstChar { it.titlecase(Locale.ROOT) }
-            }
-
-        private val INITIALS = setOf("r&b", "uk", "edm", "idm", "ebm", "mpb", "aor", "nwobhm")
     }
 }
