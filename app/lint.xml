@@ -2,7 +2,7 @@
 <!-- The owner wants the app upright and nothing else. Both rules ask for one that turns. -->
 <lint>
     <issue id="DiscouragedApi">
-        <ignore regexp="fixed orientation" />
+        <ignore regexp="Fixed screen orientations" />
     </issue>
     <issue id="LockedOrientationActivity">
         <ignore path="src/main/AndroidManifest.xml" />
