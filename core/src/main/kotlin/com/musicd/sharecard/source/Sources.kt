@@ -154,9 +154,52 @@ class Sources(private val sources: List<Source>) {
         listOf("${source.name}:") + lines.map { "  $it" }
     }
 
-    /** Anything the user has to do, from any source. */
-    fun notices(): List<String> = sources.mapNotNull { source ->
-        runCatching { source.notice() }.getOrNull()
+    /**
+     * Anything the user has to do, from any source.
+     *
+     * @param offeringAccess the page asking can open Android's own screen for a
+     *   source that [needsAccess], and says so with a button. That source's
+     *   sentence is left out then: it is written for somebody who has to find
+     *   the screen by hand, and beside the button it is the same thing twice.
+     */
+    fun notices(offeringAccess: Boolean = false): List<String> = sources.mapNotNull { source ->
+        runCatching {
+            if (offeringAccess && source.needsAccess()) null else source.notice()
+        }.getOrNull()
+    }
+
+    /**
+     * WHAT THIS PHONE IS PLAYING, WITHOUT ASKING THE NETWORK ANYTHING.
+     *
+     * Asked for in as many words: "if the music is being played from an app on
+     * this phone it must detect it and generate the share card regardless of
+     * what's detected on the local network". The ladder in [nowPlaying] could
+     * not deliver that and was never meant to: it puts the phone LAST on a tie,
+     * it waits for every other source to answer first, and with one room of the
+     * house also playing the app showed a chooser instead of a card.
+     *
+     * So this is asked before any of it, by a caller that knows the person
+     * asking is holding the device — see [CardApi]'s loopback check. A browser
+     * across the house still gets the ladder, because from there the phone is
+     * one more room.
+     *
+     * The zone filter applies as it does everywhere: a room switched off
+     * answers nothing.
+     */
+    fun here(): Playing? = sources.firstNotNullOfOrNull { source ->
+        runCatching { source.here() }
+            .onFailure { Log.w(TAG, "${source.name} would not answer for this device: ${it.message}") }
+            .getOrNull()
+    }?.takeIf { zoneFilter(it.zoneId) }
+
+    /**
+     * Is a permission the reason [zoneId] cannot answer? Null asks about the
+     * house, which a blocked phone is part of; a NAMED room is only blocked by
+     * its own source, or a silent Kitchen would be blamed on Android.
+     */
+    fun needsAccess(zoneId: String? = null): Boolean = sources.any { source ->
+        (zoneId == null || ZoneRef.sourceOf(zoneId).equals(source.name, ignoreCase = true)) &&
+            runCatching { source.needsAccess() }.getOrDefault(false)
     }
 
     /** True when at least one source can see something. */

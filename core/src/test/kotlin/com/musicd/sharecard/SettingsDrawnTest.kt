@@ -162,6 +162,25 @@ class SettingsDrawnTest {
     }
 
     @Test
+    fun `a settings screen taller than the phone can still be reached`() {
+        /*
+         * MEASURED IN A BROWSER at 320x568: the menu lost its first row and the
+         * app list lost its Back button, because the stage centres what it
+         * holds and hides whatever falls outside it. Zones has no upper limit,
+         * so this is not only about small phones.
+         */
+        assertTrue(
+            "the stage is never told it is holding a settings screen",
+            code(page).any { it.contains("\"listing\"") && it.contains(".wh") }
+        )
+        val css = File("../app/src/main/assets/web/style.css").readText()
+        val rule = css.substringAfter(".stage.listing {").substringBefore("}")
+        assertTrue("it must scroll", rule.contains("overflow-y: auto"))
+        // Centred, the top of a list that overflows cannot be scrolled to.
+        assertTrue("it must start at the top", rule.contains("align-items: flex-start"))
+    }
+
+    @Test
     fun `the extra reading chips are drawn`() {
         /*
          * `/api/extras` answers with a `reading` array — AllMusic, an artist's

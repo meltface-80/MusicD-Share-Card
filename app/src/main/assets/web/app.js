@@ -99,6 +99,19 @@
    */
   let pickerUsed = false;
 
+  /**
+   * What the Android app can do that a page cannot: open a Settings screen,
+   * open an app with no link of its own. Null in every browser, and every use
+   * of it is feature-detected, so the same page is served to both.
+   */
+  const shell = window.MusicDShare || null;
+
+  /** This phone is blocked from seeing its own music, and can be unblocked. */
+  let grantNeeded = false;
+
+  /** The record open on Discover, as { pick, extras }, or null. */
+  let record = null;
+
   const isIOS = /iP(hone|ad|od)/.test(navigator.platform || "") ||
     (navigator.userAgent.includes("Mac") && "ontouchend" in document);
 
@@ -134,6 +147,7 @@
   function restage() {
     stage.classList.toggle("scrolls", !!stage.querySelector(".diag"));
     stage.classList.toggle("choosing", !!stage.querySelector(".rooms"));
+    stage.classList.toggle("listing", !!stage.querySelector(".wh"));
     stage.classList.toggle(
       "browsing",
       !!(stage.querySelector(".newgrid") || stage.querySelector(".newone"))
@@ -349,17 +363,45 @@
     errEl.textContent = "";
     nowEl.textContent = "";
     noticeText = "";
+    grantNeeded = false;
+    record = null;
     busy(true);
     spinner("Looking for what’s playing…");
 
+    let grantTimer = null;
     try {
+      /*
+       * THIS PHONE FIRST, AND THE NETWORK ONLY AFTER IT.
+       *
+       * Listing the rooms is a discovery sweep, and it used to be the first
+       * thing asked. On mobile data there is nothing to discover and the sweep
+       * has to time out to say so, so music playing on the phone itself waited
+       * on a network that had no part in it. This request opens no socket.
+       *
+       * Only when no room has been picked: a named one is a lock, and somebody
+       * who chose the Kitchen is asking about the Kitchen.
+       */
+      if (!zoneSel.value) {
+        const here = await askHere(signal);
+        if (mine !== token) return;
+        if (here.album || here.artist) {
+          // The rooms are still wanted in the picker. They are not waited for.
+          loadZones(force, signal);
+          await readyRow(signal);
+          if (mine !== token) return;
+          await buildCard(mine, here);
+          return;
+        }
+        // Refused, and the rooms may still answer in a moment. A short wait
+        // keeps this from flashing past on a network that is quick; on one
+        // that is slow or absent it is on screen while the sweep runs.
+        if (here.grant) {
+          grantTimer = setTimeout(() => { if (mine === token) showGrant(false); }, 1200);
+        }
+      }
+
       await loadZones(force, signal);
-      // Once per page, not once per card: the version and the variant cannot
-      // change while this page is open, and this route opens no socket to
-      // anything. buildActions needs the variant, so it must be in hand before
-      // the first paint rather than arriving with the update bar.
-      if (!setup.version) await refreshSetup();
-      await loadWebhooks(signal);
+      await readyRow(signal);
       if (mine !== token) return;
 
       const params = new URLSearchParams();
@@ -369,6 +411,7 @@
       // request Settings has to be able to walk away from.
       const playing = await getJson("/api/now-playing?" + params, signal);
       if (mine !== token) return;
+      clearTimeout(grantTimer);
 
       // MORE THAN ONE ROOM ON. The server decides this, not the page: the
       // rule for when a grid beats a card lives in :core where it is tested,
@@ -379,15 +422,23 @@
         // them — emptied and hidden. There is no card, so they have nothing
         // to act on, and the grid takes the space they leave.
         const chooserNotices = playing.notices || [];
-        hintEl.textContent = chooserNotices.length
+        grantNeeded = !!playing.grant;
+        drawHint(chooserNotices.length
           ? chooserNotices.join(" ")
-          : "Tap a room to make its card.";
+          : "Tap a room to make its card.");
         return;
       }
 
       if (!playing.album && !playing.artist) {
-        message(playing.reason || "Nothing is playing.");
         var notices = playing.notices || [];
+        // NOT "NOTHING IS PLAYING". The app cannot know that while Android is
+        // refusing it, and there is something to do about it.
+        if (playing.grant) {
+          if (!stage.querySelector(".grant")) showGrant(false);
+          hintEl.textContent = notices.join(" ");
+          return;
+        }
+        message(playing.reason || "Nothing is playing.");
         var noPlayers = !playing.reason || playing.reason.indexOf("No players") === 0;
         // A source asking to be let in is not a failure, and must not be
         // buried under a network troubleshooter — a first Roon run needs one
@@ -401,15 +452,7 @@
         if (noPlayers && !notices.length) offerDiagnostics();
         return;
       }
-      noticeText = (playing.notices && playing.notices.length)
-        ? playing.notices.join(" ") : "";
-      if (noticeText) hintEl.textContent = noticeText;
-
-      spinner("Building the card…");
-      await ensureFont();
-      if (mine !== token) return;
-
-      await draw(mine, playing);
+      await buildCard(mine, playing);
     } catch (e) {
       if (mine !== token) return;
       // ABANDONING THIS LOAD IS NOT A FAILURE. Opening Settings aborts
@@ -420,9 +463,149 @@
       message("Could not build the card.");
       errEl.textContent = (e && e.message) ? e.message : String(e);
     } finally {
+      clearTimeout(grantTimer);
       if (mine === token) busy(false);
     }
   }
+
+  /** What this phone itself is playing. An answer that failed is no answer. */
+  async function askHere(signal) {
+    try {
+      return await getJson("/api/now-playing?here=1", signal);
+    } catch (e) {
+      // Being abandoned is the caller's to hear about; see load().
+      if (e && e.name === "AbortError") throw e;
+      return {};
+    }
+  }
+
+  /**
+   * What the action row needs before a card can be painted over it.
+   *
+   * Setup once per page, not once per card: the version and the variant cannot
+   * change while this page is open, and this route opens no socket to anything.
+   * buildActions needs the variant, so it must be in hand before the first
+   * paint rather than arriving with the update bar.
+   */
+  async function readyRow(signal) {
+    if (!setup.version) await refreshSetup();
+    await loadWebhooks(signal);
+  }
+
+  async function buildCard(mine, playing) {
+    noticeText = (playing.notices || []).join(" ");
+    grantNeeded = !!playing.grant;
+    if (noticeText || grantNeeded) drawHint(noticeText);
+
+    spinner("Building the card…");
+    await ensureFont();
+    if (mine !== token) return;
+    await draw(mine, playing);
+  }
+
+  /*
+   * The line under the card, and the way out when this phone is blocked.
+   *
+   * A card from another room is still a card, so being refused by Android does
+   * not take its place. But the person holding this phone asked for the phone,
+   * so the button that fixes it goes on the line under the card, where the
+   * paragraph describing four levels of Android's menus used to be.
+   */
+  function drawHint(text) {
+    hintEl.textContent = text;
+    if (!grantNeeded) return;
+    const b = document.createElement("button");
+    b.className = "hint-go";
+    b.textContent = "Show what this phone is playing";
+    b.onclick = () => openGrant();
+    hintEl.appendChild(b);
+  }
+
+  /*
+   * ANDROID IS REFUSING, AND ONLY A HAND ON THIS PHONE CAN CHANGE THAT.
+   *
+   * What another app is playing is behind the notification access switch, and
+   * no app can turn it on for itself. Reported from a phone with Spotify
+   * playing and this room switched on in Settings: the app knew exactly why it
+   * could see nothing, and said so only in the diagnostics.
+   *
+   * THE SECOND ROW IS FOR A REFUSAL THIS APP CANNOT SEE COMING. Android turns
+   * the switch down for an app that did not come from the Play Store, and the
+   * way past it is in a menu that appears only after it has refused once. So
+   * the order matters and the rows are numbered.
+   *
+   * In a browser on the phone there is no shell to open anything, so the same
+   * two steps are given as paths.
+   */
+  function showGrant(withBack) {
+    const direct = !!(shell && shell.openNotificationAccess && shell.openAppInfo);
+    const step = (id, name, note, path) => direct
+      ? menuRow(id, name, note)
+      : '<div class="set-row"><span class="set-row-text"><b>' + escapeHtml(name) +
+        '</b><span class="set-row-note">' + escapeHtml(path) + "</span></span></div>";
+    show(
+      '<div class="wh set grant">' +
+      '<h3 class="grant-title">Android is hiding what this phone is playing</h3>' +
+      '<p class="wh-note">Share Card needs notification access to see what Spotify, ' +
+      "Qobuz and your other music apps are playing. It never reads your notifications.</p>" +
+      step("grant-open", "1. Turn on notification access",
+        "Opens the switch in Android’s settings",
+        "Settings → Apps → Special app access → Notification access → Share Card") +
+      step("grant-restricted", "2. Only if Android refuses",
+        "Opens App info. Tap ⋮, then Allow restricted settings, then do step 1 again",
+        "Settings → Apps → Share Card → ⋮ → Allow restricted settings, " +
+          "then do step 1 again") +
+      '<div class="wh-buttons">' +
+      (withBack ? '<button id="grant-back">Back</button>' : "") +
+      '<button id="grant-check">Check again</button></div></div>'
+    );
+    if (direct) {
+      bind("grant-open", () => shell.openNotificationAccess());
+      bind("grant-restricted", () => shell.openAppInfo());
+    }
+    bind("grant-back", () => load(false));
+    bind("grant-check", () => checkGrant(true));
+  }
+
+  /** The same, reached from under a card that belongs to another room. */
+  function openGrant() {
+    claimStage();
+    clearCardRows();
+    errEl.textContent = "";
+    showGrant(true);
+  }
+
+  /**
+   * Has it been let in? Leaves the steps alone if not.
+   *
+   * A full load() would take the panel down and put it back, twice, for
+   * somebody going to Settings for step 2 and again for step 1.
+   */
+  async function checkGrant(asked) {
+    errEl.textContent = "";
+    let here;
+    try {
+      here = await getJson("/api/now-playing?here=1");
+    } catch (e) {
+      here = { grant: true };
+    }
+    if (!stage.querySelector(".grant")) return;
+    if (!here.grant) { load(false); return; }
+    if (asked) {
+      errEl.textContent = "Android is still refusing. If the switch will not stay on, " +
+        "do step 2 and then step 1 again.";
+    }
+  }
+
+  /*
+   * Called by the Android shell, once, when somebody comes back from a Settings
+   * screen this page opened. NOT on every return to the app: that would throw
+   * away the card each time, which is a bug this page has had — see
+   * PageRefreshTest. With no request for access on screen it does nothing.
+   */
+  window.shareCardReturned = () => {
+    if (stage.querySelector(".grant")) checkGrant(false);
+  };
 
   /*
    * Draw once from what is already known, then redraw if the slow lookup adds
@@ -508,7 +691,7 @@
 
   const EMPTY = {
     release: "", bio: "", bioSource: "", bioUrl: "", score: null,
-    isBestNewMusic: false, reviewUrl: "", links: [], reading: []
+    isBestNewMusic: false, reviewUrl: "", links: [], reading: [], preferred: null
   };
 
   function extrasOf(j) {
@@ -521,6 +704,7 @@
       isBestNewMusic: !!(j && j.isBestNewMusic),
       reviewUrl: (j && j.reviewUrl) || "",
       reading: (j && j.reading) || [],
+      preferred: (j && j.preferred) || null,
       links: (j && Array.isArray(j.links)) ? j.links : []
     };
   }
@@ -535,6 +719,7 @@
       isBestNewMusic: b.isBestNewMusic || a.isBestNewMusic,
       reviewUrl: b.reviewUrl || a.reviewUrl,
       reading: (b.reading && b.reading.length) ? b.reading : a.reading,
+      preferred: b.preferred || a.preferred,
       // The fast path already carries these — they need no lookup — so a slow
       // answer that came back empty must not wipe them.
       links: (b.links && b.links.length) ? b.links : a.links
@@ -602,7 +787,14 @@
    * is the review itself.
    */
   /*
-   * THE PREFERRED SERVICE, AND WHY IT IS NOT A SETTING.
+   * THE PREFERRED SERVICE, AND WHY HOLDING ITS CHIP IS HOW IT IS CHOSEN.
+   *
+   * DISCOVER NEEDED MORE THAN THAT AND HAS IT. A record opened there leads with
+   * one button for the app somebody uses, and a held chip cannot be where that
+   * is chosen: it is a gesture nobody is told about, it needs the service
+   * switched on already, and Roon has no chip to hold. So there is a screen
+   * that asks (showServicePicker), once, and the held chip still works and
+   * still means the same thing. Below is why the chip came first.
    *
    * The suggestion chips have to link SOMEWHERE, and that was Qobuz for
    * everybody because Qobuz is first in the list. Making it a choice would
@@ -625,20 +817,65 @@
   const PREF_KEY = "sharecard.preferredService";
   const DEFAULT_SERVICE = "qobuz";
 
-  function preferredService() {
+  /*
+   * ROON IS KEPT APART FROM THE SERVICES, because the suggestions under a card
+   * have to be links and Roon has none. Choosing it for Discover leaves the
+   * service those chips point at exactly as it was; choosing any service puts
+   * Discover back on that one. One answer at a time, and the last one wins.
+   */
+  const ROON_KEY = "sharecard.discoverInRoon";
+
+  /** What was chosen on this page, for a window where storage throws. */
+  const held = {};
+
+  function recall(key) {
+    if (key in held) return held[key];
     try {
-      return localStorage.getItem(PREF_KEY) || DEFAULT_SERVICE;
+      return localStorage.getItem(key) || "";
     } catch (e) {
-      return DEFAULT_SERVICE;
+      return "";
     }
   }
 
-  function setPreferredService(service) {
-    if (!service || service === preferredService()) return;
+  function remember(key, value) {
+    held[key] = value;
     try {
-      localStorage.setItem(PREF_KEY, service);
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
     } catch (e) { /* the choice lasts this session, which is better than none */ }
+  }
+
+  function preferredService() {
+    return recall(PREF_KEY) || DEFAULT_SERVICE;
+  }
+
+  /**
+   * The app Discover opens a record in, or "" when nobody has said.
+   *
+   * NO DEFAULT HERE, where the suggestion chips have one. A chip has to point
+   * somewhere; this is a button with a service's name on it, and naming one
+   * nobody chose would be this app choosing for them.
+   */
+  function discoverApp() {
+    if (canOpenRoon() && recall(ROON_KEY)) return "roon";
+    return recall(PREF_KEY);
+  }
+
+  /** Only the Android app can: Roon has no link for a browser to follow. */
+  function canOpenRoon() {
+    return !!(shell && shell.openRoon);
+  }
+
+  function setPreferredService(service) {
+    if (!service) return;
+    const was = preferredService();
+    remember(ROON_KEY, "");
+    remember(PREF_KEY, service);
     markPreferred();
+    // On a record from Discover the button leads with this service, so it has
+    // to be told. There is no card there and no suggestions to rebuild.
+    if (record) { drawRecordActions(); return; }
+    if (service === was) return;
     // The suggestions point at the old service until they are asked again.
     // Cheap: the server answered from its shelf, so this is one local request.
     if (current) buildSimilar(token, { artist: current.artist, album: current.album });
@@ -646,8 +883,10 @@
 
   /** Exactly one chip carries the tick, so the old one has to lose it. */
   function markPreferred() {
-    const chosen = preferredService();
-    let marked = false;
+    // On Discover the tick agrees with the button beside it, which may name no
+    // service at all: Roon, or nobody having chosen yet.
+    const chosen = record ? discoverApp() : preferredService();
+    let marked = !!record;
     const chips = linksEl.querySelectorAll("a[data-service]");
     for (const chip of chips) {
       const mine = chip.dataset.service === chosen;
@@ -1077,24 +1316,28 @@
    * upgrades, which is the honest outcome — a wrong album would be worse than
    * the search page.
    */
-  async function upgradeQobuz(mine, playing) {
-    const chip = linksEl.querySelector('[data-service="qobuz"]');
-    if (!chip) return;
+  async function upgradeQobuz(mine, playing, picked) {
+    // EVERY Qobuz link on the page, because on Discover there are two of them:
+    // the chip in the row and the button that leads the screen.
+    const chips = () => document.querySelectorAll('a[data-service="qobuz"]');
+    if (!chips().length) return;
     const params = new URLSearchParams();
     params.set("album", playing.album || "");
     if (playing.artist) params.set("artist", playing.artist);
+    // Chosen on this device as where Discover opens a record, so it is looked
+    // up whether or not Qobuz has a chip under every card. See qobuzLink.
+    if (picked) params.set("picked", "1");
     try {
       const data = await getJson("/api/qobuz?" + params);
       if (mine !== token || !data || !data.url) return;
-      // The chip may have been rebuilt while that was in flight.
-      const now = linksEl.querySelector('[data-service="qobuz"]');
-      if (!now) return;
+      // Asked for again rather than held onto: a chip may have been rebuilt
+      // while that was in flight.
       // The href changes and the label does not. It said "Open in Qobuz"
       // here, which made one chip in the row shout while the other five did
       // not, for a difference nobody has to care about: the tap lands on the
       // record either way, and on the search only when Qobuz has never heard
       // of it.
-      now.href = data.url;
+      for (const chip of chips()) chip.href = data.url;
     } catch (e) {
       // No upgrade is a fine outcome: the search link is still there.
     }
@@ -1337,17 +1580,17 @@
     // unconditionally, so on Android it wiped the notice a moment after it was
     // set and a first Roon run looked like an app that simply ignored Roon.
     if (noticeText) {
-      hintEl.textContent = noticeText;
+      drawHint(noticeText);
     } else if (isIOS) {
-      hintEl.textContent = "Press and hold the card to copy it, save it to Photos or share it.";
+      drawHint("Press and hold the card to copy it, save it to Photos or share it.");
     } else if (savesItself) {
       // The container, browsed from somewhere else. The Download button is
       // gone because the browser does this better — but a control that is
       // simply absent teaches nobody, so the row it left says what to do
       // instead.
-      hintEl.textContent = "Right-click or press and hold the card to save or copy it.";
+      drawHint("Right-click or press and hold the card to save or copy it.");
     } else {
-      hintEl.textContent = "";
+      drawHint("");
     }
   }
 
@@ -1675,6 +1918,16 @@
    * so a service switched off in Settings is switched off here too and the
    * encoding rules have one home. This screen adds no new place a URL is
    * built.
+   *
+   * ABOVE THEM, THE ONE APP THIS DEVICE USES. Asked for as "link to a
+   * preferred streaming service/app on my phone". The row of chips answered
+   * "where could I hear this", which is a different question from "take me to
+   * it", and needed the service switched on under every card first.
+   *
+   * DRAWN FROM WHAT IS ALREADY KNOWN, THEN ADDED TO. This waited for the full
+   * lookup, which is MusicBrainz, Wikipedia and Pitchfork behind a rate gate,
+   * so on a slow connection a button that needs none of them sat behind a
+   * spinner. Same split as the card: `fast=1` opens no socket.
    */
   async function showNewRecord(pick) {
     claimStage();
@@ -1684,12 +1937,16 @@
     show('<div class="placeholder"><div class="spinner"></div>' +
       "<div>Looking it up\u2026</div></div>");
 
+    const stamp = token;
+    const params = new URLSearchParams({ album: pick.album, artist: pick.artist });
+    const app = discoverApp();
+    if (app && app !== "roon") params.set("service", app);
+
     let extras = EMPTY;
     try {
-      const params = new URLSearchParams({ album: pick.album, artist: pick.artist });
-      extras = extrasOf(await getJson("/api/extras?" + params));
+      extras = extrasOf(await getJson("/api/extras?fast=1&" + params));
     } catch (e) { /* the sleeve and the name are still worth showing */ }
-    if (mine !== newMusicToken) return;
+    if (mine !== newMusicToken || stamp !== token) return;
 
     const panelEl = document.createElement("div");
     panelEl.className = "newone";
@@ -1723,19 +1980,65 @@
      * this app, never a string off the feed — which is what keeps the chip
      * label short enough for a quarter of a phone. See LinkChipsTest.
      */
-    const withReview = pick.readAt && pick.readAtName
-      ? Object.assign({}, extras, {
+    const withReview = (found) => pick.readAt && pick.readAtName
+      ? Object.assign({}, found, {
         reviewUrl: pick.readAt,
         reviewName: pick.readAtName + " review",
-        reading: (extras.reading || [])
+        reading: (found.reading || [])
           .filter((r) => r && r.name !== pick.readAtName)
       })
-      : extras;
+      : found;
+    record = { pick: pick, extras: withReview(extras) };
     // The row under the card, unchanged and in the same place, so there is one
     // set of rules about which links appear and what they promise.
-    buildLinks(withReview);
+    buildLinks(record.extras);
     hintEl.textContent = pick.why || "";
+    drawRecordActions();
+
+    // The review and the article, when they arrive. Only the links are
+    // redrawn: the button above them has been there to press all along.
+    getJson("/api/extras?" + params).then(extrasOf).then((full) => {
+      if (stamp !== token || !record) return;
+      record.extras = withReview(merge(extras, full));
+      buildLinks(record.extras);
+      // The chips are new, so the Qobuz one is a search again. The server has
+      // the album's link to hand by now or is already fetching it.
+      upgradeQobuz(token, pick, discoverApp() === "qobuz");
+    }).catch(() => { /* what is on screen already works */ });
+  }
+
+  /**
+   * The row that leads a Discover record: the chosen app, a way to change it,
+   * and the way back.
+   */
+  function drawRecordActions() {
+    const pick = record.pick;
+    const app = discoverApp();
+    const target = [record.extras.preferred].concat(record.extras.links)
+      .find((l) => l && l.url && l.service === app);
+    const choose = () => showServicePicker(() => showNewRecord(pick));
     actions.innerHTML = "";
+
+    if (app === "roon") {
+      // "Open", never "Find on": Roon opens where it was left. See RoonApp.
+      const b = button("primary", "Open Roon", "");
+      b.onclick = () => openRoon(pick);
+      actions.appendChild(b);
+    } else if (target) {
+      const a = link(target.url, "Find on " + target.name, "primary");
+      a.dataset.service = target.service;
+      actions.appendChild(a);
+    } else {
+      const b = button("primary", "Choose your music app", "");
+      b.onclick = choose;
+      actions.appendChild(b);
+    }
+    if (app === "roon" || target) {
+      const change = button("", "Change app", "");
+      change.onclick = choose;
+      actions.appendChild(change);
+    }
+
     const back = button("", "Back to Discover", "");
     /*
      * WRAPPED, BECAUSE A HANDLER IS CALLED WITH THE EVENT.
@@ -1750,6 +2053,24 @@
      */
     back.onclick = () => showNewMusic(false);
     actions.appendChild(back);
+
+    // A Qobuz SEARCH opens its download store and never the app, so the album's
+    // own link replaces it when it lands, exactly as it does under a card.
+    upgradeQobuz(token, pick, app === "qobuz");
+  }
+
+  /** Open Roon with the name copied, and say what to do with it there. */
+  function openRoon(pick) {
+    errEl.textContent = "";
+    let opened = false;
+    try {
+      opened = shell.openRoon(pick.artist || "", pick.album || "");
+    } catch (e) { /* said below, in words */ }
+    if (opened) {
+      hintEl.textContent = "The name is copied. Paste it into Roon’s search.";
+    } else {
+      errEl.textContent = "Roon could not be opened. Is it installed on this phone?";
+    }
   }
 
   /** Which tab is lit. The card's own screens all put it back on Playing. */
@@ -1776,6 +2097,7 @@
     errEl.textContent = "";
     panel(
       menuRow("settings-services", "Services", "Which streaming links appear under the card"),
+      menuRow("settings-app", "Music app", "Which app Discover opens a record in"),
       menuRow("settings-reviews", "Reviews", "Album reviews and scores"),
       menuRow("settings-zones", "Zones", "Which rooms this app may show"),
       menuRow("settings-webhooks", "Webhooks", "Post the card to a Discord channel"),
@@ -1816,6 +2138,7 @@
       escapeHtml(PROJECT_HOST) + "</a></p>"
     );
     bind("settings-services", showServices);
+    bind("settings-app", () => showServicePicker(() => showSettings()));
     bind("settings-reviews", showReviews);
     bind("settings-zones", showZones);
     bind("settings-webhooks", showWebhookSettings);
@@ -1859,6 +2182,11 @@
    * screen is where somebody forgets one.
    */
   function clearCardRows() {
+    // The record goes with its rows. Left behind, holding a service's chip on
+    // Discover rebuilt the suggestions for the last CARD under it.
+    current = null;
+    record = null;
+    grantNeeded = false;
     actions.innerHTML = "";
     hintEl.textContent = "";
     nowEl.innerHTML = "";
@@ -2049,6 +2377,53 @@
     for (const box of document.querySelectorAll('.set-toggle input[data-key]')) {
       box.onchange = () =>
         writeSetting("services", box.getAttribute("data-key"), box.checked, showServices);
+    }
+  }
+
+  /*
+   * WHICH APP DISCOVER OPENS A RECORD IN.
+   *
+   * ALL OF THEM, whether or not they have a chip under the card: that screen
+   * is about every card in the house and this is about the phone in your hand.
+   * For the same reason it is kept on this device and writes nothing on the
+   * server, so it needs no PIN.
+   */
+  async function showServicePicker(back) {
+    claimStage();
+    errEl.textContent = "";
+    const mine = token;
+    if (!(settings.services || []).length) await loadSettings(false);
+    if (mine !== token) return;
+
+    const chosen = discoverApp();
+    const apps = (settings.services || []).map((s) => ({ id: s.id, name: s.name, note: "" }));
+    if (canOpenRoon()) {
+      apps.push({
+        id: "roon", name: "Roon",
+        // Said before it is chosen, not discovered after: every other row here
+        // lands on the record and this one cannot.
+        note: "Opens the app with the name copied, to paste into its search"
+      });
+    }
+    panel(
+      '<p class="wh-note">The app Discover opens a record in. Kept on this device.</p>',
+      apps.map((a) => '<button class="set-row" data-app="' + escapeHtml(a.id) +
+        '" aria-pressed="' + (a.id === chosen) + '"><span class="set-row-text"><b>' +
+        escapeHtml(a.name) + "</b>" +
+        (a.note ? '<span class="set-row-note">' + escapeHtml(a.note) + "</span>" : "") +
+        "</span>" + (a.id === chosen
+          ? '<span class="set-tick" aria-hidden="true">✓</span>' : "") + "</button>").join(""),
+      '<div class="wh-buttons"><button id="set-back">Back</button></div>'
+    );
+    if (!apps.length) errEl.textContent = "Could not reach the card server.";
+    bind("set-back", () => back());
+    for (const row of stage.querySelectorAll("[data-app]")) {
+      row.onclick = () => {
+        const id = row.getAttribute("data-app");
+        if (id === "roon") remember(ROON_KEY, "1");
+        else setPreferredService(id);
+        back();
+      };
     }
   }
 

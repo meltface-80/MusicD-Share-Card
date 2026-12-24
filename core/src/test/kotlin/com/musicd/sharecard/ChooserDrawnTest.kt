@@ -38,7 +38,7 @@ class ChooserDrawnTest {
         val keys = Regex("""put(?:OrNull)?\s*\(\s*"([a-zA-Z]+)"""")
             .findAll(body).map { it.groupValues[1] }.toSet() -
             // Structural, not per-room: these name the response itself.
-            setOf("choose", "rooms", "playing", "notices")
+            setOf("choose", "rooms", "playing", "notices", "grant")
 
         assertTrue("no room fields found in chooserJson", keys.size >= 5)
         for (key in keys) {

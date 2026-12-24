@@ -131,10 +131,11 @@ class CardService : Service() {
                         LinkLog.lines().map { "Link: $it" }
                 },
                 // What this phone itself is playing, which no network source
-                // can see. A PROBE: it reaches /api/debug and nothing else.
+                // can see. It is a room like any other, and on this phone
+                // itself it is the first thing asked — see Sources.here.
                 // Lazy, so nothing is asked of the system inside
                 // startForeground()'s five seconds — it runs when somebody
-                // opens the report.
+                // opens the page.
                 deviceAudio = com.musicd.sharecard.device.DeviceAudio {
                     DeviceSessions.read(this)
                 },

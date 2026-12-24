@@ -143,12 +143,27 @@ object DeviceSessions {
             album = string(metadata, MediaMetadata.METADATA_KEY_ALBUM),
             artUri = string(metadata, MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
                 .ifEmpty { string(metadata, MediaMetadata.METADATA_KEY_ART_URI) },
-            artBitmap = bitmapSize(metadata)
+            artBitmap = bitmapSize(metadata),
+            remote = isRemote(controller)
         )
     } catch (e: Throwable) {
         // One app misbehaving must not cost the whole report.
         null
     }
+
+    /**
+     * Is this app steering another device rather than playing out of this one?
+     *
+     * Android's own word for it, and the same field the volume keys follow. An
+     * app playing through a speaker is meant to say PLAYBACK_TYPE_REMOTE, which
+     * is DOCUMENTED AND NOT OBSERVED: /api/debug prints "casting to another
+     * device" beside a session that does. An app that will not say is taken to
+     * be playing here, which is what a session on a phone nearly always means.
+     */
+    private fun isRemote(controller: MediaController): Boolean = runCatching {
+        controller.playbackInfo?.playbackType ==
+            MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+    }.getOrDefault(false)
 
     private fun string(metadata: MediaMetadata?, key: String): String =
         runCatching { metadata?.getString(key).orEmpty() }.getOrDefault("")

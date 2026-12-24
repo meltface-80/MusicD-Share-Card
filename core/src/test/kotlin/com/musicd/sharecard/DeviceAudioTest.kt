@@ -274,4 +274,12 @@ class DeviceAudioTest {
         assertEquals("NONE", DeviceAudio.artNote(spotify))
         assertTrue(lines(Report(Access.GRANTED, listOf(spotify))).contains("art: NONE"))
     }
+
+    @Test
+    fun `an app steering another device says so in the report`() {
+        // It is why a phone showing a playing Spotify is not given the card.
+        val here = Session(packageName = "com.spotify.music", state = "PLAYING", artist = "The The")
+        assertFalse(DeviceAudio.line(here).contains("another device"))
+        assertTrue(DeviceAudio.line(here.copy(remote = true)).contains("casting to another device"))
+    }
 }

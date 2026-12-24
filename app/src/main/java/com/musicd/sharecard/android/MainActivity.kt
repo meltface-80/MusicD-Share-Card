@@ -61,6 +61,16 @@ class MainActivity : Activity() {
      */
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
 
+    /**
+     * The page sent somebody to Android's Settings and is owed one look when
+     * they come back.
+     *
+     * COMING BACK TO THE APP IS STILL NOT A REQUEST, and this does not undo
+     * that rule: it is false on every ordinary return, and true exactly once,
+     * after a button on the page opened the screen where the answer changes.
+     */
+    private var settingsOpened = false
+
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private lateinit var message: TextView
@@ -143,7 +153,10 @@ class MainActivity : Activity() {
             // gesture is the only way to get an image off the screen on some
             // platforms. Taking it away would be removing a feature to fix a
             // conflict that does not exist.
-            addJavascriptInterface(ShareBridge(this@MainActivity), ShareBridge.NAME)
+            addJavascriptInterface(
+                ShareBridge(this@MainActivity) { settingsOpened = true },
+                ShareBridge.NAME
+            )
         }
         root.addView(web)
         setContentView(root)
@@ -276,6 +289,21 @@ class MainActivity : Activity() {
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    /**
+     * Back from the Settings screen the page opened, so tell the page.
+     *
+     * WINDOW FOCUS AND NOT AN ACTIVITY RESULT: Settings may open in a task of
+     * its own, and Android answers that with "cancelled" at the moment it opens
+     * rather than when it closes. The page decides what to do with the news —
+     * it looks again only if it is still showing the request for access.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !settingsOpened) return
+        settingsOpened = false
+        web.evaluateJavascript("window.shareCardReturned && window.shareCardReturned()", null)
     }
 
     override fun onDestroy() {

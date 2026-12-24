@@ -583,6 +583,21 @@ body {
 }
 
 /*
+ * A SETTINGS SCREEN, WHICH SCROLLS ONLY WHERE IT CANNOT FIT.
+ *
+ * The chooser's reason, for a list that is just as much for tapping. Measured
+ * at 320x568: the menu lost its first row and its version line, and the list of
+ * apps lost its Back button, because the stage centres what it holds and clips
+ * both ends. Zones has no limit at all, so a big enough house loses its rows on
+ * any phone. Where everything fits this changes nothing.
+ */
+.stage.listing {
+  align-items: flex-start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/*
  * THE CHOOSER: every room, when more than one is playing.
  *
  * "What is on in the house" answered as one card had to pick a room and
@@ -1473,6 +1488,21 @@ body {
    now, and an empty paragraph there pushes them apart for no reason. */
 .hint:empty { display: none; }
 
+/* The way out when Android is refusing this phone's own music, on the line
+   under a card that came from somewhere else. A line of its own: it is a
+   control among words, and a thumb needs somewhere to land. */
+.hint-go {
+  display: block;
+  margin: 2px auto 0;
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .err {
   color: var(--danger);
   font-size: 13px;
@@ -1750,6 +1780,20 @@ body {
 }
 
 .set-chev { color: var(--muted); font-size: 18px; flex: none; }
+
+/* A sentence, then the rows it introduces. */
+.set .wh-note + .set-row { margin-top: 10px; }
+
+/* The one that is chosen, on a screen where only one can be. */
+.set-tick { color: var(--accent); font-size: 15px; font-weight: 700; flex: none; }
+
+/* What is wrong, at the top of the screen that fixes it. */
+.grant-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
 
 /* The switch. A real checkbox underneath, clipped rather than display:none so
    it stays keyboard-reachable — the same reason the avatar file input is

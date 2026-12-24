@@ -86,6 +86,32 @@ class DeviceSource(
     }
 
     /**
+     * MUSIC COMING OUT OF THIS PHONE RIGHT NOW, or null.
+     *
+     * Narrower than [nowPlaying] in the three ways that let it outrank a whole
+     * house. PLAYING only, because a paused app is not a reason to ignore a
+     * speaker that is on. NOT REMOTE, because Spotify casting to the kitchen
+     * publishes a session here too, and answering with it would caption the
+     * card "This device" while the kitchen — which can say so itself — is what
+     * is playing. And something the page can draw: an album or an artist, since
+     * a bare title is an app talking and not a record.
+     */
+    override fun here(): Playing? {
+        val report = read()
+        if (report.access != DeviceAudio.Access.GRANTED) return null
+        return best(report.sessions.filterNot { it.remote })
+            ?.takeIf { it.state.isPlaying && quality(it) >= 1 }
+    }
+
+    /**
+     * Switched on, and refused by Android. The same two conditions as [notice],
+     * which is written in terms of this so that the sentence and the button can
+     * never disagree about whether there is anything to do.
+     */
+    override fun needsAccess(): Boolean =
+        read().access == DeviceAudio.Access.DENIED && isEnabled()
+
+    /**
      * WHAT IS ACTUALLY PLAYING, out of everything holding a session.
      *
      * The rule is [quality]'s, deliberately — the same one the ladder uses to
@@ -94,22 +120,28 @@ class DeviceSource(
      * order Android handed them over, which is its own most-recently-active
      * ranking and the only opinion available.
      *
+     * One rule comes between the first two: music on THIS device beats an app
+     * steering another one. The remote is still answered when it is all there
+     * is, because casting to something no source here speaks — a Chromecast —
+     * leaves the phone as the only thing in the house that knows the record.
+     *
      * An answer describing NOTHING is dropped rather than returned: a session
      * with a state and no record draws a blank card that looks like the app
      * working, which is worse than the page saying nothing is playing.
      */
     internal fun best(sessions: List<DeviceAudio.Session>): Playing? =
-        sessions.map { playing(it) }
-            .filter { quality(it) >= 0 }
+        sessions.map { it to playing(it) }
+            .filter { (_, playing) -> quality(playing) >= 0 }
             .withIndex()
             .minWithOrNull(
                 compareBy(
-                    { if (it.value.state.isPlaying) 0 else 1 },
-                    { -quality(it.value) },
+                    { if (it.value.second.state.isPlaying) 0 else 1 },
+                    { if (it.value.first.remote) 1 else 0 },
+                    { -quality(it.value.second) },
                     { it.index }
                 )
             )
-            ?.value
+            ?.value?.second
 
     /**
      * Nothing on the LAN, so nothing to allow.
@@ -162,7 +194,7 @@ class DeviceSource(
      * the question it answers.
      */
     override fun notice(): String? =
-        if (read().access == DeviceAudio.Access.DENIED && isEnabled()) {
+        if (needsAccess()) {
             "\"This device\" is switched on, but Android has not given this app " +
                 "notification access, so it cannot see what your music apps are playing. " +
                 "Settings → Apps → Special app access → Notification access. If that " +
