@@ -30,7 +30,7 @@ class RoonQuietTest {
     }
 
     private val client by lazy {
-        read("core/src/main/kotlin/com/musicd/sharecard/roon/RoonClient.kt")
+        SourceText.core("roon")
     }
 
     @Test
@@ -59,7 +59,7 @@ class RoonQuietTest {
 
     @Test
     fun `an absent Core is silent`() {
-        val source = read("core/src/main/kotlin/com/musicd/sharecard/roon/RoonSource.kt")
+        val source = SourceText.core("roon")
         val notice = source.substringAfter("override fun notice()").substringBefore("\n    }")
         // The stages that mean "no Roon here, or on the way to knowing" must
         // map to null, not to a line on somebody's screen.

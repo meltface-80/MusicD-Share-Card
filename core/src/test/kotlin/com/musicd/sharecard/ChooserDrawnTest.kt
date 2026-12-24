@@ -30,9 +30,7 @@ class ChooserDrawnTest {
 
     @Test
     fun `the page reads every field chooserJson puts on a room`() {
-        val server = read("core/src/main/kotlin/com/musicd/sharecard/api/CardApi.kt")
-        val body = server.substringAfter("internal fun chooserJson")
-            .substringBefore("internal fun cardJson")
+        val body = SourceText.function(SourceText.core("api"), "chooserJson")
         assertTrue("chooserJson not found — has CardApi been restructured?", body.isNotEmpty())
 
         val keys = Regex("""put(?:OrNull)?\s*\(\s*"([a-zA-Z]+)"""")

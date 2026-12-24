@@ -33,8 +33,6 @@ import java.io.File
 class LinkChipsTest {
 
     private val css = File("../app/src/main/assets/web/style.css")
-    private val cardApi =
-        File("src/main/kotlin/com/musicd/sharecard/api/CardApi.kt")
 
     private fun code(file: File): List<String> {
         assertTrue("cannot find ${file.absolutePath}", file.isFile)
@@ -62,7 +60,7 @@ class LinkChipsTest {
 
     @Test
     fun `no chip label is built from the record`() {
-        val built = code(cardApi)
+        val built = SourceText.code(SourceText.core("api")).lines()
             .filter { it.contains("reading.put(") || it.contains("Reviews.chip(") }
             .filter { it.contains("\$") }
         assertTrue(

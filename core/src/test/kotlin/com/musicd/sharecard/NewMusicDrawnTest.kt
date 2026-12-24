@@ -30,14 +30,11 @@ class NewMusicDrawnTest {
     private val page by lazy { read("app/src/main/assets/web/app.js") }
 
     /** newMusicRoute's own body, and nothing of whatever follows it. */
-    private fun route(server: String): String =
-        server.substringAfter("private fun newMusicRoute").let {
-            it.substringBefore("\n    private fun ", it)
-        }
+    private fun route(server: String): String = SourceText.function(server, "newMusicRoute")
 
     @Test
     fun `the page reads every field a pick carries`() {
-        val server = read("core/src/main/kotlin/com/musicd/sharecard/api/CardApi.kt")
+        val server = SourceText.core("api")
         val body = route(server)
         assertTrue("newMusicRoute not found — has CardApi been restructured?", body.isNotEmpty())
 
@@ -96,7 +93,7 @@ class NewMusicDrawnTest {
         // survives is a link with the publisher's name on it. There is no
         // route that could carry the prose, and this asserts that rather than
         // trusting it.
-        val server = read("core/src/main/kotlin/com/musicd/sharecard/api/CardApi.kt")
+        val server = SourceText.core("api")
         for (word in listOf("\"excerpt\"", "\"summary\"", "\"description\"", "\"body\"")) {
             assertTrue(
                 "/api/new must never carry a word of somebody's writing, and " +
@@ -104,7 +101,7 @@ class NewMusicDrawnTest {
                 !route(server).contains(word)
             )
         }
-        val editorial = read("core/src/main/kotlin/com/musicd/sharecard/discover/Editorial.kt")
+        val editorial = SourceText.core("discover")
         val code = editorial.lines()
             .filterNot { val t = it.trimStart(); t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") }
             .joinToString("\n")
@@ -259,7 +256,7 @@ class NewMusicDrawnTest {
          * Asserted as an invariant rather than on the two routes somebody
          * thought of: every art URL in CardApi comes out of one function.
          */
-        val server = read("core/src/main/kotlin/com/musicd/sharecard/api/CardApi.kt")
+        val server = SourceText.core("api")
         val code = server.lines()
             .filterNot { val t = it.trimStart(); t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") }
             .joinToString("\n")

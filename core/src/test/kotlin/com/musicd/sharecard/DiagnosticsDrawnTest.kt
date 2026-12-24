@@ -74,7 +74,7 @@ class DiagnosticsDrawnTest {
 
     @Test
     fun `nothing is reported that the page cannot show`() {
-        val server = read("core/src/main/kotlin/com/musicd/sharecard/api/Diagnostics.kt")
+        val server = SourceText.core("api")
         val page = read("app/src/main/assets/web/app.js")
 
         // Every top-level key of the report, however it is put there: some are
@@ -122,7 +122,7 @@ class DiagnosticsDrawnTest {
      */
     @Test
     fun `the rooms rows read only fields the report carries`() {
-        val server = read("core/src/main/kotlin/com/musicd/sharecard/api/Diagnostics.kt")
+        val server = SourceText.core("api")
         val page = read("app/src/main/assets/web/app.js")
 
         val served = Regex("""\.\s*put\s*\(\s*"([a-zA-Z]+)"""")
