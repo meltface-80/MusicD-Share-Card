@@ -10,7 +10,7 @@
  * @typedef {{ id: string, name: string, enabled: boolean }} Choice
  * @typedef {{ services: Choice[], reviews: Choice[], zones: Zone[] }} Settings
  * @typedef {{ artist: string, album: string, art?: string, released?: string, why?: string,
- *   heard?: boolean, readAt?: string, readAtName?: string }} Pick
+ *   heard?: boolean, readAt?: string, readAtName?: string, uri?: string, saved?: boolean }} Pick
  */
 
 export const state = {

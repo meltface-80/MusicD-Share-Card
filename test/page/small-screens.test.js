@@ -16,7 +16,13 @@ const house = { here: onPhone, on: SERVICES.map(([id]) => id) };
 const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { ...onPhone.zone, canQueue: true, canPlay: true } },
   extras: { preferred: [{ service: "spotify", name: "Spotify", url: "https://spotify.example/s", queue: "android:this" }] },
   answer: (/** @type {string} */ _, /** @type {URL} */ u) => ({
-    "/api/spotify/player": { json: { shown: true, playing: true, device: "The big room upstairs, by the window",
+    "/api/spotify": { json: { connected: true, onDevice: true, library: true } },
+    "/api/spotify/library": { json: { total: 2, next: null, items: [
+      { uri: "spotify:album:a", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
+        released: "1991", isPlaylist: false, saved: true },
+      { uri: "spotify:playlist:p", album: "Sunday morning, slowly", artist: "Ada", released: "1,204 songs", isPlaylist: true, saved: true }
+    ] } },
+    "/api/spotify/player": { json: { shown: true, playing: true, device: "The big room upstairs, by the window", saved: true,
       buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
     "/api/similar": { json: { acts: [["Slint", "Spiderland"], ["Low", "Things We Lost in the Fire"], ["Bark Psychosis", "Hex"]]
       .map(([name, album]) => ({ name, album, year: "1991", url: "https://spotify.example/s" })) } },
@@ -89,6 +95,14 @@ for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
     await page.click(".newtile >> nth=0");
     await page.waitForSelector("text=Play now");
     assert.deepEqual(await cutOff(page), [], "a record");
+    for (const [n, what] of ["an album", "a playlist"].entries()) {
+      await page.click("#tab-library");
+      await page.waitForSelector(".newtile");
+      assert.deepEqual(await cutOff(page), [], "the library");
+      await page.click(`.newtile >> nth=${n}`);
+      await page.waitForSelector("text=Back to Library");
+      assert.deepEqual(await cutOff(page), [], what);
+    }
   });
 }
 

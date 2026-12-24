@@ -5,7 +5,7 @@ import { state } from "./state.js";
 import { getJson } from "./net.js";
 import { holdToPrefer, markPreferred, preferService } from "./prefer.js";
 import { buildSimilar } from "./similar.js";
-import { drawRecordActions } from "./discover-record.js";
+import { drawRecordActions } from "./record.js";
 
 /** @param {import("./extras.js").Extras} extras */
 export function buildLinks(extras) {

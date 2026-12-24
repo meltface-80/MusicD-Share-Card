@@ -42,6 +42,8 @@ internal data class OnDevice(
     val atMs: Long,
     /** What play was pressed on: an album or a playlist, or nothing for a list an app gave it. */
     val from: String,
+    /** Where Spotify keeps the album the song is on. */
+    val albumUri: String,
     /** What Spotify would refuse at the moment, in its own words. */
     val cannot: Set<String>
 ) {
@@ -55,12 +57,12 @@ internal data class OnDevice(
             return OnDevice(
                 device, album.str("name"),
                 // The album's own act: a guest on one song did not make the record.
-                acts(album).ifEmpty { acts(item) }, item.str("name"),
+                actsOf(album).ifEmpty { actsOf(item) }, item.str("name"),
                 playing = json.bool("is_playing"),
                 artUrl = objects(album.optJSONArray("images")).firstOrNull()?.str("url").orEmpty(),
                 song = item.str("uri"), atMs = json.optLong("progress_ms"),
                 from = json.optJSONObject("context")?.str("uri").orEmpty(),
-                cannot = refused(json)
+                albumUri = album.str("uri"), cannot = refused(json)
             )
         }
 
@@ -68,12 +70,12 @@ internal data class OnDevice(
             val said = json.optJSONObject("actions")?.optJSONObject("disallows") ?: return emptySet()
             return said.keys().asSequence().filter { said.bool(it) }.toSet()
         }
-
-        /** Parted by a slash, as Roon does, which is where a lookup finds the first of them. */
-        private fun acts(json: JSONObject) =
-            objects(json.optJSONArray("artists")).map { it.str("name") }.filter(String::isNotEmpty).joinToString(" / ")
     }
 }
+
+/** The acts of an album or a song. Parted by a slash, as Roon does, which is where a lookup finds the first of them. */
+internal fun actsOf(json: JSONObject): String =
+    objects(json.optJSONArray("artists")).map { it.str("name") }.filter(String::isNotEmpty).joinToString(" / ")
 
 /** Spotify at one moment. [device] is null when none is active, and [on] when no song is on it. */
 internal class Moment(val device: Device?, val on: OnDevice?)

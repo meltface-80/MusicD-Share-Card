@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
@@ -21,12 +22,19 @@ internal class SpotifyApi(
 ) {
 
     /** Null when Spotify has nothing to say, which is how it answers "nothing is playing". */
-    fun get(path: String): JSONObject? = send("GET", path, null).ifEmpty { null }?.let {
-        runCatching { JSONObject(it) }.getOrElse { throw SpotifyRefused("Spotify's answer could not be read.") }
-    }
+    fun get(path: String): JSONObject? = send("GET", path, null).ifEmpty { null }?.let { read(it, ::JSONObject) }
+
+    fun list(path: String): JSONArray = read(send("GET", path, null), ::JSONArray)
+
+    private fun <T> read(answer: String, parse: (String) -> T): T =
+        runCatching { parse(answer) }.getOrElse { throw SpotifyRefused("Spotify's answer could not be read.") }
 
     fun put(path: String, body: JSONObject? = null) {
         send("PUT", path, body?.toString().orEmpty())
+    }
+
+    fun delete(path: String) {
+        send("DELETE", path, "")
     }
 
     fun post(path: String) {

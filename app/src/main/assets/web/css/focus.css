@@ -1,4 +1,4 @@
-/* Discover's top bar, and the screen that chooses its genres. */
+/* The bar on top of a wall of sleeves, and the screen that chooses Discover's genres. */
 .newwall { width: 100%; }
 .focusbar {
   position: sticky;
@@ -31,6 +31,32 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.library-bar { align-items: center; }
+.library-search {
+  flex: 1;
+  min-width: 90px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  /* Any smaller and an iPhone zooms in on it. */
+  font-size: 16px;
+}
+.library-search:focus { border-color: var(--accent); outline: none; }
+.newwall-end .primary {
+  padding: 11px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 .newwall-note {
   margin: 0;

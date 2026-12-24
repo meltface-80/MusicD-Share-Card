@@ -25,6 +25,7 @@ export const refresh = /** @type {HTMLButtonElement} */ (el("refresh"));
 export const settingsBtn = el("settings");
 export const tabCard = el("tab-card");
 export const tabNew = el("tab-new");
+export const tabLibrary = el("tab-library");
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 

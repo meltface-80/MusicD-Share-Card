@@ -4,6 +4,7 @@ import { button, errEl, playerEl, whereEl, zoneSel } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson, send } from "../net.js";
 import { followMusic, roomIs } from "../card-screen.js";
+import { save } from "../library/save.js";
 import { icon, iconButton } from "./icons.js";
 import { askWhere, closeWhere } from "./where.js";
 
@@ -13,6 +14,8 @@ import { askWhere, closeWhere } from "./where.js";
  * @property {string} device empty while Spotify is active on nothing
  * @property {{ do: "previous" | "play" | "pause" | "next", can: boolean }[]} buttons
  * @property {string | null} [why] there are no buttons
+ * @property {string} [uri] where Spotify keeps the album
+ * @property {boolean | null} [saved] whether that is in the library, or null when it is not known
  */
 
 /**
@@ -29,10 +32,14 @@ const NAMES = { previous: "Previous song", play: "Play", pause: "Pause", next: "
 /** The last press. An answer to one before it is about a moment that has passed. */
 let last = 0;
 
+/** The album under the heart. By itself, because an answer to a press does not mention it. */
+let album = { uri: "", saved: /** @type {boolean | null} */ (null) };
+
 /** @param {number} mine @param {any} playing what the card on screen was drawn from */
 export async function buildPlayer(mine, playing) {
-  const { album = "", artist = "", service = "" } = playing;
-  const params = new URLSearchParams({ album: album || "", artist: artist || "", service: service || "" });
+  const params = new URLSearchParams({
+    album: playing.album || "", artist: playing.artist || "", service: playing.service || ""
+  });
   const press = last;
   let controls;
   try {
@@ -41,6 +48,7 @@ export async function buildPlayer(mine, playing) {
     controls = { shown: false };
   }
   if (mine !== state.token || press !== last) return;
+  album = { uri: controls.uri || "", saved: controls.saved ?? null };
   if (controls.shown) draw(playing, controls);
   else playerEl.replaceChildren();
 }
@@ -57,6 +65,7 @@ function draw(playing, controls) {
     return b;
   });
   playerEl.replaceChildren(...buttons, deviceButton(playing, controls));
+  if (album.saved !== null) playerEl.append(heart(playing));
   if (controls.why) {
     const why = document.createElement("p");
     why.className = "links-label";
@@ -70,6 +79,19 @@ function pressed(controls, what) {
   if (what !== "play" && what !== "pause") return controls;
   const other = what === "play" ? "pause" : "play";
   return { ...controls, buttons: controls.buttons.map((b) => b.do === what ? { ...b, do: other } : b) };
+}
+
+/** Saves the album, or takes it out again. @param {any} playing */
+function heart(playing) {
+  const b = iconButton("heart", "");
+  const show = (/** @type {boolean} */ saved) => {
+    album = { ...album, saved };
+    b.setAttribute("aria-pressed", String(saved));
+    b.setAttribute("aria-label", saved ? "In your library. Take it out" : "Save to your library");
+  };
+  show(!!album.saved);
+  b.onclick = () => save({ album: playing.album, artist: playing.artist, uri: album.uri }, !album.saved, show);
+  return b;
 }
 
 /** What it plays on, and the way to have it play on another. @param {any} playing @param {Controls} controls */

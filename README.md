@@ -292,8 +292,25 @@ it, whichever player that is on:
 - **▶ beside a suggestion** plays that album now, from its first song. Discover has **Play now** for
   the same. If Spotify is not playing anywhere, you are asked where.
 
+- **The heart** saves the album to your Spotify library, and takes it out again. A record opened from
+  Discover has **Save to Spotify** for the same.
+
 They are on the phone that runs Share Card, and need Spotify Premium. A few players take no
 commands from other apps. Spotify says which, and then the reason is there in place of the buttons.
+
+## Your Spotify library
+
+With Spotify connected there is a third tab on the phone, **Library**. It has the albums you saved
+and your playlists, and you can search either by any part of a name.
+
+- **Tap an album** to play it now, add it to the end of the one that is on, or read about it.
+- **Tap a playlist** to play it, or to open it in Spotify.
+
+It is read when you open it and kept for an hour. **Refresh** reads it again. If you connected
+Spotify before version 1.0.49, the tab asks you to sign in once more, because Spotify wants your
+permission for it.
+
+<img src="docs/screenshots/library.jpg" width="360" alt="Library: Albums and Playlists to choose from and a search field at the top, then nine sleeves with the album and the artist">
 
 ## If something looks wrong
 

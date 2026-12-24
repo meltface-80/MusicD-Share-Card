@@ -70,7 +70,7 @@ internal class QueueRoutes(
             PHONE, SPOTIFY -> {
                 val account = spotify?.takeIf { it.connected }
                     ?: return Json.error(503, "Connect Spotify first, in Settings.")
-                val result = account.add(album, artist)
+                val result = account.add(album, artist, LibraryRoutes.addressIn(body))
                 Json.obj(
                     JSONObject().put("queued", result.queued).put("detail", result.detail)
                         .putOrNull("said", result.said)

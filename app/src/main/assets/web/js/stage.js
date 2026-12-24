@@ -1,7 +1,7 @@
 // @ts-check
 /* The one panel every screen is drawn in, and taking it over from the last one. */
 import {
-  actions, errEl, hintEl, linksEl, nowEl, playerEl, refresh, simEl, stage, tabCard, tabNew, whereEl, wrap
+  actions, errEl, hintEl, linksEl, nowEl, playerEl, refresh, simEl, stage, tabCard, tabLibrary, tabNew, whereEl, wrap
 } from "./dom.js";
 import { state } from "./state.js";
 
@@ -91,10 +91,10 @@ export function panel(...parts) {
   show('<div class="wh set">' + parts.join("") + "</div>");
 }
 
-/** @param {"card" | "new"} which */
+/** @param {"card" | "new" | "library"} which */
 export function selectTab(which) {
   for (const [tab, on] of /** @type {[HTMLElement, boolean][]} */ (
-    [[tabNew, which === "new"], [tabCard, which === "card"]])) {
+    [[tabNew, which === "new"], [tabCard, which === "card"], [tabLibrary, which === "library"]])) {
     tab.setAttribute("aria-selected", String(on));
     tab.classList.toggle("on", on);
   }

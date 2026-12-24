@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicInteger
 internal class SpotifyRemote(
     private val api: SpotifyApi,
     private val player: SpotifyPlayer,
-    private val albums: SpotifyAlbums,
     private val store: SpotifyStore,
     private val pause: (Long) -> Unit = Thread::sleep
 ) {
@@ -90,10 +89,8 @@ internal class SpotifyRemote(
         return Outcome.Done(on?.device ?: to, on)
     }
 
-    /** The album from its first song, where Spotify is active or on [to]. */
-    fun start(album: String, artist: String, to: String?): Outcome {
-        val uri = albums.addressOf(album, artist)
-            ?: throw SpotifyRefused("Spotify does not have \"$album\" by $artist.")
+    /** The album or playlist at [uri] from its first song, where Spotify is active or on [to]. */
+    fun start(uri: String, to: String?): Outcome {
         val here = if (to == null) player.ask().device else null
         return when {
             here == null -> onOne(to) { play(uri, it) }

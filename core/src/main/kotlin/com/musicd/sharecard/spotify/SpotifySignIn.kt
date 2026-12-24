@@ -68,9 +68,14 @@ internal class SpotifySignIn(
             "code_verifier" to attempt.verifier
         )
         if (answer.strOrNull("refresh_token") == null) throw SpotifyRefused("Spotify did not finish the sign-in.")
+        // Left out of the answer when all of it was allowed.
+        store.change { it.copy(scope = SCOPE) }
         keep(answer)
         Log.i(TAG, "connected")
     }
+
+    /** Whether the person has allowed this. Refreshing a sign-in never adds to what was allowed with it. */
+    fun allows(scope: String): Boolean = scope in store.read().scope.split(' ')
 
     /** A token for one request. [fresh] asks for another when the last was refused. */
     @Synchronized
@@ -84,7 +89,7 @@ internal class SpotifySignIn(
     @Synchronized
     fun disconnect() {
         access = ""
-        store.change { it.copy(refreshToken = "", linedUp = LinedUp(), waiting = emptyList()) }
+        store.change { it.copy(refreshToken = "", scope = "", linedUp = LinedUp(), waiting = emptyList()) }
     }
 
     private fun keep(answer: JSONObject) {
@@ -92,6 +97,7 @@ internal class SpotifySignIn(
         goodUntil = clock() + (answer.optLong("expires_in") - EARLY_S) * 1000
         // A new one replaces the old, which stops working. None means the old one is still good.
         answer.strOrNull("refresh_token")?.let { next -> store.change { it.copy(refreshToken = next) } }
+        answer.strOrNull("scope")?.let { said -> store.change { it.copy(scope = said) } }
     }
 
     private fun ask(vararg fields: Pair<String, String>): JSONObject {
@@ -130,8 +136,9 @@ internal class SpotifySignIn(
         private const val TAG = "Spotify"
         private const val REFRESH = "refresh_token"
 
-        /** To see what is playing, and to add to it. Nothing about the person or their library. */
-        const val SCOPE = "user-read-playback-state user-modify-playback-state"
+        /** To see what is playing, to command it, and the person's library. Nothing about the person. */
+        val SCOPE = (listOf("user-read-playback-state", "user-modify-playback-state") + SpotifyLibrary.SCOPES)
+            .joinToString(" ")
 
         const val AGAIN = "Spotify needs you to sign in again. Settings → Spotify → Connect."
         const val NO_ANSWER = "Spotify did not answer."

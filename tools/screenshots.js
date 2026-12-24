@@ -96,7 +96,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.48" },
+  setup: { version: "1.0.49" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -109,9 +109,11 @@ const house = {
     const own = {
       "/api/settings": { json: SETTINGS },
       "/api/zones": { json: { selected: null, zones: ROOMS } },
-      "/api/spotify": { json: { connected: true, onDevice: true, hasClientId: true, addWhen: "now", waiting: [],
+      "/api/spotify": { json: { connected: true, onDevice: true, library: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
-      "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7",
+      "/api/spotify/library": { json: { total: RECORDS.length, next: null, items: RECORDS.map((r, n) =>
+        ({ uri: "spotify:album:" + n, album: r[0], artist: r[1], released: r[2], isPlaylist: false, saved: true, art: art(n) })) } },
+      "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7", saved: true,
         buttons: ["previous", "pause", "next"].map((what) => ({ do: what, can: true })) } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
         ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/" })) } },
@@ -179,6 +181,9 @@ async function bookmark(name, chips) {
   await page.fill("#focus-name", name);
   await page.click("#focus-keep");
 }
+await page.click("#tab-library");
+await page.waitForSelector(".newtile");
+await shot("library", ".newtile");
 await page.click("#tab-new");
 await page.click("#focus-open");
 await page.waitForSelector(".genre");
