@@ -1,5 +1,5 @@
 #!/bin/sh
-# DOES EVERY PUBLISHED VERSION GET A TAG, ONCE, WITH THE RIGHT FILES ON IT.
+# DOES EVERY PUBLISHED VERSION GET A TAG, ONCE, WITH THE RIGHT APK ON IT.
 #
 # tools/tag-release.sh is run by CI and nowhere else, and what it makes is
 # public the moment it is made. So it is driven here through each case against
@@ -32,15 +32,12 @@ cat > "$root/bin/gh" <<'GH'
 case "$1 $2" in
   "api repos/o/r/releases/tags/"*)
     [ -f "$STATE/releases/${2##*/}" ] ;;
-  "api repos/o/r/commits?path=dist/latest.json&sha=main&per_page=2")
-    [ ! -f "$STATE/behind" ] || { git -C "$ORIGIN" log --format=%H -2 --skip=1 main -- dist/latest.json; exit; }
-    git -C "$ORIGIN" log --format=%H -2 main -- dist/latest.json ;;
+  "api repos/o/r/commits?path=dist/latest.json&sha=main&per_page=1")
+    [ ! -f "$STATE/behind" ] || { git -C "$ORIGIN" log --format=%H -1 --skip=1 main -- dist/latest.json; exit; }
+    git -C "$ORIGIN" log --format=%H -1 main -- dist/latest.json ;;
   "api -H")
     [ "$4" != "${4#repos/o/r/contents/dist/latest.json?ref=}" ] || exit 64
     git -C "$ORIGIN" show "${4##*ref=}:dist/latest.json" ;;
-  "api repos/o/r/compare/"*)
-    [ ! -f "$STATE/no-list" ] || exit 1
-    echo "- Something changed" ;;
   "release create")
     tag=$3; shift 3
     # Somebody else got there between the question and this.
@@ -74,7 +71,7 @@ chmod +x "$root/bin/gh"
 # A default branch offering one version after another, the second of them built
 # from a commit that changes a workflow, and a runner's checkout of it that is
 # behind and dirty, as a run that lost the race to publish would be.
-fresh() { # version
+fresh() { # version, signed
   rm -rf "$root/origin" "$root/work" "$root/state"
   mkdir -p "$root/state/releases"
   git init -q -b main "$root/origin"
@@ -84,12 +81,12 @@ fresh() { # version
     printf '{\n  "version": "1.0.29",\n  "notes": "Built from %040d."\n}\n' 0 > dist/latest.json
     git add dist; git commit -qm "Publish the last one"
     mkdir -p .github/workflows; echo new > .github/workflows/build.yml
+    printf '# Changelog\n\n## %s\n\n- What this one does\n\n## 1.0.29\n\n- What the last one did\n' "$1" > CHANGELOG.md
     echo source > code; git add -A; git commit -qm "The change"
     built=$(git rev-parse HEAD); echo "$built" > "$root/built"
     printf 'apk %s' "$1" > "dist/musicd-share-card-$1.apk"
-    printf 'zip %s' "$1" > "dist/musicd-share-card-server-$1.zip"
-    printf '{\n  "version": "%s",\n  "url": "https://x/%s.apk",\n  "notes": "Built from %s."\n}\n' \
-      "$1" "$1" "$built" > dist/latest.json
+    printf '{\n  "version": "%s",\n  "url": "https://x/%s.apk",\n  "signed": %s,\n  "notes": "Built from %s."\n}\n' \
+      "$1" "$1" "${2:-true}" "$built" > dist/latest.json
     git add dist; git commit -qm "Publish"; git rev-parse HEAD > "$root/published"
   )
   git clone -q "file://$root/origin" "$root/work"
@@ -108,11 +105,12 @@ want "a new version is released" 0 "$(run)"
 want "under its own tag" "v1.0.30 " "$(made)"
 M="$root/state/made/v1.0.30"
 want "the tag is on the commit that published it" "$(cat "$root/published")" "$(cat "$M/target" 2>/dev/null || true)"
-want "with the APK and the server build, and nothing else" \
-  "musicd-share-card-1.0.30.apk musicd-share-card-server-1.0.30.zip " \
+want "with the APK and nothing else" \
+  "musicd-share-card-1.0.30.apk " \
   "$(ls "$M/files" 2>/dev/null | tr '\n' ' ')"
 want "which are the published bytes" "apk 1.0.30" "$(cat "$M/files/musicd-share-card-1.0.30.apk" 2>/dev/null || true)"
-want "and says what changed" "- Something changed" "$(head -1 "$M/notes" 2>/dev/null || true)"
+want "and says what changed, as the changelog does" "- What this one does" "$(head -1 "$M/notes" 2>/dev/null || true)"
+want "in this version and not the last" "" "$(grep 'last one' "$M/notes" 2>/dev/null || true)"
 want "and what was compiled" "Built from $(cat "$root/built")." "$(tail -1 "$M/notes" 2>/dev/null || true)"
 
 rm -rf "$root/state/made"
@@ -135,8 +133,16 @@ want "made late, it is still on its own commit and not on whatever main is by th
 fresh 1.0.30; touch "$root/state/behind"
 want "a list that is behind the push never puts it on the last version" "1 " "$(run) $(made)"
 
-fresh 1.0.30; touch "$root/state/no-list"
-want "no list of changes still leaves a release" "0 v1.0.30 " "$(run) $(made)"
+fresh 1.0.30 false
+want "an unsigned build is never released" "1 " "$(run) $(made)"
+
+# A version nobody wrote up stops here rather than at the release.
+version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$here/app/build.gradle.kts")
+if grep -q "^## $version\( \|\$\)" "$here/CHANGELOG.md" 2>/dev/null; then
+  ok "CHANGELOG.md has a section for $version"
+else
+  bad "CHANGELOG.md has no section for $version, which is what its release would say"
+fi
 
 # Its files exist and it would release cleanly, so only the shape stops it.
 fresh 1.0-nightly

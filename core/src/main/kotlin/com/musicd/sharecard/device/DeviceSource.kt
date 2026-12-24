@@ -69,8 +69,8 @@ class DeviceSource(
      * before it can be switched on, and a source that hid itself until the
      * permission was granted would be unreachable: there would be nothing to
      * turn on, and nothing to explain why. UNSUPPORTED lists nothing, because a
-     * container has no media sessions and never will — the same split as Roon's
-     * ABSENT being silent while AWAITING_APPROVAL speaks.
+     * device that will not answer at all has nothing to switch on — the same
+     * split as Roon's ABSENT being silent while AWAITING_APPROVAL speaks.
      */
     override fun zones(): List<ZoneRef> =
         if (read().access == DeviceAudio.Access.UNSUPPORTED) emptyList() else listOf(ZONE)
@@ -166,7 +166,7 @@ class DeviceSource(
     override fun diagnostics(): List<String> {
         val report = read()
         return when (report.access) {
-            DeviceAudio.Access.UNSUPPORTED -> listOf("not an Android build, so there is no zone here")
+            DeviceAudio.Access.UNSUPPORTED -> listOf("this device has no media sessions to read, so there is no zone here")
             DeviceAudio.Access.DENIED -> listOf(
                 "notification access is not granted, so this room can answer nothing",
                 "see \"Playing on this device\" below for how to grant it"
@@ -198,7 +198,7 @@ class DeviceSource(
             "\"This device\" is switched on, but Android has not given this app " +
                 "notification access, so it cannot see what your music apps are playing. " +
                 "Settings → Apps → Special app access → Notification access. If that " +
-                "toggle refuses, first allow restricted settings for this app."
+                "toggle refuses, allow restricted settings for this app and try it again."
         } else {
             null
         }

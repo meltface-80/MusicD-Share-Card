@@ -112,39 +112,28 @@ class ShareCardApp(
      * deliberately is not.
      */
     history: PlayHistory = PlayHistory.inMemory(),
-    /** See [com.musicd.sharecard.api.Access]. The container may turn this off. */
-    requirePin: Boolean = true,
     /**
-     * How this host sees its OWN audio.
+     * How the phone running this sees its OWN audio.
      *
-     * Every source in this app is a network source, so music playing on the
-     * phone's own speaker is invisible to all of them. Android can answer that
-     * and a container cannot — a PROBE for now, reported under /api/debug and
-     * reaching no card.
+     * Every other source in this app is a network source, so music playing on
+     * the phone's own speaker is invisible to all of them.
      *
-     * **THE DEFAULT SAYS SO RATHER THAN SAYING NOTHING, AND A NULL HERE SAID
-     * NOTHING.** Driven against the real server, the container printed no
-     * section at all: the honest "not an Android build" branch existed, was
-     * unit-tested, and was unreachable because the host passed nothing. That is
-     * this repository's oldest diagnostics fault — correct, served and
-     * invisible — so the default is a probe that reports it cannot see, not the
-     * absence of a probe. See [com.musicd.sharecard.device.DeviceAudio].
+     * **THE DEFAULT SAYS IT CANNOT SEE RATHER THAN SAYING NOTHING, AND A NULL
+     * HERE SAID NOTHING.** The honest branch existed, was unit-tested, and was
+     * unreachable because the host passed nothing. That is this repository's
+     * oldest diagnostics fault: correct, served and invisible. See
+     * [com.musicd.sharecard.device.DeviceAudio].
      */
     deviceAudio: DeviceAudio = DeviceAudio()
 ) {
 
     /**
-     * What a host supplies so [updater] can finish the job.
-     *
-     * [variant] is which half of the manifest to read and which rules apply.
-     * The Android shell hands an APK to the system installer; the container
-     * unpacks a build beside its own and restarts into it — see
-     * [com.musicd.sharecard.meta.ServerRelease].
+     * What the Android shell supplies so [updater] can finish the job: where to
+     * put the APK, and how to hand it to the system installer.
      */
     class UpdateInstaller(
         val downloadDir: File,
-        val install: (File, String) -> Unit,
-        val variant: Updater.Variant = Updater.Variant.ANDROID
+        val install: (File) -> Unit
     )
 
     private val soap = SoapClient(soapHttpClient())
@@ -210,12 +199,6 @@ class ShareCardApp(
              * both playing a full record, the house is what this app is for.
              * Naming the zone in the picker still reaches it directly, because
              * a named zone is a lock rather than a preference.
-             *
-             * ON THE CONTAINER IT LISTS NO ZONES AND COSTS NOTHING. The
-             * default `deviceAudio` reports UNSUPPORTED, so this is one source
-             * in the list rather than a branch on which shell is running -
-             * which is also what stops the honest "not an Android build" line
-             * going missing the way it did when a null stood in for a probe.
              */
             DeviceSource(deviceAudio) {
                 settingsStore.read().zoneEnabled(DeviceSource.ZONE_ID)
@@ -259,8 +242,7 @@ class ShareCardApp(
             currentVersion = version,
             manifestUrl = UPDATE_MANIFEST_URL,
             downloadDir = it.downloadDir,
-            install = it.install,
-            variant = it.variant
+            install = it.install
         )
     }
 
@@ -305,7 +287,7 @@ class ShareCardApp(
     private val api = CardApi(
         sources, metadata, pitchfork, art, assets, version, hostNotes,
         webhookStore, DiscordPoster(webhookHttpClient()), updater, qobuz, similar,
-        settingsStore, requirePin,
+        settingsStore,
         roonBrowse = roonBrowse,
         lmsQueue = lmsQueue,
         deviceAudio = deviceAudio,
@@ -364,25 +346,14 @@ class ShareCardApp(
          * that only applies here: the URL is meant to be TYPED into another
          * device's browser, and a port the OS picked fresh on every start would
          * mean a different URL after every reboot. 1400 is Sonos's own and
-         * 8080 is everybody's; this is neither.
+         * 8080 is everybody's; this is neither. It is on people's Home Screens
+         * and in their bookmarks, so it does not move.
          *
          * [HttpServer] still falls back to an OS-assigned port if this one will
          * not bind, because a card server on an unmemorable port beats one that
          * would not start.
          */
-        const val DEFAULT_PORT = 8747
-
-        /**
-         * The Android build serves here instead, so the two can coexist.
-         *
-         * Both shells answered on 8747, which is fine right up until somebody
-         * runs both — and running both is the ordinary case while a phone in a
-         * dock and a box in a cupboard are being compared. Same port on two
-         * addresses is not a clash the OS will report; it is a bookmark that
-         * silently starts answering for the wrong one, and two devices that
-         * cannot be told apart by their URL.
-         */
-        const val ANDROID_PORT = 8748
+        const val DEFAULT_PORT = 8748
 
         /** Published by CI beside the APK it describes. */
         const val UPDATE_MANIFEST_URL =

@@ -20,17 +20,15 @@ behaviour. Only the test found it.
 ## What "tested" means here, concretely
 
 ```bash
-./gradlew :core:test -Psharecard.serverOnly=true        # see below
-./gradlew :server:installDist -Psharecard.serverOnly=true
+./gradlew :core:test -Psharecard.coreOnly=true        # see below
 node --check app/src/main/assets/web/app.js
 npx eslint -c tools/eslint.config.mjs app/src/main/assets/web/*.js
 node tools/check-css.js
 node tools/check-sharecard.js
 python3 tools/check-icons.py
-sh tools/check-launcher.sh
 sh tools/check-publish.sh
 sh tools/check-release.sh
-sh tools/check-docker-paths.sh   # after :server:installDist
+sh tools/check-uploads.sh
 ```
 
 **A new test must fail before the fix and pass after it.** Prove it: break the
@@ -40,11 +38,10 @@ decoration.
 ### Building without an Android SDK
 
 The proxy blocks the Android Gradle Plugin, so `:app` cannot be built here — only
-in CI. Add `-Psharecard.serverOnly=true` and it is left out of the build:
+in CI. Add `-Psharecard.coreOnly=true` and it is left out of the build:
 
 ```bash
-./gradlew :core:test -Psharecard.serverOnly=true
-./gradlew :server:installDist -Psharecard.serverOnly=true   # the container's server
+./gradlew :core:test -Psharecard.coreOnly=true
 ```
 
 **THAT FLAG REPLACED A SED, AND THE SED WAS THE HAZARD.** The documented way to
@@ -55,26 +52,24 @@ and a stripped `settings.gradle.kts` on a branch is a build that silently stops
 producing an APK. The plugin VERSIONS now live in `settings.gradle.kts` under
 `pluginManagement.plugins`, where they are defaults rather than declarations: a
 version is resolved only if something actually applies it, so a build with `:app`
-left out never asks for AGP at all. That is also what keeps the container image's
-builder stage from pulling an Android toolchain in to compile a JVM server.
+left out never asks for AGP at all.
 
-## The app is not only an Android app
+## It is an Android app and nothing else
 
-`:app` and `:server` are two shells around one `:core`. The Android one is a
-foreground service, a WebView and a share sheet; the container one is a `main`
-and a mounted directory. NOTHING THAT DECIDES ANYTHING MAY LIVE IN EITHER OF
-THEM — a rule that has been here since the first line, now with a second way to
-break it.
+There was a second build of this, a JVM server in a Docker image, until 1.0.31.
+The owner had it removed: "I only want this to be an Android app". Do not bring
+back a server module, an image or a second half of the update manifest, and do not
+write "on Android" in the README or on the project page as though there were
+somewhere else. That it was ever otherwise is said in `CHANGELOG.md` and here,
+nowhere a visitor reads.
 
-- **ONE PAGE, PUT ON A CLASSPATH, NEVER COPIED.** `:server` declares
-  `app/src/main/assets` as a resource root, so `web/app.js` is the same bytes the
-  APK carries and `Assets` is the same lookup. Copying it would be a second card
-  that drifts from the first, which is exactly why `sharecard.js` is a port
-  rather than a rewrite.
-- **ONE VERSION NUMBER.** `server/build.gradle.kts` reads `versionName` out of
-  `app/build.gradle.kts` with the same expression CI uses. `/api/debug` is how a
-  bug report says which build it came from, and a second place to bump is a
-  second place to forget.
+What is NOT gone is the page being open to the rest of the house. The app serves
+the same card to any browser on the LAN, at the address it shows, and everything
+below about loopback, the PIN and other devices is about that.
+
+- **`:app` IS A SHELL AND `:core` IS THE APP.** A foreground service, a WebView
+  and a share sheet. NOTHING THAT DECIDES ANYTHING MAY LIVE IN IT, because it is
+  the half with no tests.
 - **THE THREE THINGS THAT WRITE TO DISK MOVED INTO `:core` AND IMMEDIATELY
   FAILED A TEST.** `FileTokenStore`, `FileWebhookStore` and `FileCacheStore` were
   `RoonTokenFile`, `WebhookFile` and `CacheFile` in `app/`, where the only
@@ -86,67 +81,6 @@ break it.
   code had been wrong for as long as it existed and nothing was looking.** That
   is the whole argument for pushing logic down into `:core`, stated by the
   repository rather than by me.
-- **NO UPDATER IN THE CONTAINER, DELIBERATELY.** The Android build downloads an
-  APK and hands it to the package installer; a container replaces itself with
-  `docker compose pull`. `updateInstaller` is simply not passed, which is the
-  path `/api/update/status` already had for any host that cannot install — the
-  page hides the bar and nothing new was needed.
-- **MULTICAST IS THE CONTAINER'S VERSION OF THE MULTICAST LOCK.** On Android
-  discovery needs a `WifiManager.MulticastLock` or SSDP silently returns nothing.
-  In Docker it needs `network_mode: host`, and for the same reason: SSDP, Roon's
-  SOOD and Lyrion's UDP 3483 are all multicast or broadcast and NONE of them
-  cross a bridge. On a bridge the container comes up healthy, answers on its
-  port, and finds nothing — indistinguishable from a network with no players on
-  it, which is why it is the first thing the README says about it.
-- **THE PIN DEADLOCK THE CONTAINER CREATES.** [Access] trusts loopback without a
-  PIN because on Android loopback IS the device somebody is holding, and it
-  serves the PIN only to loopback. A server in a cupboard has no browser, so
-  nobody could ever see the PIN and webhooks could not be configured at all.
-  `SHARECARD_PIN` sets it, and failing that the minted one is printed to the log
-  — which is the container's equivalent of standing in front of the device:
-  whoever can run `docker logs` already owns the process and its data directory.
-  A PIN that is not six digits is REFUSED and said so, because the page's field
-  takes six and silently ignoring it would leave an operator believing they had
-  set one.
-- **THE CONTAINER IS NOT ROOT, AND THE COST IS PAID WITH A SENTENCE.** It binds a
-  LAN port and writes a webhook URL; neither wants uid 0. That makes a bind mount
-  created by hand owned by somebody else on a first run — and because every write
-  in this app is deliberately survivable, the result is an app that works
-  perfectly and forgets everything on restart, with nothing saying why.
-  `checkWritable` probes the directory at startup and names the uid and the
-  chown. It warns rather than refusing: a card that draws beats a server that
-  will not start.
-- **`/api/health` IS THE HEALTHCHECK, AND THE NO-POLLING RULE IS WHY IT CAN BE.**
-  A check runs every thirty seconds for the life of the container. The rule that
-  route must touch no network was written for a different reason and paid for
-  itself here.
-- **AND THAT CHECK WAS LEAKING A ZOMBIE EVERY THIRTY SECONDS, BECAUSE PID 1 WAS
-  THE JVM.** `launch.sh` execs the start script and that execs java, so nothing
-  stood in front of the JVM. A `HEALTHCHECK` is `runc exec`ed into the container
-  and the helper that starts it exits at once, so every finished check is
-  REPARENTED TO PID 1 — and a JVM reaps only the children it forked itself. One
-  defunct `bash` per interval, for the life of the container. FOUND IN AN HTOP
-  OFF A REAL HOST and nowhere else: nineteen of them under the java process
-  after about ten minutes, PIDs climbing, while every test here passed and the
-  container reported healthy. Nothing visibly breaks until the pid limit is
-  reached and it cannot fork at all, and `restart: unless-stopped` resets the
-  count on every restart — a leak whose only symptom is a process table nobody
-  looks at. `tini` is PID 1 now, in the image so that `docker run` is covered
-  too, and `init: true` in `docker-compose.yml` beside it.
-  **THE ENV VAR AND NOT THE `-s` FLAG, WHICH COULD NOT HAVE BEEN GUESSED.** With
-  both in play tini is PID 2, and it WARNS when it is not PID 1 — into the log
-  this app tells people to read for their PIN. Both `-s` and `TINI_SUBREAPER`
-  silence it by registering tini as a subreaper, but `-s` is parsed inside
-  tini's `#ifndef TINI_MINIMAL` block, so a build made that way passes `-s`
-  STRAIGHT THROUGH to the launcher and on to the server, while TINI_SUBREAPER
-  is read by `parse_env`, which is compiled either way. Ubuntu's tini 0.19.0
-  accepts `-s` — measured here, not assumed — so that is a hazard the package
-  avoids today rather than one it has, and the env var is preferred only
-  because it cannot be wrong if that changes. `tools/check-docker-init.sh` asserts the shape of all of
-  it — an init in front of the launcher, installed, the launcher still at the
-  end, Compose asking too — and was shown failing against the files as they
-  were, plus once per assertion. WHAT IT CANNOT DO IS WATCH A CONTAINER REAP;
-  that is the first real `docker run`, as the Dockerfile has always been.
 
 ## The honesty rule about Android code
 
@@ -165,13 +99,11 @@ as "no Sonos players found", which is indistinguishable from a network problem.
 The three file stores moved down for the same reason and a scan caught a real bug
 in them on the way — see above.
 
-`server/src/` is a third case again: it is plain JVM, so it can be RUN here. The
-container build was verified by building `:server:installDist`, starting it, and
-driving the real routes with curl — the page and every asset served, a webhook
-added from a non-loopback address with the PIN and refused without it, the file
-written 0600, and all of it still there after a restart. What CANNOT be verified
-here is the image itself: there is no Docker daemon in this environment, so the
-`Dockerfile` is checked by CI and nothing else. Say so when handing it over.
+**THE PAGE AND ITS ROUTES CAN BE RUN HERE, AND SHOULD BE.** They are plain JVM
+and a browser, so `./gradlew :core:page -Psharecard.coreOnly=true` serves the
+real page on 8748 for curl and Chromium to drive. It is `PageServer` in :core's
+TEST sources, so it is in no APK and nothing anybody installs. What it cannot
+show is anything in `app/`: no media sessions, no `ShareBridge`, no installer.
 
 ## The app is not a Sonos app
 
@@ -317,8 +249,8 @@ was simply not there, however carefully the DIDL was parsed.
   function to correct rather than a broadcast to debug from another room. Treat
   the first real run as the verification, and read `/api/debug` first.
 - **LYRION IS FOUND BY BROADCAST, WHICH IS THE FIRST THING A NETWORK BREAKS.**
-  UDP 3483 is dropped by mesh systems, guest VLANs, client isolation and any
-  Docker bridge — the same list SSDP fails on. `SeedHosts` is therefore shared:
+  UDP 3483 is dropped by mesh systems, guest VLANs and client isolation — the
+  same list SSDP fails on. `SeedHosts` is therefore shared:
   an address typed in for Sonos is tried as a Lyrion server too, because from
   the user's side it is one question, not one per protocol. The broadcast's
   `JSON` tag carries the real web port, so a server moved off 9000 is still
@@ -545,26 +477,17 @@ was simply not there, however carefully the DIDL was parsed.
   redraws from the server's answer, which recreates the input EMPTY — so the
   first switch after typing the PIN succeeded and every one after it was
   refused, silently, thanks to the bug above. Reported as changes that would
-  not stick in Docker, where every browser is a remote one and the PIN is
-  always required; measured in a real browser as Spotify off succeeding and
+  not stick from another device, where the PIN is always required; measured in a real browser as Spotify off succeeding and
   Deezer off a moment later not. `heldPin` keeps it for as long as the page is
   open and the field is redrawn carrying it.
-- **THE TWO PLATFORMS DIFFERED ONLY IN WHICH ADDRESS THE BROWSER WAS ON.**
-  "Works on Android, not in Docker" was not about Android at all: the app's own
-  WebView is loopback and needs no PIN, while a container is browsed from
-  another device and always does. When the two builds disagree, check the
-  socket address before looking for a platform — the same lesson as the 420px
-  breakpoint that was mistaken for an Android layout bug.
-- **RENAMING THE PUBLISHED ARCHIVE MOVED THE DIRECTORY `installDist` WRITES
-  TO.** `distributionBaseName` renames both, so `build/install/server` became
-  `build/install/musicd-share-card-server` — and the Dockerfile still copied
-  the old path. Locally it kept working, because the old directory was still
-  sitting in the build tree from before the rename and everything I ran was
-  reading it. CI failed on the image build with "not found", which is exactly
-  what that job is for; `tools/check-docker-paths.sh` now catches it in the
-  core job instead, and was shown reproducing the same failure locally. WHEN A
-  BUILD KEEPS WORKING AFTER A RENAME, CHECK WHETHER IT IS READING THE OLD
-  OUTPUT.
+- **"IT WORKS HERE AND NOT THERE" WAS WHICH ADDRESS THE BROWSER WAS ON.** The
+  app's own WebView is loopback and needs no PIN; the same page on an iPad is not
+  and always does. When two devices disagree about a setting, check the socket
+  address before looking for a platform — the same lesson as the 420px breakpoint
+  that was mistaken for an Android layout bug.
+- **WHEN A BUILD KEEPS WORKING AFTER A RENAME, CHECK WHETHER IT IS READING THE
+  OLD OUTPUT.** One here did, for as long as the old directory was still sitting
+  in the build tree, and only a clean CI checkout said so.
 - **THE EMPTY STATE MUST NAME THE RIGHT CAUSE.** "No players found on the
   network" is a lie when the players are simply switched off, and the worst
   possible one: it sends somebody to hosts.txt, multicast and VLANs for a
@@ -648,26 +571,9 @@ was simply not there, however carefully the DIDL was parsed.
   cannot be read back: `toBlob` throws and there is no card. Sonos sends no CORS
   header, so pointing the page at a player directly can never work, however much
   simpler it looks. See `ArtProxy`.
-- **THE TWO SHELLS SERVE ON DIFFERENT PORTS: ANDROID 8748, THE CONTAINER
-  8747.** Both answered on 8747, which is fine right up until somebody runs
-  both — and running both is the ordinary case while a phone in a dock and a
-  box in a cupboard are being compared. Same port on two addresses is not a
-  clash any OS reports; it is a bookmark that quietly starts answering for the
-  wrong one. `ShareCardApp.ANDROID_PORT` is what `CardService` passes; the
-  container keeps `DEFAULT_PORT` and `SHARECARD_PORT` still overrides it.
-- **THE CONTAINER ASKS FOR NO PIN BY DEFAULT, AND THAT NARROWS THE RULE
-  BELOW.** The gate trusts loopback and challenges everything else, which is
-  right on Android: loopback IS the app's own WebView, held by somebody
-  standing at the device, and the PIN is on that screen. A container usually
-  has no browser on it at all, so every visit is a remote one — the gate
-  applied to everybody, for switching a room on, with the PIN only obtainable
-  from `docker logs`. Asked for directly, and implemented as `requirePin`:
-  unset `SHARECARD_PIN` means no gate, setting it turns the gate on. WHAT IT
-  COSTS IS STATED IN THE README rather than hidden: with the gate off, anyone
-  who can reach the port can change webhooks and start an update. What does
-  NOT change either way is that no route ever returns a webhook URL — a test
-  asserts that with the gate off, because widening who may CHANGE things must
-  never widen what can be READ.
+- **THE PORT IS 8748 AND IT DOES NOT MOVE.** The address is typed into other
+  devices and saved on their Home Screens, so a different default is every one of
+  those icons opening nothing.
 - **Reads are open; the few writes are gated, and the gate is in [Access].**
   This server answered the whole LAN without a password because it held no
   secrets. A Discord webhook URL is a credential — whoever has it can post to
@@ -853,9 +759,9 @@ was simply not there, however carefully the DIDL was parsed.
   accurate word for it: keep a copy, and ASK before every use. With an ETag
   beside it, asking costs a 304 with no body. Measured after: **74 KB on a
   revisit**, with app.js, style.css and sharecard.js answering 304 and nothing
-  else changing. The tag is over the BYTES, not the version - `SHARECARD_VERSION`
-  is set by hand and two builds could share it, and an asset inside an APK has
-  no useful mtime.
+  else changing. The tag is over the BYTES, not the version - two builds
+  made while working on one version would share it, and an asset inside an APK
+  has no useful mtime.
 - **AND THE FONTS ARE STILL RE-DOWNLOADED, WHICH IS RECORDED AS UNSOLVED RATHER
   THAN DRESSED UP.** Chromium fetches every woff2 in full on every visit, never
   offering an `If-None-Match`, while app.js on the same page revalidates
@@ -935,18 +841,11 @@ was simply not there, however carefully the DIDL was parsed.
   Without the icon it wraps to two lines and fits, measured at 320 and 390.
   `icon()` is untouched and still used by the header, the update bar and "Find
   my speakers" — that one is alone in its row and has the width for one.
-- **DOWNLOAD IS DRAWN ONLY WHERE THE BROWSER WILL NOT DO IT.** The card is an
-  `<img>`, so iOS long-press gives Save to Photos and a desktop right-click
-  gives Save image as — on both, the button is a third way to do something the
-  platform already does better, and the row it sits in is the height the
-  suggestions need. Asked for as exactly that: remove it on iOS and on the
-  container. The ANDROID app keeps it, because its WebView has no long-press
-  save at all. `/api/setup` carries `variant` for this — `/api/update/status`
-  has carried it all along but is fetched for the update bar and may not have
-  landed when the first card is painted. "android" is the DEFAULT, because a
-  page that has not been told what it is running on should keep a control
-  rather than remove it on a guess. Where the button goes, the hint says what
-  to do instead: a control that is simply absent teaches nobody.
+- **DOWNLOAD IS NOT DRAWN ON iOS.** The card is an `<img>`, so a long press there
+  gives Save to Photos and the button is a second way to do something the platform
+  already does better, in the row whose height the suggestions need. Asked for as
+  exactly that. Everywhere else keeps it, and the app's own WebView needs it most:
+  it has no long-press save at all.
 - **A SUGGESTION OFFERS SOMEWHERE TO READ ABOUT IT, AND ALLMUSIC IS THE ONE
   THAT COSTS NOTHING.** Asked for: an album review link on each suggestion,
   "either wiki, pitchfork or Allmusic". AllMusic's is built from the two names
@@ -960,8 +859,7 @@ was simply not there, however carefully the DIDL was parsed.
 - **THE VERSION IS AT THE FOOT OF THE SETTINGS MENU.** It was only ever in
   `/api/debug`, which is a wall of facts somebody has to be told to open — so
   "which version are you on" was the first line of every bug report. One quiet
-  line on the screen people already go to, beside a link to the project page
-  where the release notes and the Docker commands are.
+  line on the screen people already go to, beside a link to the project page.
 - **THE ACTION ROW IS UNIFORM ON BOTH PLATFORMS, and the filled Share button
   was the last thing making them differ.** iOS has no Share button at all —
   its share sheet is reached by holding the card — so it draws Download, the
@@ -2017,6 +1915,21 @@ was simply not there, however carefully the DIDL was parsed.
   `latest.json`'s `signed` flag is for: `Updater` refuses to download a build it
   knows cannot install, and says to uninstall first, rather than spending two
   megabytes on that dialog. See `docs/signing.md`.
+- **THE KEY WENT MISSING FROM CI AND THE BUILD WAS GREEN.** 1.0.29 was signed and
+  1.0.30 was not: both secrets read as empty, the only sign was a warning and a
+  skipped step, and the publish step fell back to the DEBUG APK, a branch written
+  for the days before there was a key. So main offered every phone a version none
+  of them could install, told each of them to uninstall first, and deleted the
+  signed 1.0.29 to do it. An uninstall loses the webhooks and the Roon pairing.
+  The publish step FAILS without the key now and leaves what was published alone,
+  and `tag-release.sh` refuses a manifest that does not say `signed`.
+  `check-publish.sh` RUNS the step out of the YAML with and without the key,
+  because "is it gated" was already asserted and was true the day this shipped.
+- **AND THE FIRST KEY WAS LOST, SO 1.0.31 HAS A NEW ONE.** The secrets were the
+  only copy left and GitHub never shows a secret back. The owner, the only person
+  with the app installed, said to start afresh. Nothing signed before 1.0.31 can
+  be updated over, and the app that is installed cannot say so: it reads `signed:
+  true`, offers the update, and Android answers "App not installed".
 - **THE PUBLISH STEP REGENERATES THE DERIVED FILES EVERY RUN AND COPIES THE APK
   ONCE.** It used to exit the moment `dist/$APK` existed, treating "the file is
   here" as "the manifest is right". Those came apart as soon as a BRANCH
@@ -2057,17 +1970,19 @@ was simply not there, however carefully the DIDL was parsed.
   versions". There was a release step already, waiting for a tag somebody would
   push by hand, and in thirty versions nobody had. `tools/tag-release.sh` runs
   after the publish step and reads everything back off main: the version, the
-  files in `dist/` and the commit that put them there. So the APK on a release is
+  APK in `dist/` and the commit that put it there. So the APK on a release is
   the one the app downloads. **THE TAG IS ON THE "PUBLISH" COMMIT, AND THAT IS
   GITHUB'S RULE**: since November 2023 a release may not be created on a commit
   that changes a workflow file unless a branch or tag already points at it, and
   the first version of this script tagged the merge it was built from, which for
   the pull request adding the script is exactly such a commit. Found by looking
   it up after every check here had passed; the stand-in enforces it now.
-  **IT ASKS WHETHER THE RELEASE EXISTS, NOT WHETHER THIS RUN PUBLISHED**, so a release that failed is made by the next
-  build rather than lost. The older versions are not back-filled. What changed is
-  listed from commit subjects, because pull request titles here are mostly branch
-  names. `check-release.sh` drives every case with a stand-in for `gh`; what
+  **IT ASKS WHETHER THE RELEASE EXISTS, NOT WHETHER THIS RUN PUBLISHED**, so a
+  release that failed is made by the next build rather than lost. The older
+  versions are not back-filled. **WHAT IT SAYS IS THAT VERSION'S SECTION OF
+  `CHANGELOG.md`**, so a bump of `versionName` needs a section in the same change,
+  written for the person using the app; `check-release.sh` fails a version nobody
+  wrote up. `check-release.sh` drives every case with a stand-in for `gh`; what
   GitHub itself says to it is only known from a real publish.
 - **1.0.30 MERGED AND NOTHING BUILT IT, AND THERE WAS NO OTHER WAY IN.** No Build
   run and no Pages run either, so it was GitHub not starting them rather than
@@ -2095,133 +2010,21 @@ was simply not there, however carefully the DIDL was parsed.
   docs-only push, and a real bump. That harness is what caught the `notes`
   churn, which reading the diff had not. Any change here should be exercised
   the same way; CI is not the place to discover it.
-- **A CACHE MAY NEVER BREAK THE THING IT CACHES, AND CI IS WHERE THAT RULE HAD
-  NOT REACHED.** The image job went red on `ERROR: failed to solve: failed to
-  reserve cache` — the buildx layer cache, exported to the GitHub Actions cache
-  service, refused. Everything the job exists to do had ALREADY SUCCEEDED by
-  then: both architectures built, `:latest` and `:1.0.15` pushed to ghcr.io,
-  `#43 DONE 4.4s`. The red check was a cache.
-  **WHAT MADE IT LOOK LIKE A CODE FAULT IS THAT ONE COMMIT WAS BOTH GREEN AND
-  RED.** The same SHA passed on its push build and failed on its pull-request
-  build, which reads as a difference between the two events and is not one. The
-  runner says what it actually was, at the top of its own log, in three lines
-  nobody reads: `Cache mode: read`, and `refs/heads/main: read` under "GitHub
-  Actions runtime token ACs". The failing run was a RE-RUN of a pull request's
-  build requested after that pull request had merged — so it checked out main,
-  took the publishing path correctly (the gate was right; `github.ref` really
-  was `refs/heads/main`), pushed the image a second time, and was then handed a
-  read-scoped token for the cache. Nothing here decides that, so the only thing
-  to do with it is survive it: `ignore-error=true` on the export.
-  This is the `TtlCache` rule one layer out, and it is worth saying in the same
-  words — a permission that changed underneath has to end as "we did not
-  remember that one", never as a failure of the work.
-  `tools/check-ci-cache.sh` asserts the INVARIANT, that every cache export in
-  the workflow is non-fatal, rather than naming the one line: an exporter added
-  later for some other job is covered without the check being edited. It strips
-  comments first, because the script quotes the broken form on purpose — the
-  same rule as the `data.selected` scan that matched the comment explaining its
-  own fix.
-- **AND A KEPT COPY MAY NEVER STOP THE THING IT IS A COPY OF, WHICH IS THE SAME
-  RULE A SECOND TIME.** 1.0.30's first CI run passed every test and every check
-  and went red on "Upload test report": the ACCOUNT's artifact storage was full.
-  This repository held none of it. That one step skipped the APK and the image,
-  because both need the job it was in, so nothing would have published until
-  something unrelated was deleted. Every upload is `continue-on-error` now and
-  `check-ci-cache.sh` reads the workflow per step to keep it so. Nothing here
-  downloads an artifact: a release is committed to `dist/`, which is why losing
-  the copy costs nothing.
-- **THE CONTAINER UPDATES ITS OWN CODE, AND IT IS NOT GIVEN THE DOCKER
-  SOCKET.** Pulling a real image needs `/var/run/docker.sock`, which is root on
-  the host — handed to a process that answers the whole LAN and whose every
-  route is a read precisely so it holds nothing worth attacking. Put to the
-  owner with that laid out, the answer was to move the CODE instead: download
-  the published `:server` zip, unpack it beside the running build, exit, and
-  let `restart: unless-stopped` bring the container back on it. The cost is
-  stated in the README rather than hidden — the JRE and the OS packages
-  underneath change only when somebody pulls an image by hand.
-- **THE TWO BUILDS DO NOT SHARE A LAST STEP, AND THE BAR SAID THEY DID.**
-  Android writes an APK and hands it to the system installer, which asks a
-  human; the container has already unpacked the new build and is about to exit
-  so its launcher can start it. One message served both, so a Docker install
-  sat under "Android is asking you to confirm…" — reported from a machine with
-  no Android anywhere near it. `/api/update/status` carries `variant`; the page
-  branches on it, and `UpdateDrawnTest` scans for the wording going back to
-  being unconditional.
-- **AND THE WATCHER GAVE UP EXACTLY WHEN THE UPDATE WAS WORKING.** The
-  container exits mid-update by design, so the status request fails for a few
-  seconds — and `watchUpdate` called `clearInterval` on the first failure,
-  freezing the bar on whatever it had last read. It waits through the gap now,
-  bounded by `MAX_UPDATE_POLLS`, and reloads the page once the server answers
-  again, because everything on it came from the build that just went away.
-- **PROMOTE WHAT THE LAUNCHER LAUNCHED, NOT WHAT THE BUILD CALLS ITSELF.** The
-  version directory is named after the MANIFEST; the running process reports
-  whatever was baked into it. Two names for one thing, from different places —
-  and `promote` wrote the second into the file the launcher reads as the first.
-  The moment they disagree, `active` names a directory that does not exist, the
-  next boot finds nothing there and falls back to the build in the image: an
-  update that appears to work and quietly undoes itself, which is close to
-  undiagnosable from outside. In practice they agree, because both come from
-  `versionName` — `SHARECARD_VERSION` is the documented way to make them
-  differ, and it is what exposed this while watching a real update restart.
-  `promote` reads the `trying` marker now, so the launcher is the only source.
-- **THE INSTALLER IS TOLD THE VERSION; IT MUST NEVER READ IT OFF A FILENAME.**
-  The downloader writes one fixed name, replaced each time, and that name has
-  never carried a version — so the container's installer parsed nothing and
-  fell back to a placeholder. The placeholder was the word "pending", which is
-  also the marker file beside it, so the unpack made a DIRECTORY called pending
-  and the marker could not be written: `pending (Is a directory)`. Every update
-  failed. NOTHING CAUGHT IT UNTIL A REAL ONE WAS APPLIED, because every test
-  until then called the unpacker directly with a version already in hand —
-  which is exactly the step that was broken. `install` takes `(File, String)`
-  now.
-- **UNPACKED BUILDS LIVE BELOW THE MARKERS, NEVER BESIDE THEM.** A version is a
-  name that came off the network; the markers are names this app chose. In one
-  flat directory those namespaces collide, which is what the bug above turned
-  into. `versions/<version>` means they cannot touch whatever a manifest calls
-  a release, and `ServerReleaseTest` unpacks builds named after each marker to
-  prove it.
-- **AND THE DOWNLOAD SCRATCH DIRECTORY IS NOT THE ONE HOLDING THE BUILDS.** The
-  downloader empties its directory before every attempt, so pointing it at the
-  directory that also holds the unpacked versions and the markers would have it
-  deleting them. `updates/download` sits below `updates/`, and a test asserts a
-  download cannot remove a build or a marker.
-- **ONE MANIFEST, TWO HALVES.** `latest.json` carries the APK at the top level
-  and the server build under `server`. `Updater.Variant` decides which half is
-  read. A second manifest would be a second thing to fall out of step, which
-  this repo has already watched happen once. A version published before the
-  server build existed has no `server` block, and the honest reading of that is
-  "nothing here for you" — never the APK's url, which a container would
-  download and fail to unpack.
-- **THE SIGNING FLAG IS ANDROID'S ALONE.** It exists because Android refuses an
-  APK signed with a different certificate and says only "App not installed".
-  A server build has no certificate to match, so applying the flag to it would
-  have refused every container update for a reason with nothing to do with it —
-  and until the keystore secret existed, that would have been all of them.
-- **A ZIP FROM THE NETWORK IS UNPACKED AND THEN EXECUTED, so every entry is
-  checked against the destination.** An archive naming `../` writes wherever it
-  likes; the bug is old enough to have a name and common enough to still be
-  shipped. An entry that escapes ends the whole unpack rather than being
-  skipped — a build that lies about its contents is not one to install the rest
-  of. `ServerReleaseTest` proves it, and that test escapes only as far as its
-  own fixture: an earlier version aimed three levels up and, when the guard was
-  removed to show the test could fail, wrote a real file into `/tmp` that then
-  failed the next run for the wrong reason.
-- **THE ROLLBACK HANGS ON `promote` BEING LATE.** The launcher writes `trying`
-  before running a pending build and never clears it; only a build that gets as
-  far as SERVING clears it, from `Main` after the socket is bound. So a build
-  that crashes on startup leaves the marker, and the next boot reads it, throws
-  that version away and falls back — to the last good build, or to the one in
-  the image, which is known to run because it is what shipped. A container
-  cannot be bricked by an update it could not run, and `tools/check-launcher.sh`
-  drives all thirteen cases including a real crashing build booted twice.
-- **`fromAnyDevice` IS WHY THE UPDATE BAR IS NOT HIDDEN IN DOCKER.** The bar is
-  hidden off the socket address because an APK installs on THIS device and a
-  page on an iPad across the house cannot replace it — reported as "shows the
-  update button, does nothing". A container update replaces the machine serving
-  the page, which is the same machine whichever browser asked, and that machine
-  usually has no browser on it at all — so hiding it from other devices would
-  hide it from everybody. The server says which case it is; the page does not
-  guess.
+- **A KEPT COPY MAY NEVER STOP THE THING IT IS A COPY OF, AND CI IS WHERE THAT
+  RULE HAD NOT REACHED.** It has been broken twice there. A build went red on a
+  layer cache being refused after everything the job was for had succeeded, and
+  1.0.30's first run passed every test and every check and went red on "Upload
+  test report": the ACCOUNT's artifact storage was full, and this repository held
+  none of it. That one step skipped the APK, because it needs the job the step was
+  in. Every upload is `continue-on-error` now and `tools/check-uploads.sh` reads
+  the workflow per step to keep it so. Nothing here downloads an artifact: a
+  release is committed to `dist/`, which is why losing the copy costs nothing. It
+  is the `TtlCache` rule one layer out: a permission that changed underneath has
+  to end as "we did not remember that one", never as a failure of the work.
+- **ONE COMMIT CAN BE BOTH GREEN AND RED WITHOUT THE CODE BEING THE DIFFERENCE.**
+  The same SHA passed on its push build and failed on its pull request's, and what
+  differed was what the runner had been handed: the second was a re-run asked for
+  after the merge, with a read-only token. It says so at the top of its own log.
 - **The update manifest may not point the installer at another host.** The URL
   in it names a file this app downloads and hands to Android, so a manifest that
   can name anything can install anything. `Updater.parseManifest` requires https
@@ -2243,28 +2046,18 @@ was simply not there, however carefully the DIDL was parsed.
   because a GET that installs software is one a link prefetch can fire by
   itself. `/api/update/status` is a read and stays open. `WRITE_ROUTES` names
   every path a POST may reach; nothing infers it.
-- **"THE UPDATE BUTTON DOESN'T WORK" HAD NOWHERE TO BE ANSWERED, AND THAT WAS
-  THE WHOLE OF WHAT COULD BE FIXED FROM HERE.** Reported from a container. The
-  reasons DO exist — a failure sets `Phase.ERROR` with its message and the bar
-  draws it — but only while the update is still offered, and the container
-  EXITS mid-update by design, so the page reloads over the one place that said
-  why. `/api/debug` had no update section at all. What was left was `docker
-  logs`, which is the identical complaint the version line at the foot of the
-  settings menu and the reachable diagnostics button were each added to fix: a
-  fact that exists and cannot be reached. `Updater.diagnostics()` now names the
-  running version, whether anything newer is published, the last failure's
-  reason, and the state of the directory the download has to land in.
-- **AND THE DIRECTORY IS THE LINE WORTH HAVING, BECAUSE IT IS THE ONE FAILURE
-  THAT LOOKS LIKE NOTHING.** The container is not root, so a bind mount created
-  by hand belongs to somebody else — and every write in this app is deliberately
-  survivable, so the card draws, the page serves and discovery works perfectly
-  while the one route that MUST write fails with "Permission denied". Nothing on
-  the screen connected the two. Reproduced against the real server as uid 10001
-  with a root-owned data directory: the update fails, and the report now reads
-  `… IS NOT WRITABLE by sharecard — an update cannot be downloaded. In Docker:
-  chown -R 10001 <the directory you mounted at /data>`. That is the README's own
-  chown, printed beside the reason rather than in a startup log line nobody
-  scrolls back to.
+- **"THE UPDATE BUTTON DOESN'T WORK" HAD NOWHERE TO BE ANSWERED.** The reasons DO
+  exist — a failure sets `Phase.ERROR` with its message and the bar draws it — but
+  only while the update is still offered and that page is still open, and
+  `/api/debug` had no update section at all. The identical complaint the version
+  line at the foot of the settings menu and the reachable diagnostics button were
+  each added to fix: a fact that exists and cannot be reached.
+  `Updater.diagnostics()` names the running version, whether anything newer is
+  published, the last failure's reason, and the state of the directory the
+  download has to land in. **THE DIRECTORY IS THE LINE WORTH HAVING, BECAUSE IT IS
+  THE ONE FAILURE THAT LOOKS LIKE NOTHING**: every other write in this app is
+  deliberately survivable, so the card draws and discovery works while the one
+  route that MUST write fails with "Permission denied".
 - **IT IS A READ, AND THAT IS NOT A DETAIL.** `/api/debug` is a GET and no route
   in this app writes to disk. Probing writability with a temporary file would
   break that rule for a diagnostic, so it is `File.canWrite` — a permission
@@ -2274,16 +2067,6 @@ was simply not there, however carefully the DIDL was parsed.
   whatever the mode says: a test that made a directory read-only would pass for
   the wrong reason on one machine and fail on the other. Same seam `LmsSource`
   takes for a socket.
-- **WHAT WAS RULED OUT, SO NOBODY RE-DERIVES IT.** 1.0.27 was suspected because
-  it was the release in hand, and it is not the cause: the diff from 1.0.26
-  touches the Dockerfile, the compose file, the workflow, the version and docs,
-  and **not one line of `core/`, `server/` or `app/src`** — so the server
-  program is identical but for its version string and the update logic cannot
-  have regressed in it. The whole cycle was then driven end to end against the
-  REAL published artifact under tini — manifest parsed, zip downloaded, sha256
-  matched, unpacked to `versions/1.0.27`, `pending` written, process exited,
-  launcher restarted into it, `trying` cleared and `active` written. Where the
-  update DOES fail is the data directory, above.
 
 ## Discover, and the fourth thing that writes to disk
 
@@ -2501,7 +2284,7 @@ was simply not there, however carefully the DIDL was parsed.
   DECISION THAT CAN BE WRONG ON ITS OWN.** What IS verified: `LmsQueueTest`
   drives the whole thing through a real `MockWebServer`, so the JSON-RPC
   envelope this app builds is exercised rather than stubbed, and `/api/queue`
-  was driven with curl against the running `:server` for every source. What is
+  was driven with curl against a running server for every source. What is
   NOT verified is a real Lyrion answering — the documented command set is what
   the shapes come from. Read `/api/debug` first on the first real run.
 - **BASE UPnP HAS NO QUEUE, AND THAT IS THE WHOLE DIFFICULTY.** `AVTransport`
@@ -2826,6 +2609,13 @@ was simply not there, however carefully the DIDL was parsed.
   block with a key. The refusal names the escape now, in the system's own
   words ("App was denied access") so it is recognisable on the screen it
   appears on.
+- **AND THE MENU IT SENDS SOMEBODY TO IS NOT THERE UNTIL THEY HAVE BEEN REFUSED.**
+  Photographed again on 1.0.30: App info with no three dots on it at all, from
+  somebody who had followed the steps. The refusal is what makes the menu exist,
+  the switch that has to be tapped to get one can look disabled, and the page
+  said neither, though a comment above the code said both. The steps say both now
+  and so does the report. ANDROID'S OWN SOURCE IS NOT REACHABLE FROM HERE, so the
+  rule is several people's guides agreeing with two photographs, not a citation.
 - **AND IT IS NOT A ONE-OFF SIDELOAD.** `ApkInstaller` hands the APK to
   `ACTION_VIEW`, the legacy install flow, so EVERY self-update this app
   performs is marked restricted the same way and the block returns after each
@@ -2859,14 +2649,13 @@ was simply not there, however carefully the DIDL was parsed.
   because a chain that stops at the first candidate is not a chain (the Lyrion
   coverid lesson).
 - **A NULL DEFAULT MADE THE HONEST BRANCH UNREACHABLE, AND ONLY THE REAL SERVER
-  FOUND IT.** `DeviceAudio` has an UNSUPPORTED branch saying "not an Android
-  build … this is the container", written deliberately so a section does not
-  silently vanish on one of the two shells. It was unit-tested and it never ran:
-  `ShareCardApp` took `DeviceAudio? = null`, so the container printed no section
-  at all. Correct, served and invisible — this repository's oldest diagnostics
+  FOUND IT.** `DeviceAudio` has an UNSUPPORTED branch, written deliberately so a
+  section does not silently vanish where there is nothing to read. It was
+  unit-tested and it never ran: `ShareCardApp` took `DeviceAudio? = null`, so a
+  host that passed nothing printed no section at all. Correct, served and invisible — this repository's oldest diagnostics
   fault, in a change whose whole subject is diagnostics. No test of `DeviceAudio`
   could see it, because the fault was in how a HOST wired it; driving
-  `:server:installDist` with curl is what showed it. The parameter is
+  the running server with curl is what showed it. The parameter is
   non-nullable now, so "no probe" cannot be expressed at all.
 - **NOTHING IN `app/` HERE IS TESTED.** `MediaSessionManager` cannot be reached
   from a JVM and there is no device in this repository, so CI compiles

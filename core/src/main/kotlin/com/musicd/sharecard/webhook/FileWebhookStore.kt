@@ -10,18 +10,17 @@ import java.security.SecureRandom
 /**
  * Discord webhooks, kept in one JSON file.
  *
- * THE FILE HOLDS CREDENTIALS. On Android it is `filesDir`, private to the app
- * and not on shared storage — unlike `hosts.txt`, which is deliberately
- * world-editable because a speaker's IP address is not a secret. In a container
- * it is the mounted data directory, which is the operator's to protect; the
- * file itself is written owner-only either way.
+ * THE FILE HOLDS CREDENTIALS. It is in `filesDir`, private to the app and not on
+ * shared storage — unlike `hosts.txt`, which is deliberately world-editable
+ * because a speaker's IP address is not a secret — and it is written owner-only
+ * as well.
  *
  * Nothing on the network can read it back: no route returns a URL, only the
  * mask. See [Webhook.masked].
  *
- * IT LIVES IN :core NOW so both shells share one file format and one set of
- * tests — see [com.musicd.sharecard.roon.FileTokenStore] for the same reasoning
- * at more length.
+ * IT LIVES IN :core FOR THE TESTS — see
+ * [com.musicd.sharecard.roon.FileTokenStore] for the same reasoning at more
+ * length.
  */
 open class FileWebhookStore(private val file: File) : WebhookStore {
 

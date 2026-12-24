@@ -20,9 +20,7 @@ import java.io.File
  * `app/`, where the compiler is the only thing that ever looks. Their one
  * Android-shaped line was asking a Context where `filesDir` is; everything else
  * — the file format, what a corrupt file costs, whether a pair survives a
- * restart — was parsing, which is the part that can be wrong. The Docker build
- * reads the same files, so a format that drifts between the two shells is a
- * pairing that silently stops working after a move.
+ * restart — was parsing, which is the part that can be wrong.
  *
  * The theme of every case here is the same: LOSING THE CONTENTS IS ALLOWED,
  * THROWING IS NOT. A bad token costs one tap in Roon; a bad cache costs one
@@ -82,8 +80,8 @@ class FileStoresTest {
 
     @Test
     fun `a missing directory is created rather than refused`() {
-        // The container mounts /data and the app writes below it; a first run
-        // with nothing there must not lose the pairing it just made.
+        // A first run with nothing there must not lose the pairing it just
+        // made.
         val file = File(File(temp.root, "never/made"), "roon.json")
         FileTokenStore(file).saveToken("core-1", "token-1")
         assertEquals("token-1", FileTokenStore(file).tokenFor("core-1"))

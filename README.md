@@ -2,7 +2,8 @@
 
 https://meltface-80.github.io/MusicD-Share-Card/
 
-Makes a share card for whatever you're playing, and posts it wherever you want it.
+An Android app that makes a share card for whatever you're playing, and posts it
+wherever you want it.
 
 ![A share card: cover, title, artist, release year, Pitchfork score and a short description from Wikipedia](docs/screenshots/card.jpg)
 
@@ -48,11 +49,11 @@ an album title is worse than no picture at all.
 Tap any sleeve and the first button is **your** music app: *Find on Spotify*,
 *Find on Qobuz*, *Find on TIDAL*, whichever you chose. It asks the first time,
 **Change app** is beside it, and it is also under **Settings → Music app**. The
-choice is kept on that device, so a phone and an iPad can differ. In the Android
-app **Roon** is on the list too, with one difference worth knowing: Roon
-publishes no link to an album, so the button opens Roon, or Roon ARC when you
-are away from your Core, with the record's name copied ready to paste into its
-search.
+choice is kept on that device, so your phone and an iPad browsing the same page
+can differ. On the phone itself **Roon** is on the list too, with one difference
+worth knowing: Roon publishes no link to an album, so the button opens Roon, or
+Roon ARC when you are away from your Core, with the record's name copied ready
+to paste into its search.
 
 Under that is the same row of links the card has: the review it came from if it
 came from one, then Wikipedia, AllMusic and the services.
@@ -69,7 +70,7 @@ It works out what's playing by asking whoever actually knows:
 - **Sonos** — for anything the speakers stream themselves (Spotify Connect,
   Apple Music via the Sonos app, radio)
 - **UPnP / DLNA** — any other renderer on the network
-- **This device** — on Android only, what the phone or tablet itself is playing
+- **This device** — what the phone or tablet running the app is playing itself
 
 The first four are network sources: they ask something else on your network what
 it is playing. **This device** is the exception and it closes the one gap they
@@ -86,15 +87,15 @@ open **Settings → Zones** and turn on *This device*. Android also has to grant
 **notification access** before the app can see any of it, and until it does the
 app shows the two steps with a button for each:
 
-1. **Turn on notification access** opens the switch.
-2. **Only if Android refuses**, which it usually does the first time for an app
-   that did not come from the Play Store: this opens App info, where the three
-   dots at the top have **Allow restricted settings**. Then do step 1 again.
-   Android may ask for this again after an update.
+1. **Turn on notification access** opens the switch. Tap it even if it looks
+   greyed out.
+2. **If Android refused**, which it usually does the first time for an app that
+   did not come from the Play Store: this opens App info, where the three dots at
+   the top have **Allow restricted settings**. Then do step 1 again. The three
+   dots are only there once Android has refused, so if you can't see them, tap
+   the switch in step 1 first. Android may ask for this again after an update.
 
-It sees what is playing and never reads a notification. iOS gives a third-party
-app no equivalent, so this is Android-only and the container has no such thing
-at all.
+It sees what is playing and never reads a notification.
 
 **In the app on that phone, the phone comes first.** While it is playing music
 of its own you get that card straight away, whatever else is on in the house and
@@ -122,12 +123,8 @@ ask for them, so the links under the card are the ones you actually use and
 nothing is looked up that you don't — and the Discord webhook setup, which used
 to live under the card.
 
-On **Android**, changing any of this from another device asks for a PIN, shown
-on the app's own screen — the device itself never needs it. The **Docker** build
-asks for nothing by default, because a server in a cupboard has no screen to
-show a PIN on and every browser is a remote one; set `SHARECARD_PIN` if you want
-the gate. With it off, anyone who can reach the port can also change your
-webhooks — the URLs themselves are still never handed out, only changed.
+Changing any of this from another device asks for a PIN, shown on the app's own
+screen. The device itself never needs it.
 
 <p>
   <img src="docs/screenshots/settings.jpg" width="330" alt="The settings menu: Services, Reviews, Zones and Webhooks">
@@ -145,133 +142,37 @@ better described by Roon.
 
 ## Install
 
-There are two builds and they are the same program. Everything that decides
-anything — the sources, the card, the links — is shared; what differs is the
-shell around it. Run whichever suits the machine you already leave switched on.
-
-### Android
-
-[**Download musicd-share-card-1.0.30-debug.apk**](dist/musicd-share-card-1.0.30-debug.apk)
+[**Download musicd-share-card-1.0.29.apk**](dist/musicd-share-card-1.0.29.apk)
 and sideload it on an Android device running 8.0 or newer. Open it and the card
 is there. That's the whole thing — nothing else to run, no server, no account.
 
-From 1.0.30 on, every version is also a
+Every new version is also a
 [release](https://github.com/meltface-80/MusicD-Share-Card/releases) with its own
-tag, its files, and what changed in it.
+tag, and what changed in each one is in the [changelog](CHANGELOG.md).
 
-### Docker
-
-For a machine that is already always on — a NAS, a Pi, the box Lyrion is on. No
-phone to keep awake, and nothing to sideload.
-
-```bash
-docker run -d --name musicd-share-card \
-  --network host \
-  -v "$PWD/sharecard-data:/data" \
-  --restart unless-stopped \
-  ghcr.io/meltface-80/musicd-share-card:latest
-```
-
-Then open `http://<that machine>:8747` on anything on the network.
-
-Or with Compose — [`docker-compose.yml`](docker-compose.yml) is in the repo and
-is commented:
-
-```bash
-git clone https://github.com/meltface-80/MusicD-Share-Card.git
-cd MusicD-Share-Card
-docker compose up -d
-```
-
-**If `docker run` answers `denied`, the image is private, not missing.** GitHub
-makes every package private the first time it is published, and only the owner
-can change that — repository → Packages → `musicd-share-card` → Package
-settings → Change visibility → Public. Until then, build it yourself from a
-clone; it is the same Dockerfile CI uses, and `docker compose up -d` does it
-without any extra flag:
-
-```bash
-docker compose up -d --build
-```
-
-Three things worth knowing before you run it:
-
-- **`--network host` is not optional if you want it to find anything.** Every
-  way this app discovers a player is multicast or broadcast — SSDP for Sonos and
-  UPnP, Roon's SOOD, Lyrion's UDP 3483 — and none of that crosses a Docker
-  bridge. On a bridge the container comes up healthy, answers on its port, and
-  finds nothing, which looks exactly like a network with no players on it. Where
-  host networking isn't available (Docker Desktop on macOS and Windows, for
-  one), publish `-p 8747:8747` instead and name your players' addresses in
-  `SHARECARD_HOSTS`; that path needs no multicast.
-- **The container runs as uid 10001**, so a directory you make yourself needs
-  `sudo chown -R 10001 ./sharecard-data`. Without it the card still draws and
-  everything else works — it just forgets the Roon pairing, the webhooks and the
-  metadata cache on every restart, and it says so in `docker logs`.
-- **Adding a Discord webhook from another device needs a PIN.** The Android
-  build shows it on the device's own screen; a server in a cupboard has no
-  screen, so it is printed once to the log instead — `docker logs
-  musicd-share-card`. Set `SHARECARD_PIN` to a six-digit number of your own to
-  skip that.
-
-**Updating is done in the app**, the same as on Android: when a newer version
-is published the page says so at the top, and **Update** downloads it, checks
-it and restarts into it. Any device on the network can press it — unlike the
-Android build, where the APK installs on the device running the app — and from
-anywhere but the machine itself it asks for the PIN.
-
-What that does and does not replace: the app's own code updates, the image
-underneath does not. The new build is unpacked into your data directory and the
-container restarts into it, because the alternative is handing this app the
-Docker socket, which is root on the host, and that is not a trade worth making
-for an app that answers the whole LAN. **Pull a new image now and then** —
-`docker compose pull && docker compose up -d` — to pick up JRE and OS updates;
-that also clears out any build the app downloaded.
-
-An update that will not start cannot strand you: the container records what it
-is trying before it runs it, and a build that never gets as far as serving is
-thrown away on the next restart and the previous one comes back.
-
-Everything the container reads:
-
-| | |
-| --- | --- |
-| `SHARECARD_HOSTS` | Player or server addresses to try before searching, comma separated. IPv4 only. |
-| `SHARECARD_PIN` | Six digits. **Unset by default, and unset means no PIN is asked for at all.** Set it to require one for changing settings, webhooks or updates. |
-| `SHARECARD_PORT` | Default `8747`. The Android build uses 8748, so the two can run side by side. |
-| `SHARECARD_DATA` | Default `/data`. Where the pairing, the webhooks, the cache and downloaded updates are kept. |
-| `SHARECARD_BIND` | Default `0.0.0.0`. |
-| `SHARECARD_DEBUG` | `false` quietens the log. On by default, because the log is the only diagnostic a container has. |
-
-You can also drop a `hosts.txt` in the data directory — one address per line,
-`#` for comments — which is the same file the Android build reads.
-
-### Updating the Android app
+### Updating
 
 The app updates itself. When a newer version is published it says so at the top
 of the page; press **Update** and it downloads it, checks it, and hands it to
-Android to install. Only the device running the app can start that — from
-another device you need the PIN, the same one webhooks ask for.
+Android to install. The button is only on the device running the app, because
+that is where it installs.
 
-Every build is signed with the same key, so a new version installs straight over
-the top. The one exception was the last unsigned build — if you are still on one
-of those, uninstall once and this is the last time.
+Every version from 1.0.31 on is signed with the same key, so a new one installs
+straight over the top and keeps your settings.
 
 ## Using it from your other devices
 
-Whichever build you run, anything else in the house can open the same card in a
+While the app is running, anything else in the house can open the same card in a
 browser:
 
 ```
 http://<the Android device>:8748
-http://<the machine running Docker>:8747
 ```
 
-**The two use different ports on purpose**, so you can run both and tell them
-apart by their URL. On Android — a FiiO R7, a tablet in a dock, an old phone on
-a charger — the app shows its address on screen and in its notification. In
-Docker it is printed to the log at startup. Nothing extra is installed on the iPad or the phone; it's
-just a web page, and it is the same page either way.
+The app shows that address on screen and in its notification, so it suits a
+device that is always on: a FiiO R7, a tablet in a dock, an old phone on a
+charger. Nothing extra is installed on the iPad or the laptop. It's just a web
+page.
 
 | | |
 | --- | --- |
@@ -370,9 +271,7 @@ what it didn't, and the most likely reason — plus what the Pitchfork and
 suggestion lookups were asked and what they answered. An empty row has several
 causes that look identical from the card, and that page tells them apart.
 
-It's also where the last crash goes, so "it just closed" comes with a trace. In
-Docker the same detail is in `docker logs`, which is on from the start — a
-container has no other window to look through.
+It's also where the last crash goes, so "it just closed" comes with a trace.
 
 ## Licence
 

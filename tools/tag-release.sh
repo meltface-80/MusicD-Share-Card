@@ -7,8 +7,9 @@
 #
 # WHAT IS PUBLISHED IS WHAT IS TAGGED. Everything here is read back off the
 # default branch rather than taken from the build that is running: the version,
-# the files, and the commit that published them. So the APK on the release is
-# byte for byte the one the app downloads, with the hash the manifest names.
+# the APK, and the commit that published it. So the file on the release is byte
+# for byte the one the app downloads, with the hash the manifest names, and what
+# it says about itself is that version's section of CHANGELOG.md.
 #
 # THE TAG IS ON THE "PUBLISH" COMMIT, NOT ON THE ONE IT WAS BUILT FROM, and that
 # is GitHub's rule rather than a preference. A release may not be created on a
@@ -48,6 +49,11 @@ printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
   || fail "dist/latest.json names no version this can tag: '$version'"
 [ -n "$built" ] || fail "dist/latest.json does not say which commit $version was built from"
 
+# A release nobody can install over what they have is worse than none. The
+# publish step refuses to make one; this refuses to announce one.
+printf '%s' "$manifest" | grep -Eq '^ *"signed": *true,?$' \
+  || fail "$version is not signed with the release key, so it gets no release"
+
 tag="v$version"
 
 # Asked of the API by tag, which does not count a draft: a run that died while
@@ -62,23 +68,13 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-files=0
-for name in $(git ls-tree --name-only FETCH_HEAD dist/ | sed 's#^dist/##'); do
-  case "$name" in
-    "musicd-share-card-$version.apk" | "musicd-share-card-$version-debug.apk" | \
-    "musicd-share-card-server-$version.zip")
-      git show "FETCH_HEAD:dist/$name" > "$work/$name"
-      files=$((files + 1)) ;;
-  esac
-done
-[ "$files" -gt 0 ] || fail "main offers $version and dist/ holds no files for it"
+apk="musicd-share-card-$version.apk"
+git show "FETCH_HEAD:dist/$apk" > "$work/$apk" || fail "main offers $version and dist/$apk is not there"
 
 # The manifest is rewritten once per version, so the last commit to touch it is
-# the one that published this version and the one before that is where the last
-# version ended. Asked of the API because a runner's checkout has no history.
-publishes=$(gh api "repos/$repo/commits?path=dist/latest.json&sha=$branch&per_page=2" --jq '.[].sha')
-published=$(printf '%s\n' "$publishes" | sed -n 1p)
-previous=$(printf '%s\n' "$publishes" | sed -n 2p)
+# the one that published this version. Asked of the API because a runner's
+# checkout has no history.
+published=$(gh api "repos/$repo/commits?path=dist/latest.json&sha=$branch&per_page=1" --jq '.[0].sha')
 
 # Not taken on trust. A list that is a moment behind the push would put this
 # version's tag on the last one's source, and a tag is not moved afterwards.
@@ -86,26 +82,23 @@ there=$(gh api -H "Accept: application/vnd.github.raw+json" \
   "repos/$repo/contents/dist/latest.json?ref=$published")
 [ "$there" = "$manifest" ] || fail "$published is not the commit that published $version. The next build of $branch will try again."
 
-# What changed, as the commits say it. Pull request titles would be the usual
-# source and here they are mostly branch names. A list that cannot be had costs
-# the list and never the release.
-changes=""
-if [ -n "$previous" ]; then
-  changes=$(gh api "repos/$repo/compare/$previous...$built" \
-    --jq '.commits[] | select(.parents | length == 1) | "- " + (.commit.message | split("\n")[0])' \
-    2>/dev/null || true)
-fi
+# What changed, in the words written for the people using it. Everything between
+# this version's heading and the next one.
+changes=$(git show FETCH_HEAD:CHANGELOG.md | awk -v v="$version" '
+  /^## / { on = ($2 == v); next }
+  on' | sed -e '/./,$!d')
+[ -n "$changes" ] || fail "CHANGELOG.md says nothing about $version"
 
 {
-  if [ -n "$changes" ]; then printf '%s\n\n' "$changes"; fi
-  printf 'The app updates itself to this version from its own update bar. To install it by hand, download the `.apk` below.\n\n'
+  printf '%s\n\n' "$changes"
+  printf 'The app updates itself to this version from its own update bar. To install it by hand, download the APK below.\n\n'
   printf 'Built from %s.\n' "$built"
 } > "$work/notes.md"
 
 if gh release create "$tag" --repo "$repo" --target "$published" \
      --title "$version" --notes-file "$work/notes.md" --latest \
-     "$work"/musicd-share-card-*; then
-  echo "released $tag on $published with $files file(s)"
+     "$work/$apk"; then
+  echo "released $tag on $published"
   exit 0
 fi
 

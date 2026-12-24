@@ -22,8 +22,8 @@ import java.net.InetSocketAddress
  * is for the diagnostics line.
  *
  * THIS IS A BROADCAST, so it is the first thing to fail on a mesh network, a
- * guest VLAN, a switch with client isolation, or a Docker bridge — exactly the
- * cases [com.musicd.sharecard.SeedHosts] exists for. A configured address skips
+ * guest VLAN, or a switch with client isolation — exactly the cases
+ * [com.musicd.sharecard.SeedHosts] exists for. A configured address skips
  * all of this, and [LmsSource] tries both.
  *
  * UNVERIFIED ON THE WIRE. The network here reaches no Lyrion server, so the

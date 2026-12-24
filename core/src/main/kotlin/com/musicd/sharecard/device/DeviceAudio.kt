@@ -43,7 +43,7 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
 
     /** Whether this build can see the device's own audio, and whether it may. */
     enum class Access {
-        /** Not an Android build. A container has no media sessions at all. */
+        /** This device would not hand over its media sessions at all. */
         UNSUPPORTED,
 
         /**
@@ -144,12 +144,10 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
          * answered — not to be correct and inert.
          */
         internal fun describe(report: Report): List<String> = when (report.access) {
-            // Said plainly rather than left out: the container and the phone
-            // run the same page, and a section that silently vanishes on one of
-            // them reads as a broken build rather than a different machine.
+            // Said plainly rather than left out: a section that silently
+            // vanishes reads as a report with nothing to say.
             Access.UNSUPPORTED -> listOf(
-                "not an Android build, so there are no media sessions to read",
-                "  (this is the container; only the app on a phone can see its own audio)"
+                "this device would not say which media sessions it has"
             )
 
             /*
@@ -179,7 +177,9 @@ class DeviceAudio(private val read: () -> Report = { Report.UNSUPPORTED }) {
                 "  blocking it because this app was not installed from the Play",
                 "  Store. Settings -> Apps -> this app -> the three dots at the",
                 "  top -> Allow restricted settings, then grant it. It comes back",
-                "  after every update, because the updater sideloads too."
+                "  after every update, because the updater sideloads too.",
+                "  NO THREE DOTS? They appear only once Android has refused, so",
+                "  tap the toggle first, even if it looks greyed out."
             ) + detailLines(report)
 
             Access.GRANTED -> {

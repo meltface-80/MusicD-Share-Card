@@ -85,11 +85,10 @@ class Diagnostics(
      */
     private val deviceNotes: () -> List<String> = { emptyList() },
     /**
-     * WHY THE UPDATE BUTTON DID NOTHING. Reported from a container with
-     * nowhere to read the answer: a failure is held in memory and drawn on the
-     * bar, and the container exits mid-update by design, so the page reloads
-     * over the one place that said why. Empty where this host cannot install
-     * at all — see [com.musicd.sharecard.meta.Updater.diagnostics].
+     * WHY THE UPDATE BUTTON DID NOTHING. Reported with nowhere to read the
+     * answer: a failure is held in memory and drawn on the bar, and the next
+     * page over it takes the reason away. Empty where nothing can install at
+     * all — see [com.musicd.sharecard.meta.Updater.diagnostics].
      */
     private val updateNotes: () -> List<String> = { emptyList() }
 ) {

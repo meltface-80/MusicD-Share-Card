@@ -16,8 +16,8 @@ android {
         // Bumping versionName is what publishes a new APK into dist/ and
         // repoints the README at it — see the workflow. versionCode must rise
         // with it or Android refuses to install over the previous build.
-        versionCode = 87
-        versionName = "1.0.30"
+        versionCode = 88
+        versionName = "1.0.31"
     }
 
     buildFeatures {

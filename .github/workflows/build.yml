@@ -59,45 +59,10 @@ jobs:
       # a launcher and a Home Screen, neither of which is here. An output edited
       # by hand, or a half-regenerated set after the source changed, would show
       # up as two platforms displaying different icons and nowhere else.
-      # The launcher decides which build a container boots, and its one
-      # unforgivable failure is a container that cannot boot at all. Reading it
-      # is not evidence, so it is driven through every case against throwaway
-      # directories — including an update that crashes, twice, as Docker would.
-      - name: Check the container launcher
-        run: sh tools/check-launcher.sh
-
       - name: Check the icons are what the source produces
         run: |
           python3 -m pip install --quiet --disable-pip-version-check pillow
           python3 tools/check-icons.py
-
-      # THE CONTAINER'S ENTRY POINT, COMPILED HERE rather than only inside the
-      # image build. It is thirty seconds on a runner that is already warm, and
-      # without it a broken :server is first reported by a Docker build several
-      # minutes later, in a log nobody reads until the image is wanted.
-      #
-      # -Psharecard.serverOnly=true is what the image uses too: it drops :app
-      # from the build, so this needs no Android SDK.
-      - name: Build the container's server
-        run: ./gradlew :server:installDist -Psharecard.serverOnly=true --no-daemon --stacktrace
-
-      # The image copies one path out of that build, and the two have already
-      # disagreed once: renaming the published archive moved the directory
-      # installDist writes to, the old one lingered in a local build tree, and
-      # the break only showed up in the image job minutes later. Checked here,
-      # where it costs nothing and fails with the answer in the message.
-      - name: Check the image copies a path the build produces
-        run: sh tools/check-docker-paths.sh
-
-      # PID 1 MUST REAP. launch.sh execs the start script, which execs java, so
-      # without an init in front of it the JVM is PID 1 — and the healthcheck,
-      # exec'd in every thirty seconds, is reparented there when it finishes. A
-      # JVM reaps only what it forked, so each check stayed behind as a zombie.
-      # Found in an htop off a real host after this had been shipping for
-      # months; there is no Docker daemon here, so the shape of the thing is
-      # what gets checked, and the first real run is the verification.
-      - name: Check the container has an init at PID 1
-        run: sh tools/check-docker-init.sh
 
       # One publisher, and it is the default branch. Two of them means a
       # conflict in dist/latest.json, README.md and docs/index.html on every
@@ -105,22 +70,17 @@ jobs:
       - name: Check only the default branch publishes
         run: sh tools/check-publish.sh
 
-      # A cache may never break the thing it caches. The image job went red on
-      # a layer cache it was not allowed to write, having already built and
-      # pushed the image it would have sped up.
-      - name: Check a refused cache cannot fail a build
-        run: sh tools/check-ci-cache.sh
-
       # Every published version gets a tag and a release. What makes them is
       # public the moment it runs, so it is driven through each case here,
       # against throwaway repositories and a stand-in for gh.
       - name: Check a published version is tagged once
         run: sh tools/check-release.sh
 
-      # A COPY, SO IT MAY NOT STOP THE BUILD. The account's artifact storage
-      # filled up, this step was refused after every test had passed, and the
-      # APK and the image were skipped because both need this job. The same goes
-      # for the two uploads below; tools/check-ci-cache.sh holds all of them.
+      # A copy of a build may not be what stops it: the account's artifact
+      # storage filled up, and a run that had passed everything went red.
+      - name: Check a refused upload cannot fail a build
+        run: sh tools/check-uploads.sh
+
       - name: Upload test report
         if: always()
         continue-on-error: true
@@ -175,12 +135,10 @@ jobs:
       # per machine, so every runner would produce a different certificate and
       # every "update" would be refused.
       #
-      # A missing secret is NOT a broken build and must not be reported as one.
-      # Without the key the APK still compiles and every check still runs; the
-      # only thing that cannot happen is PUBLISHING, because an unsigned APK
-      # installs nowhere. So this records whether the key is available, the
-      # publish step requires it, and the job starts publishing by itself once
-      # the secret exists.
+      # A missing secret is not a broken build on a branch: the APK still
+      # compiles and every check still runs. On the default branch it IS one,
+      # because the only thing left to do there is publish, and the publish step
+      # refuses an unsigned build.
       - name: Restore the signing key
         id: signing
         env:
@@ -189,8 +147,7 @@ jobs:
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "have_key=false" >> "$GITHUB_OUTPUT"
             echo "::warning::SHARECARD_KEYSTORE_BASE64 is not set, so this build is" \
-                 "unsigned and will not be published to dist/. Everything else ran." \
-                 "See the Signing section of the README."
+                 "unsigned and can never be published. See docs/signing.md."
             exit 0
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sharecard-release.jks"
@@ -200,16 +157,6 @@ jobs:
       - name: Run the Android unit tests
         timeout-minutes: 20
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
-
-      # THE CONTAINER'S BUILD, PUBLISHED BESIDE THE APK AND FROM THE SAME RUN.
-      #
-      # This is what the Docker build downloads when somebody presses Update:
-      # it unpacks it beside itself and restarts into it, because a container
-      # cannot replace its own image without the Docker socket and this app is
-      # deliberately not given one. One version number produces both, so the
-      # two can never disagree about what "0.46.0" means.
-      - name: Build the server distribution
-        run: ./gradlew :server:distZip -Psharecard.serverOnly=true --no-daemon --stacktrace
 
       # AN INSTALLABLE APK, ALWAYS — whether or not the signing secret exists.
       #
@@ -307,10 +254,14 @@ jobs:
       # This pushes with GITHUB_TOKEN, and GitHub deliberately does not fire
       # workflows for pushes made with it — so this cannot start a build loop.
       #
-      # WHICH APK GETS PUBLISHED. Whichever one can actually be installed: the
-      # release APK once the signing secret exists, and the debug APK until
-      # then. The unsigned release is never published — it installs nowhere, and
-      # a dist/ link that downloads a dead file is worse than no link.
+      # ONLY THE SIGNED APK IS EVER PUBLISHED, AND WITHOUT THE KEY THIS FAILS.
+      #
+      # It used to fall back to the debug APK, which made sense before there was
+      # a key and was a trap afterwards. The secret went missing between 1.0.29
+      # and 1.0.30, the only sign of it was a warning and a skipped step on a
+      # green build, and main published a debug APK as the newest version. No
+      # phone with the app could install it, and every one of them was told to
+      # uninstall first. A red build publishes nothing, and says what is missing.
       #
       # THE DEFAULT BRANCH IS THE ONLY PUBLISHER, AND THAT IS WHAT STOPS THE
       # CONFLICTS.
@@ -340,7 +291,7 @@ jobs:
       # else. 1.0.30 merged and GitHub started no build for it, not this one and
       # not its own Pages build, and with a push as the only way in there was no
       # way to publish at all. Pressing "Run workflow" on main is as deliberate
-      # as a merge, and the image job below has always published from one. What
+      # as a merge. What
       # stays out is pull_request, which builds code nobody has accepted.
       - name: Publish the APK into dist/
         if: >-
@@ -348,15 +299,15 @@ jobs:
           && github.ref_type == 'branch'
           && github.ref_name == github.event.repository.default_branch
         env:
-          RELEASE_APK: ${{ steps.name.outputs.apk }}
-          DEBUG_APK: ${{ steps.debugname.outputs.apk }}
+          APK: ${{ steps.name.outputs.apk }}
           HAVE_KEY: ${{ steps.signing.outputs.have_key }}
         run: |
           set -euo pipefail
-          if [ "$HAVE_KEY" = "true" ]; then
-            APK="$RELEASE_APK"
-          else
-            APK="$DEBUG_APK"
+          if [ "$HAVE_KEY" != "true" ]; then
+            echo "::error::SHARECARD_KEYSTORE_BASE64 is not set, so this build is unsigned and" \
+                 "nothing was published. Put both signing secrets back (docs/signing.md), then" \
+                 "run this workflow again on the default branch." >&2
+            exit 1
           fi
           version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
 
@@ -375,19 +326,7 @@ jobs:
           # Regenerating them costs nothing (they are derived from the version
           # and the ref), and the commit below is skipped when nothing actually
           # changed, so a docs-only push still publishes nothing.
-          SERVER="musicd-share-card-server-${version}.zip"
-          server_src=$(find server/build/distributions -name "$SERVER" | head -1)
-
           copied=no
-          if [ -n "$server_src" ] && [ ! -f "dist/$SERVER" ]; then
-            # One at a time, like the APK: git keeps every previous version in
-            # its history and the manifest names exactly one.
-            git rm -q --ignore-unmatch 'dist/musicd-share-card-server-*.zip'
-            mkdir -p dist
-            cp "$server_src" "dist/$SERVER"
-            copied=yes
-          fi
-
           if [ ! -f "dist/$APK" ]; then
             # One APK in the tree at a time. The old one is superseded rather
             # than kept: the README links to a single file, and git still has
@@ -421,27 +360,13 @@ jobs:
           # differs from the manifest's own — a manifest that can point the
           # installer anywhere is a manifest that can install anything — and the
           # app reads this file from raw.githubusercontent.com.
-          # THE SERVER BLOCK IS PART OF THE SAME MANIFEST, not a second file.
-          # Two manifests are two things to fall out of step, and this repo has
-          # already watched that happen once — a branch build left main naming
-          # an APK on a branch url. One file, one version, both halves.
-          #
-          # Absent when this version predates the server build, and the updater
-          # reads that as "no server update here" rather than as an error.
-          server_block=""
-          if [ -f "dist/$SERVER" ]; then
-            server_sha=$(sha256sum "dist/$SERVER" | cut -d' ' -f1)
-            server_block=$(printf ',\n    "server": {\n      "url": "https://raw.githubusercontent.com/%s/%s/dist/%s",\n      "sha256": "%s"\n    }' \
-              "${GITHUB_REPOSITORY}" "${GITHUB_REF_NAME}" "$SERVER" "$server_sha")
-          fi
-
           cat > dist/latest.json <<JSON
           {
             "version": "$version",
             "url": "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/dist/$APK",
             "sha256": "$sha",
-            "signed": $( [ "$HAVE_KEY" = "true" ] && echo true || echo false ),
-            "notes": "$notes"$server_block
+            "signed": true,
+            "notes": "$notes"
           }
           JSON
           sed -i 's/^          //' dist/latest.json
@@ -519,100 +444,3 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.name.outputs.apk }}
-
-  # --------------------------------------------------------------- image ----
-  #
-  # THE OTHER HALF OF THE SAME PROGRAM. The APK above and this image are built
-  # from one :core; what differs is the shell around it — a foreground service
-  # and a WebView there, a JVM main and a mounted directory here.
-  #
-  # BUILT ON EVERY PUSH, PUSHED ONLY FROM main. A Dockerfile that is only
-  # exercised at release time is one that breaks at release time, and the
-  # failure it breaks with (a COPY of a path that moved, a module left out of
-  # the server-only build) is one a branch build would have caught for free.
-  # Publishing is the part that must not happen from a branch: `:latest` is what
-  # a compose file pulls, and pointing it at a feature branch is the same
-  # mistake the APK manifest made once already.
-  image:
-    name: Container image
-    runs-on: ubuntu-latest
-    needs: core
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      # Only needed for the push below, and only granted here rather than at the
-      # top of the file so the APK job cannot write packages.
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      # The version the image reports comes from app/build.gradle.kts, with the
-      # same expression every other step here uses. ONE number: the container's
-      # /api/debug is how a bug report says which build it came from, and a
-      # second place to bump is a second place to forget.
-      - name: Read the version
-        id: version
-        run: |
-          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Image version: $version"
-
-      # Lowercased because a repository name may not contain capitals and this
-      # owner has one. ${{ github.repository }} would be rejected verbatim.
-      - name: Work out the image name
-        id: image
-        run: echo "name=ghcr.io/$(echo '${{ github.repository_owner }}' | tr 'A-Z' 'a-z')/musicd-share-card" >> "$GITHUB_OUTPUT"
-
-      - name: Log in to the container registry
-        if: github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # arm64 as well as amd64, because the machine this is wanted on is as
-      # likely to be a Pi or a NAS as an x86 box — and an image that only runs
-      # on the architecture CI happens to use is one most of the people asking
-      # for it cannot run. Built under QEMU, which is slow and is why this job
-      # only does it when it is going to publish the result.
-      - uses: docker/setup-qemu-action@v3
-        if: github.ref == 'refs/heads/main'
-
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: ${{ github.ref == 'refs/heads/main' }}
-          platforms: ${{ github.ref == 'refs/heads/main' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
-          tags: |
-            ${{ steps.image.outputs.name }}:latest
-            ${{ steps.image.outputs.name }}:${{ steps.version.outputs.version }}
-          cache-from: type=gha
-          # A CACHE MAY NEVER BREAK THE THING IT CACHES — the TtlCache rule,
-          # one layer out. A run whose token is read-scoped (a re-run of a pull
-          # request's run after the pull request has merged is one, and the
-          # runner says so in its own log: "Cache mode: read") cannot reserve a
-          # cache entry, and without this the export's refusal FAILS THE BUILD:
-          # "ERROR: failed to solve: failed to reserve cache", after the image
-          # had already been built and pushed. Red for a layer cache, on a build
-          # whose every real output succeeded.
-          cache-to: type=gha,mode=max,ignore-error=true
-
-      # A PUSHED PACKAGE IS NOT A PULLABLE ONE, and nothing in this run says so.
-      # GitHub makes a container package PRIVATE on its first publish, and an
-      # unauthenticated `docker pull` of a private package answers "denied" --
-      # which reads as "there is no such image" and sent the first person to try
-      # it looking for a build that had in fact succeeded. There is no API to
-      # change it, so the most this can do is say where the switch is.
-      - name: Say where the visibility switch is
-        if: github.ref == 'refs/heads/main'
-        run: |
-          # Single quotes, and no backticks anywhere: this is a double-quoted
-          # shell string, so a backticked "docker pull" would be RUN.
-          echo '::notice::If docker pull answers denied, the package is still PRIVATE.' \
-               'Repository -> Packages -> musicd-share-card -> Package settings ->' \
-               'Change visibility -> Public. One click, once.'
-          echo "Pushed ${{ steps.image.outputs.name }}:${{ steps.version.outputs.version }}"

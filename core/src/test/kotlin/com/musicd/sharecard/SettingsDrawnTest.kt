@@ -208,8 +208,7 @@ class SettingsDrawnTest {
             lines.any { it.contains("setup.version") }
         )
         assertTrue(
-            "the menu must link somewhere for the release notes and the Docker " +
-                "commands",
+            "the menu must link to the project page, where what changed is listed",
             lines.any { it.contains("meltface-80.github.io") }
         )
     }

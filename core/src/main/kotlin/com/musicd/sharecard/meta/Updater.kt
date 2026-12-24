@@ -42,54 +42,14 @@ class Updater(
     private val currentVersion: String,
     private val manifestUrl: String,
     private val downloadDir: File,
-    /**
-     * Hands the finished file, and the VERSION it is, to whatever installs it.
-     *
-     * THE VERSION IS PASSED BECAUSE THE FILENAME DOES NOT CARRY IT. The
-     * download is written to one fixed name, replaced each time — so the
-     * container's installer, which has to unpack into a directory named after
-     * the version, was reading it out of a name that never had it and falling
-     * back to a placeholder. That placeholder was the word "pending", which is
-     * also the name of the marker file beside it, so the unpack created a
-     * DIRECTORY called pending and the marker could not then be written:
-     * "pending (Is a directory)". Found by actually applying a real published
-     * update; every test until then had called the unpacker directly with a
-     * version in hand, which is precisely the step that was broken.
-     */
-    private val install: (File, String) -> Unit,
-    /** Which build this host runs, and therefore which half of the manifest. */
-    val variant: Variant = Variant.ANDROID
+    /** Hands the finished APK to Android's installer. */
+    private val install: (File) -> Unit
 ) {
-
-    /**
-     * The two things this app ships as, out of ONE manifest.
-     *
-     * ONE FILE AND NOT TWO, because they are published by one run from one
-     * version number and a second manifest is a second thing to fall out of
-     * step — which this repo has already watched happen once, when a branch
-     * build left main's manifest naming an APK on a branch url.
-     *
-     * What differs is only which half is read and which rules apply:
-     *
-     *  - ANDROID reads the top level and is subject to the SIGNING rule. The
-     *    system installer refuses an APK signed with a different certificate
-     *    and says only "App not installed", so an unsigned build is refused
-     *    here with a reason instead.
-     *  - SERVER reads the `server` block and has no signing rule to apply,
-     *    because nothing is being installed over anything: the container
-     *    unpacks a build beside its own and restarts into it. Its guard is the
-     *    sha256 and the same-host rule, which both variants share.
-     */
-    enum class Variant(val wire: String) { ANDROID("android"), SERVER("server") }
 
     /**
      * What the page shows while this is running.
      *
-     * Unlike the app this was ported from, the names here are the honest ones.
-     * That app inherited "extracting" from a Docker build where it really did
-     * unpack a tarball, and was stuck with it because its banner matched on the
-     * string. This front-end is being written alongside this class, so there is
-     * nothing to be compatible with.
+     * The page matches on the wire names, so the two change together.
      */
     enum class Phase(val wire: String) {
         IDLE("idle"),
@@ -135,8 +95,6 @@ class Updater(
      */
     private fun blockedReason(release: Release?): String? = when {
         release == null -> null
-        // Android's alone: there is no certificate to match on a server build.
-        variant == Variant.SERVER -> null
         !release.signed ->
             "This build isn't signed with a release key, so Android can't install " +
                 "it over the top — uninstall the app first, then install ${release.version}."
@@ -154,19 +112,6 @@ class Updater(
             .put("url", latest?.url ?: JSONObject.NULL)
             // False means "downloading it would end in App not installed".
             .put("installable", latest != null && latest.signed)
-            /*
-             * WHO MAY PRESS UPDATE, and the two builds genuinely differ.
-             *
-             * The APK installs on THIS device, so a page open on an iPad across
-             * the house is looking at software it cannot replace — that bar was
-             * reported as "shows the update button, does nothing" and is hidden
-             * off the socket address. A server update replaces the machine
-             * serving the page, which is the same machine whichever browser
-             * asked, so there is nothing device-specific to hide. The gate
-             * still applies: from anywhere but loopback it wants the PIN.
-             */
-            .put("fromAnyDevice", variant == Variant.SERVER)
-            .put("variant", variant.wire)
             .put("blocked", blockedReason(latest) ?: JSONObject.NULL)
             .put(
                 "phase", JSONObject()
@@ -211,16 +156,7 @@ class Updater(
      */
     internal fun parseManifest(json: JSONObject): Release? {
         val version = json.strOrNull("version") ?: return null
-
-        // WHICH HALF. A manifest written before the server build existed has no
-        // `server` block at all, and the honest reading of that is "there is no
-        // server update here" rather than an error or, worse, the APK's URL.
-        val part = when (variant) {
-            Variant.ANDROID -> json
-            Variant.SERVER -> json.optJSONObject("server") ?: return null
-        }
-
-        val url = part.strOrNull("url") ?: return null
+        val url = json.strOrNull("url") ?: return null
         if (!url.startsWith("https://")) return null
         if (!sameHost(url, manifestUrl)) {
             Log.w(TAG, "manifest names a download on another host: $url")
@@ -229,13 +165,11 @@ class Updater(
         return Release(
             version = version,
             url = url,
-            sha256 = part.strOrNull("sha256"),
+            sha256 = json.strOrNull("sha256"),
             notes = json.strOrNull("notes"),
             // Absent means "an older manifest that predates the flag", and the
-            // safe reading of that is unsigned. The SERVER build has no
-            // certificate to match, so the flag does not apply to it and is
-            // not allowed to block it.
-            signed = variant == Variant.SERVER || json.bool("signed")
+            // safe reading of that is unsigned.
+            signed = json.bool("signed")
         )
     }
 
@@ -274,13 +208,7 @@ class Updater(
             // offered would grow without bound on a device nobody ever opens
             // the settings of.
             downloadDir.listFiles()?.forEach { it.delete() }
-            // Named for what it IS. The server variant downloads a zip, and
-            // a file called update.apk is a small lie that would eventually
-            // cost somebody an hour.
-            val target = File(
-                downloadDir,
-                if (variant == Variant.SERVER) "update.zip" else "update.apk"
-            )
+            val target = File(downloadDir, "update.apk")
 
             http.newCall(Request.Builder().url(release.url).build()).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -309,7 +237,7 @@ class Updater(
             // confirmation this process is replaced. If the user declines,
             // nothing happens and the phase stays where it is.
             state.set(State(Phase.AWAITING_INSTALL, null, release))
-            install(target, release.version)
+            install(target)
         } catch (e: Throwable) {
             // Throwable, not Exception: this runs on a background thread and a
             // class that fails to initialise throws an Error, which would kill
@@ -330,20 +258,16 @@ class Updater(
     /**
      * WHY THE UPDATE BUTTON DID NOTHING, IN THE PLACE PEOPLE ARE TOLD TO LOOK.
      *
-     * Reported as exactly that from a container, and there was nowhere to
-     * read the answer. A failure sets [Phase.ERROR] with its reason, which the
-     * bar does draw — but only while the update is still offered, and the
-     * container EXITS mid-update by design, so the state is in memory and the
-     * page reloads over it. What was left was `docker logs`, which is the same
-     * complaint the version line at the foot of the settings menu was added to
-     * fix: a fact that exists and cannot be reached.
+     * Reported as exactly that, and there was nowhere to read the answer. A
+     * failure sets [Phase.ERROR] with its reason, which the bar does draw, but
+     * only while the update is still offered and the page is still open. A fact
+     * that exists and cannot be reached is the complaint the version line at
+     * the foot of the settings menu was added to fix.
      *
-     * THE DIRECTORY IS THE LINE WORTH HAVING. The container is not root, and a
-     * bind mount made by hand belongs to somebody else — so every write this
-     * app does is refused while the card, the page and discovery all work
-     * perfectly. Pressing Update then fails with "Permission denied" from the
-     * one route that has to write, and nothing on the screen connects the two.
-     * The README's chown is printed here beside the reason.
+     * THE DIRECTORY IS THE LINE WORTH HAVING. Every other write in this app is
+     * survivable, so one that is refused leaves the card, the page and
+     * discovery all working while the download alone fails, and nothing on the
+     * screen connects the two.
      *
      * IT IS A READ, and that is not a detail. `/api/debug` is a GET and no
      * route in this app writes to disk; probing with a temporary file would
@@ -362,7 +286,7 @@ class Updater(
     internal fun diagnostics(writable: (File) -> Boolean): List<String> {
         val out = ArrayList<String>()
         val s = state.get()
-        out += "running $currentVersion (${variant.name.lowercase()} build)"
+        out += "running $currentVersion"
 
         val latest = s.latest
         out += when {
@@ -386,9 +310,7 @@ class Updater(
             existing == null -> "${dir.path} does not exist and neither does anything above it"
             writable(existing) -> "${dir.path} looks writable (checked ${existing.path})"
             else -> "${existing.path} IS NOT WRITABLE by " +
-                (System.getProperty("user.name") ?: "this process") +
-                " — an update cannot be downloaded. In Docker: chown -R 10001 " +
-                "<the directory you mounted at /data>"
+                "this app — an update cannot be downloaded"
         }
         return out
     }

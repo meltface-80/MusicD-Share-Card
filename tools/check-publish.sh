@@ -20,9 +20,14 @@
 # (the app reads main's), and its url stops resolving the day the branch is
 # deleted, which is a bug this repo has already shipped twice.
 #
-# Two things are asserted, and the second is the one that lasts: the publish
-# step is gated on the default branch, AND nothing else in the workflow commits
-# at all. A second publisher added later is the way this comes back.
+# Two things are asserted about that, and the second is the one that lasts: the
+# publish step is gated on the default branch, AND nothing else in the workflow
+# commits at all. A second publisher added later is the way this comes back.
+#
+# AND THE SIGNED APK IS THE ONLY ONE IT PUBLISHES. The signing secret went
+# missing and the step fell back to the debug APK, on a green build: main offered
+# 1.0.30 to phones that could not install it. So the step itself is run below,
+# with and without the key, against a throwaway repository.
 set -eu
 
 WORKFLOW="${1:-.github/workflows/build.yml}"
@@ -76,6 +81,53 @@ if [ -n "$commits" ]; then
 $commits"
 else
   say "ok   nothing else in the workflow commits"
+fi
+
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+awk '
+  /^      - name: Publish the APK into dist\/$/ { step = 1; next }
+  step && /^      - / { exit }
+  step && /^        run: \|/ { body = 1; next }
+  step && body { sub(/^          /, ""); print }
+' "$WORKFLOW" > "$root/publish.sh"
+
+publish() { # have_key
+  rm -rf "$root/origin.git" "$root/work"
+  git init -q --bare -b main "$root/origin.git"
+  git clone -q "$root/origin.git" "$root/work" 2>/dev/null
+  (
+    cd "$root/work"
+    git checkout -q -B main
+    git config user.name t; git config user.email t@t
+    mkdir -p app dist docs
+    printf '        versionName = "1.0.2"\n' > app/build.gradle.kts
+    printf 'old' > dist/musicd-share-card-1.0.1.apk
+    printf '{\n  "version": "1.0.1",\n  "signed": true,\n  "notes": "Built from x."\n}\n' > dist/latest.json
+    echo '[musicd-share-card-1.0.1.apk](dist/musicd-share-card-1.0.1.apk)' | tee README.md > docs/index.html
+    git add -A; git commit -qm start; git push -q origin main
+    echo new > app-signed.apk; mv app-signed.apk musicd-share-card-1.0.2.apk
+    APK=musicd-share-card-1.0.2.apk HAVE_KEY="$1" GITHUB_REPOSITORY=o/r \
+      GITHUB_REF_NAME=main GITHUB_SHA="$(git rev-parse HEAD)" bash -e "$root/publish.sh"
+  ) > "$root/out" 2>&1
+}
+offered() { git -C "$root/origin.git" show main:dist/latest.json | sed -n 's/^ *"version": "\(.*\)",$/\1/p'; }
+
+if publish true && [ "$(offered)" = 1.0.2 ] \
+   && git -C "$root/origin.git" show main:README.md | grep -q '1.0.2.apk' \
+   && [ "$(git -C "$root/origin.git" ls-tree --name-only main dist/ | tr '\n' ' ')" = "dist/latest.json dist/musicd-share-card-1.0.2.apk " ]; then
+  say "ok   a signed build is published, and it is the only APK there"
+else
+  bad "a signed build was not published:
+$(cat "$root/out")"
+fi
+if publish false; then
+  bad "an unsigned build passed the publish step. Without the signing key it must
+     fail, because nobody with the app installed could install the result."
+elif [ "$(offered)" != 1.0.1 ]; then
+  bad "an unsigned build was published before the step failed"
+else
+  say "ok   an unsigned build is refused, and what was published stays"
 fi
 
 # The generated files are named here so that adding a fourth without thinking

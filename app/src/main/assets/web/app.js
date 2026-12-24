@@ -66,21 +66,12 @@
   /** Configured webhooks, masked — the page never sees a webhook URL. */
   let webhooks = [];
 
-  /**
-   * The PIN, the version and which shell this is.
-   *
-   * `variant` decides whether the action row draws a Download button, so it
-   * has to be in hand before the first card is painted rather than arriving
-   * with the update bar. "android" is the default because it is the one that
-   * KEEPS the button: a page that has not been told what it is running on
-   * should not remove a control on a guess.
-   */
+  /** The PIN, the version, and whether this browser is on the device itself. */
   let setup = {
-    onDevice: false, mayConfigure: false, pin: null, needsPin: true,
-    version: "", variant: "android"
+    onDevice: false, mayConfigure: false, pin: null, version: ""
   };
 
-  /** The project page — release notes, the APK link and the Docker commands. */
+  /** The project page — what changed, and the APK. */
   const PROJECT_URL = "https://meltface-80.github.io/MusicD-Share-Card/";
   const PROJECT_HOST = "meltface-80.github.io";
 
@@ -482,10 +473,8 @@
   /**
    * What the action row needs before a card can be painted over it.
    *
-   * Setup once per page, not once per card: the version and the variant cannot
-   * change while this page is open, and this route opens no socket to anything.
-   * buildActions needs the variant, so it must be in hand before the first
-   * paint rather than arriving with the update bar.
+   * Setup once per page, not once per card: the version cannot change while
+   * this page is open, and this route opens no socket to anything.
    */
   async function readyRow(signal) {
     if (!setup.version) await refreshSetup();
@@ -534,6 +523,12 @@
    * way past it is in a menu that appears only after it has refused once. So
    * the order matters and the rows are numbered.
    *
+   * AND BOTH HALVES OF THAT HAVE TO BE ON THE SCREEN. The first wording said
+   * "Tap ⋮" and left the rest up here. It came back as a photograph of an App
+   * info page with no ⋮ on it, from somebody who had done as they were told: a
+   * switch that looks greyed out does not look like something to tap, and it is
+   * the tap that makes the menu exist.
+   *
    * In a browser on the phone there is no shell to open anything, so the same
    * two steps are given as paths.
    */
@@ -549,12 +544,16 @@
       '<p class="wh-note">Share Card needs notification access to see what Spotify, ' +
       "Qobuz and your other music apps are playing. It never reads your notifications.</p>" +
       step("grant-open", "1. Turn on notification access",
-        "Opens the switch in Android’s settings",
-        "Settings → Apps → Special app access → Notification access → Share Card") +
-      step("grant-restricted", "2. Only if Android refuses",
-        "Opens App info. Tap ⋮, then Allow restricted settings, then do step 1 again",
+        "Tap the switch for Share Card, even if it looks greyed out",
+        "Settings → Apps → Special app access → Notification access → Share Card. " +
+          "Tap the switch even if it looks greyed out") +
+      step("grant-restricted", "2. If Android refused, allow it here",
+        "Opens App info. Tap ⋮ at the top right, then Allow restricted settings, " +
+          "then do step 1 again",
         "Settings → Apps → Share Card → ⋮ → Allow restricted settings, " +
           "then do step 1 again") +
+      '<p class="wh-note">No ⋮ on App info? Android adds it only after it has refused ' +
+      "you in step 1, so go back and tap that switch first.</p>" +
       '<div class="wh-buttons">' +
       (withBack ? '<button id="grant-back">Back</button>' : "") +
       '<button id="grant-check">Check again</button></div></div>'
@@ -592,7 +591,7 @@
     if (!stage.querySelector(".grant")) return;
     if (!here.grant) { load(false); return; }
     if (asked) {
-      errEl.textContent = "Android is still refusing. If the switch will not stay on, " +
+      errEl.textContent = "Not on yet. Tap the switch in step 1. If Android refuses, " +
         "do step 2 and then step 1 again.";
     }
   }
@@ -1536,22 +1535,16 @@
      * DOWNLOAD, ONLY WHERE THE BROWSER ITSELF WILL NOT DO IT.
      *
      * The card is an <img>, so on iOS holding it gives Save to Photos, Copy
-     * and Share, and in a desktop browser right-clicking it gives Save image
-     * as. On both of those the button is a third way to do something the
-     * platform already does better — and the row it sits in is the space the
+     * and Share, and the button is a second way to do something the platform
+     * already does better — and the row it sits in is the space the
      * suggestions below need in order to wrap. Asked for as exactly that:
-     * remove it on iOS and on the container, because iOS can long press.
+     * remove it on iOS, because iOS can long press.
      *
-     * The ANDROID app keeps it. Its WebView has no long-press save at all, and
-     * the shell removes the anchor there anyway when scoped storage makes it a
-     * no-op — so what is drawn is decided in one place rather than two.
-     *
-     * "android" is the default variant, so a page that has not been told what
-     * it is running on keeps the button. Removing a control on a guess is the
-     * wrong way round.
+     * Everywhere else keeps it. The app's own WebView has no long-press save at
+     * all, and the shell removes the anchor there anyway when scoped storage
+     * makes it a no-op — so what is drawn is decided in one place, not two.
      */
-    const savesItself = isIOS || setup.variant === "server";
-    if (!savesItself) {
+    if (!isIOS) {
       const a = document.createElement("a");
       a.className = "";
       a.href = URL.createObjectURL(current.blob);
@@ -1583,12 +1576,6 @@
       drawHint(noticeText);
     } else if (isIOS) {
       drawHint("Press and hold the card to copy it, save it to Photos or share it.");
-    } else if (savesItself) {
-      // The container, browsed from somewhere else. The Download button is
-      // gone because the browser does this better — but a control that is
-      // simply absent teaches nobody, so the row it left says what to do
-      // instead.
-      drawHint("Right-click or press and hold the card to save or copy it.");
     } else {
       drawHint("");
     }
@@ -1640,9 +1627,8 @@
     // What Pitchfork was asked, and what it said. A missing score looks
     // identical to a missing review from the card.
     // Why the Update button did nothing — the version running, whether
-    // anything newer is published, and above all whether the directory the
-    // download has to land in can be written. In Docker that last one is the
-    // usual answer and it is invisible everywhere else.
+    // anything newer is published, and whether the directory the download has
+    // to land in can be written, which is invisible everywhere else.
     section("Updates", d.update);
     section("Album lookups", d.reviews);
     // And what the similar-artist lookup was asked, and which source answered.
@@ -1771,7 +1757,7 @@
     // a settings screen you have to scroll to finish is one people abandon
     // half-done. Every explanation here is one line, and the fields are paired
     // across the width where they are short enough to be.
-    const pinField = (setup.mayConfigure || setup.needsPin === false) ? "" :
+    const pinField = setup.mayConfigure ? "" :
       '<input class="wh-input" id="wh-pin" inputmode="numeric" placeholder="PIN from the device"' +
       ' value="' + escapeHtml(heldPin) + '">';
 
@@ -2131,7 +2117,7 @@
        * the one screen people already go to.
        *
        * Asked for alongside a link to the project page, which is also where
-       * the release notes and the Docker instructions are.
+       * the list of what changed is.
        */
       '<p class="set-foot">MusicD Share Card ' + escapeHtml(setup.version || "") +
       ' &middot; <a href="' + PROJECT_URL + '" rel="noreferrer">' +
@@ -2238,12 +2224,8 @@
     // Redrawn WITH what was typed, for the reason in [heldPin]: a field that
     // empties itself on every change is one that stops working after the
     // first, silently.
-    // NOTHING TO TYPE WHERE NOTHING IS ASKED. The container trusts its own
-    // network unless a PIN is configured, so drawing an input there would be
-    // a box that does nothing sitting under every settings screen.
-    const pinField = (setup.mayConfigure || setup.needsPin === false) ? "" :
-      '<p class="wh-note">Changes need the PIN from the device running Share Card' +
-      " — in Docker, set SHARECARD_PIN or read it from the log.</p>" +
+    const pinField = setup.mayConfigure ? "" :
+      '<p class="wh-note">Changes need the PIN from the device running Share Card.</p>' +
       '<div class="wh-row"><input class="wh-input" id="wh-pin" inputmode="numeric"' +
       ' placeholder="PIN from the device" value="' + escapeHtml(heldPin) + '"></div>';
     return pinField +
@@ -2583,9 +2565,9 @@
    * shape: every settings change redraws the screen from the server's answer,
    * which recreates the field EMPTY — so the first switch after typing the PIN
    * worked and every one after it was refused. Reported as changes that would
-   * not stick on Docker, where every browser is a remote one and the PIN is
-   * always required. Measured in a real browser: Spotify off succeeded, Deezer
-   * off a moment later did not.
+   * not stick from another device, where the PIN is always required. Measured
+   * in a real browser: Spotify off succeeded, Deezer off a moment later did
+   * not.
    */
   let heldPin = "";
 
@@ -2675,21 +2657,15 @@
     if (!updateEl) return;
     try {
       /*
-       * ONLY ON THE DEVICE ITSELF — UNLESS THE UPDATE IS THE SERVER'S.
+       * ONLY ON THE DEVICE ITSELF.
        *
        * The APK installs HERE, on the machine running the app, so an update
        * bar on an iPad across the house offers to replace software on
        * something else. That was reported as "shows the update button, does
        * nothing" and is why this hides off the socket address.
-       *
-       * A container update is not device-specific: it replaces the machine
-       * serving this page, which is the same machine whichever browser asked
-       * — and that machine usually has no browser on it at all, so hiding the
-       * bar from every other device would hide it from everybody. The server
-       * says which case it is rather than the page guessing.
        */
       const state = await getJson("/api/update/status");
-      if (!state || !(state.onDevice || state.fromAnyDevice)) {
+      if (!state || !state.onDevice) {
         updateEl.classList.add("hidden");
         return;
       }
@@ -2712,22 +2688,11 @@
     updateEl.classList.remove("hidden");
 
     const phase = (state.phase && state.phase.name) || "idle";
-    /*
-     * THE LAST STEP IS NOT THE SAME STEP ON BOTH BUILDS, and saying it was
-     * left a container stuck under "Android is asking you to confirm" for
-     * ever. Nothing is asking: Android hands an APK to the system installer
-     * and waits for a human, while the container has already unpacked the new
-     * build and is about to exit so the launcher can start it. Reported from
-     * a Docker install, where there is no Android in the picture at all.
-     */
-    const onServer = state.variant === "server";
     const busyText = {
       checking: "Checking\u2026",
       downloading: "Downloading\u2026",
       verifying: "Checking the download\u2026",
-      installing: onServer
-        ? "Restarting into the new version\u2026"
-        : "Android is asking you to confirm\u2026"
+      installing: "Android is asking you to confirm\u2026"
     }[phase];
 
     if (phase === "error" && state.phase.error) {
@@ -2776,54 +2741,18 @@
    * end and a person watching it.
    */
   function watchUpdate() {
-    let restarting = false;
-    let tries = 0;
     const timer = setInterval(async () => {
-      /*
-       * THE SERVER GOING AWAY IS THE UPDATE WORKING, not the update failing.
-       * The container exits so its launcher can start the build it just
-       * unpacked, so the status request fails for a few seconds by design.
-       * Giving up there is what froze the bar on the last message it managed
-       * to read.
-       */
-      if (++tries > MAX_UPDATE_POLLS) {
-        clearInterval(timer);
-        if (restarting) {
-          updateEl.innerHTML = '<span class="update-text">' +
-            "Still restarting. Reload the page in a moment.</span>";
-        }
-        return;
-      }
-
-      let state;
       try {
-        state = await getJson("/api/update/status");
+        const state = await getJson("/api/update/status");
+        showUpdate(state);
+        const phase = (state.phase && state.phase.name) || "idle";
+        if (phase !== "downloading" && phase !== "verifying") clearInterval(timer);
       } catch (e) {
-        if (restarting) return;
+        // The app went away, which after "confirm" is Android replacing it.
         clearInterval(timer);
-        return;
       }
-
-      if (restarting) {
-        // It answered again, so the new build is up. Reload rather than patch
-        // the bar: everything on this page came from the old one.
-        clearInterval(timer);
-        location.reload();
-        return;
-      }
-
-      showUpdate(state);
-      const phase = (state.phase && state.phase.name) || "idle";
-      if (phase === "installing" && state.variant === "server") {
-        restarting = true;
-        return;
-      }
-      if (phase !== "downloading" && phase !== "verifying") clearInterval(timer);
     }, 1500);
   }
-
-  /** Ninety seconds at 1.5s a go. A restart that takes longer has gone wrong. */
-  const MAX_UPDATE_POLLS = 60;
 
   // ---------------------------------------------------------------- wiring
 
