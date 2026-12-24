@@ -1,0 +1,49 @@
+# Adding to Spotify
+
+The owner asked for it: a record tapped while an album plays in Spotify should come after the
+album and not after the song. All of this is documented, not seen, unless it says so. It was
+written against `FakeSpotify`, which answers as Spotify's documentation says it would.
+
+## What Spotify allows
+
+- `POST /me/player/queue` takes one song and plays it next, in the middle of an album too.
+  Songs in that queue play in the order they came. There is no way to say "at the end".
+- `PUT /me/player/play` takes a list of songs and a position, and forgets what was playing.
+- Nothing tells what follows a list an app gave it, so `LinedUp` remembers it, for six hours.
+- Player requests are not promised to be done in order, so each waits for the one before.
+- A song not sold in a country is swapped for another with an address of its own. `Song`
+  keeps both, and its place on the album finds it when neither matches.
+
+## The two ways
+
+The owner wanted both, and chooses in Settings.
+
+- **Straight away** starts the list again from the same second, with the rest of the album and
+  the record behind it. There is a short break in the sound.
+- **At the last song** holds the record and queues it when the album's last song starts. There
+  is no break, and the app has to be running.
+- When nothing is left to play after the song that is on, both of them queue it there and then.
+  While Spotify's queue plays, a record joins that queue: starting again would lose it.
+- A playlist, a radio and a shuffled album have no end to add to and are refused with the
+  reason. The page then opens the record in Spotify, as it did before.
+
+## Hearing the last song
+
+- `SongWatcher` is told by Android when Spotify's media session changes its song. Nothing asks
+  in between, and nothing listens while no record waits.
+- One song is announced several times, so the question is asked two seconds after the first.
+  Spotify's server may still be on the song before, so an answer about another title is asked
+  for again, four times in all.
+- It needs the same notification access as reading what the phone plays.
+
+## The sign-in
+
+- It is PKCE, with the owner's own Client ID and no secret. Spotify needs Premium for the
+  player, and gives an app of one's own to its owner and a few people named on its page.
+- The browser comes back to `/spotify`, which only serves a page. The page posts the code on,
+  because a GET changes nothing.
+- 127.0.0.1 is the phone itself only on the phone, so nobody else can connect it.
+- A refresh token may be replaced by any answer, and lasts six months from the sign-in. Only
+  `invalid_grant` means it is dead. After anything else it is kept.
+- `spotify.json` holds it. It is left out of backups, and `Secrets` takes it, the codes and
+  the words around them out of the log.

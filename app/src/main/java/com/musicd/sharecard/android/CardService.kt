@@ -89,7 +89,9 @@ class CardService : Service() {
         cacheStore = cache,
         settingsStore = SettingsFile(this),
         history = FilePlayHistory(File(filesDir, "history.json")),
-        events = AppLog.events
+        events = AppLog.events,
+        spotifyStore = SpotifyFile(this),
+        songWatch = SongWatcher(this)
     )
 
     /** Null for a name that is not there: it came off the network, and is a 404. */

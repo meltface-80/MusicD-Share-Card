@@ -1,6 +1,7 @@
 package com.musicd.sharecard.meta
 
 import com.musicd.sharecard.Log
+import com.musicd.sharecard.library.replaceWith
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
 import java.io.File
@@ -92,17 +93,9 @@ open class FileCacheStore(private val dir: File) : CacheStore {
         }
         for ((namespace, entries) in snapshot) {
             try {
-                dir.mkdirs()
                 val json = JSONObject()
                 for ((key, value) in entries) json.put(key, value)
-                // Written beside the file and moved into place, so that a kill
-                // halfway through leaves the old one whole.
-                val tmp = File(dir, "$namespace.tmp")
-                tmp.writeText(json.toString())
-                if (!tmp.renameTo(fileFor(namespace))) {
-                    fileFor(namespace).writeText(json.toString())
-                    tmp.delete()
-                }
+                fileFor(namespace).replaceWith(json.toString())
             } catch (t: Throwable) {
                 Log.w(TAG, "could not write the $namespace cache: $t")
             }

@@ -192,7 +192,7 @@ internal class CardRoutes(
                 .put("name", playing.zoneName)
                 .put("room", playing.zoneName)
                 .put("source", playing.source)
-                .put("canQueue", queue.canQueue(playing.zoneId))
+                .put("canQueue", queue.canQueue(playing))
         )
         .putOrNull("album", playing.album)
         .putOrNull("artist", playing.artist)

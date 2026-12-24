@@ -33,4 +33,5 @@ shell copies them into plain data and `:core` decides.
   `PackageInstaller` sessions would avoid that and are not built.
 - Coming back from that screen is the one return the page is told about.
 - The diagnostics count the other apps with this access and never name them.
-- `MediaAccess` is an empty listener. It never reads a notification.
+- `MediaAccess` is an empty listener. It never reads a notification. `SongWatcher` uses its
+  permission too, and only while a record waits to be added to Spotify.

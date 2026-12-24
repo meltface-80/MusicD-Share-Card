@@ -91,7 +91,17 @@ class FocusTest {
         val styles = focus(with = "blues,alt:Shoegaze", without = "blues:Boogie-Woogie").styles()
         assertEquals(listOf("Shoegaze", "Acoustic Blues", "British Blues"), styles.take(3))
         assertEquals("eleven of the twelve, and the one", 12, styles.size)
-        assertTrue(focus(without = "blues").styles().isEmpty())
+    }
+
+    @Test
+    fun `leaving genres out is asking for all the others, less what else was left out`() {
+        val styles = focus(without = "jazz,rock,alt:Emo").styles()
+        for (genre in Genres.ALL) for (style in genre.styles) {
+            val wanted = genre.key != "jazz" && genre.key != "rock" && style != "Emo"
+            if (wanted) assertTrue(style, style in styles)
+        }
+        assertFalse("Emo" in styles)
+        assertTrue("nothing chosen is nothing to look for", Focus.NONE.styles().isEmpty())
     }
 
     @Test

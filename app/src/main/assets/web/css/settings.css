@@ -112,6 +112,15 @@ button.set-row:active,
   line-height: 1.5;
 }
 .wh-note b { color: var(--text); }
+.wh-note a { color: var(--accent-text); }
+.steps { padding-left: 18px; }
+.steps li + li { margin-top: 4px; }
+/* An address to be copied by hand. */
+.pick {
+  -webkit-user-select: all;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
 .wh-row { display: flex; gap: 8px; }
 .wh-row > * { flex: 1; min-width: 0; }
 .wh-list { margin: 0; padding: 0; list-style: none; }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.musicd.sharecard.meta.FileCacheStore
 import com.musicd.sharecard.roon.FileTokenStore
 import com.musicd.sharecard.settings.FileSettingsStore
+import com.musicd.sharecard.spotify.FileSpotifyStore
 import com.musicd.sharecard.webhook.FileWebhookStore
 import java.io.File
 
@@ -23,3 +24,6 @@ class SettingsFile(context: Context) : FileSettingsStore(File(context.filesDir, 
 
 /** Discord webhooks. Whoever has the address of one can post to its channel. */
 class WebhookFile(context: Context) : FileWebhookStore(File(context.filesDir, "webhooks.json"))
+
+/** The sign-in to Spotify. Not backed up: whoever has it can use the account. */
+class SpotifyFile(context: Context) : FileSpotifyStore(File(context.filesDir, "spotify.json"))

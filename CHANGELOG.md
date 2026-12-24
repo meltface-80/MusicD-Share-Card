@@ -3,6 +3,19 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.40
+
+- **Add to Spotify.** Connect Spotify in **Settings → Spotify**, and a tap on a suggestion under
+  the card, or on **Add to Spotify** in Discover, puts that record after the album that is
+  playing. Spotify itself puts it after the song.
+- There are two ways, and you choose in **Settings → Spotify**. **Straight away** lines it up at
+  once, and the sound stops for a moment. **At the last song** adds it when the album's last song
+  starts, without a break. Leave Share Card running until then, in the background if you like.
+- It needs Spotify Premium and a free Client ID, and the screen has the steps. It works while an
+  album plays. In a playlist, or with shuffle on, it says why not and opens Spotify.
+- A **Focus** that only leaves genres out now finds records from any year in all the others. It
+  used to find new ones only.
+
 ## 1.0.39
 
 - **Settings → Music apps** takes two apps now, and a record in Discover has a button for each.

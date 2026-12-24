@@ -5,6 +5,7 @@ import com.musicd.sharecard.api.Assets
 import com.musicd.sharecard.api.CardApi
 import com.musicd.sharecard.device.DeviceAudio
 import com.musicd.sharecard.device.DeviceSource
+import com.musicd.sharecard.device.SongWatch
 import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.Editorial
 import com.musicd.sharecard.discover.GenreLookup
@@ -33,6 +34,8 @@ import com.musicd.sharecard.sonos.SonosPlayer
 import com.musicd.sharecard.sonos.SonosSource
 import com.musicd.sharecard.sonos.soapHttpClient
 import com.musicd.sharecard.source.Sources
+import com.musicd.sharecard.spotify.Spotify
+import com.musicd.sharecard.spotify.SpotifyStore
 import com.musicd.sharecard.upnp.UpnpSource
 import com.musicd.sharecard.webhook.DiscordPoster
 import com.musicd.sharecard.webhook.WebhookStore
@@ -71,7 +74,10 @@ class ShareCardApp(
     /** The default says it cannot see, rather than saying nothing. */
     deviceAudio: DeviceAudio = DeviceAudio(),
     /** The log on disk that a saved diagnostics file carries. */
-    events: EventLog? = null
+    events: EventLog? = null,
+    spotifyStore: SpotifyStore = SpotifyStore.inMemory(),
+    /** Tells when this phone's music moves to another song. */
+    songWatch: SongWatch = SongWatch.NONE
 ) {
 
     /** Where an update is downloaded to, and how it is handed to Android. */
@@ -127,6 +133,8 @@ class ShareCardApp(
     private val alike = Alike(similar, genres, cacheStore)
     private val editorial = Editorial(metaHttp, agent)
 
+    private val spotify = Spotify(metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch)
+
     private val api = CardApi(
         sources = sources,
         metadata = metadata,
@@ -153,7 +161,8 @@ class ShareCardApp(
             actId = { metadata.cachedExtras(it.album, it.artist)?.artistMbid }, store = cacheStore
         ),
         editorial = editorial,
-        events = events
+        events = events,
+        spotify = spotify
     )
 
     private val server = HttpServer(api, port, bindAddress)
@@ -166,11 +175,13 @@ class ShareCardApp(
     fun start() {
         sources.start()
         server.start()
+        spotify.start()
         Log.i(TAG, "serving on $rootUrl (and ${lanUrls().joinToString()})")
     }
 
     fun stop() {
         server.stop()
+        spotify.stop()
         sources.stop()
         Log.i(TAG, "stopped")
     }

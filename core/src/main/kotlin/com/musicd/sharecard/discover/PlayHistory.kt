@@ -3,6 +3,7 @@ package com.musicd.sharecard.discover
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.library.SoundQuality
+import com.musicd.sharecard.library.replaceWith
 import com.musicd.sharecard.str
 import org.json.JSONArray
 import org.json.JSONObject
@@ -114,10 +115,8 @@ class FilePlayHistory(private val file: File) : PlayHistory {
         return list
     }
 
-    /** Written beside the file and moved into place, so a kill halfway leaves the old one. */
     private fun save(list: List<PlayHistory.Heard>) {
         try {
-            file.parentFile?.mkdirs()
             val rows = JSONArray()
             for (h in list) {
                 rows.put(
@@ -125,12 +124,7 @@ class FilePlayHistory(private val file: File) : PlayHistory {
                         .put("seenAt", h.seenAt)
                 )
             }
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(rows.toString())
-            if (!tmp.renameTo(file)) {
-                file.writeText(rows.toString())
-                tmp.delete()
-            }
+            file.replaceWith(rows.toString())
         } catch (t: Throwable) {
             // What was heard still counts until the app restarts.
             Log.w(TAG, "could not write ${file.name}: $t")

@@ -59,8 +59,8 @@ data class Focus(
 
     /**
      * The styles asked for, by name, one from each choice in turn. A whole genre is all of its
-     * styles but the ones left out, and [turn] is where among them to begin. Years with no
-     * genre are every genre's.
+     * styles but the ones left out, and [turn] is where among them to begin. With no genre
+     * asked for, it is every genre but the ones left out.
      */
     fun styles(turn: Int = 0): List<String> = interleave(
         with.ifEmpty(::everyGenre).sorted().rotated(turn).mapNotNull { token ->
@@ -71,7 +71,7 @@ data class Focus(
     ).distinct()
 
     private fun everyGenre(): Set<String> =
-        if (years.isAny) emptySet() else Genres.ALL.map { it.key }.filter { it !in without }.toSet()
+        if (isEmpty) emptySet() else Genres.ALL.map { it.key }.filter { it !in without }.toSet()
 
     /** The same for the same choices, whatever order they were made in. */
     val key: String

@@ -1,0 +1,136 @@
+package com.musicd.sharecard
+
+import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.spotify.AddWhen
+import com.musicd.sharecard.spotify.Spotify
+import com.musicd.sharecard.spotify.SpotifyState
+import com.musicd.sharecard.spotify.SpotifyStore
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Spotify's two servers, as its documentation describes them. Nothing here has met the real ones.
+ *
+ * An album's songs are called after it: "goo-1" is the first of "goo", and "goo 1" is its title.
+ */
+internal class FakeSpotify {
+
+    private val server = MockWebServer()
+
+    /** Everything asked, as "GET /v1/me/player". */
+    val asked = mutableListOf<String>()
+
+    /** What was sent to the sign-in. */
+    val forms = mutableListOf<Map<String, String>>()
+
+    /** The last list it was told to play. */
+    var started: JSONObject? = null
+
+    /** The songs put in its queue, in order. */
+    val queued: List<String>
+        get() = asked.filter { it.startsWith("POST /v1/me/player/queue?uri=") }
+            .map { it.substringAfterLast("%3A").substringAfterLast(':') }
+
+    /** What it knows, by id: the title, the artist and how many songs. */
+    val albums = linkedMapOf<String, Triple<String, String, Int>>()
+
+    /** What it says is playing, or null for nothing at all. */
+    var player: JSONObject? = null
+
+    /** An answer of its own for a request, before the usual one. */
+    var instead: (String) -> MockResponse? = { null }
+
+    var signsIn: () -> MockResponse = {
+        MockResponse().setBody("""{"access_token":"access-1","refresh_token":"refresh-2","expires_in":3600}""")
+    }
+
+    val accounts: String get() = server.url("/accounts").toString()
+    val api: String get() = server.url("/v1").toString()
+
+    init {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = synchronized(asked) { answer(request) }
+        }
+        server.start()
+    }
+
+    fun stop() = server.shutdown()
+
+    private fun answer(request: RecordedRequest): MockResponse {
+        val path = request.path.orEmpty()
+        val body = request.body.readUtf8()
+        val line = "${request.method} $path"
+        asked += line
+        if (path == "/accounts/api/token") {
+            forms += body.split("&").associate {
+                it.substringBefore("=") to java.net.URLDecoder.decode(it.substringAfter("="), "UTF-8")
+            }
+            return signsIn()
+        }
+        instead(line)?.let { return it }
+        return when {
+            line == "GET /v1/me/player" -> player?.let { MockResponse().setBody(it.toString()) }
+                ?: MockResponse().setResponseCode(204)
+            line == "PUT /v1/me/player/play" -> {
+                started = JSONObject(body)
+                MockResponse().setResponseCode(204)
+            }
+            line.startsWith("POST /v1/me/player/queue") -> MockResponse().setResponseCode(204)
+            line.startsWith("GET /v1/search") -> MockResponse().setBody(found().toString())
+            line.startsWith("GET /v1/albums/") -> MockResponse().setBody(songs(request).toString())
+            else -> MockResponse().setResponseCode(404)
+        }
+    }
+
+    private fun found() = JSONObject().put("albums", JSONObject().put("items", JSONArray(albums.map { (id, it) ->
+        JSONObject().put("uri", "spotify:album:$id").put("name", it.first).put("album_type", "album")
+            .put("artists", JSONArray().put(JSONObject().put("name", it.second)))
+    })))
+
+    private fun songs(request: RecordedRequest): JSONObject {
+        val url = checkNotNull(request.requestUrl)
+        val id = url.pathSegments[2]
+        val from = url.queryParameter("offset")!!.toInt()
+        val total = albums.getValue(id).third
+        val page = (from + 1..minOf(total, from + url.queryParameter("limit")!!.toInt())).map { track(id, it) }
+        return JSONObject().put("total", total).put("items", JSONArray(page))
+    }
+
+    private fun track(id: String, number: Int) = JSONObject().put("uri", "spotify:track:$id-$number")
+        .put("name", "$id $number").put("disc_number", 1).put("track_number", number)
+
+    /** Song [number] of an album is on, [atMs] into its five minutes, played [from] something. */
+    fun plays(id: String, number: Int, atMs: Long = 60_000, from: String? = "spotify:album:$id") {
+        player = JSONObject().put("is_playing", true).put("shuffle_state", false).put("progress_ms", atMs)
+            .put("context", if (from == null) JSONObject.NULL else JSONObject().put("uri", from))
+            .put(
+                "item", track(id, number).put("duration_ms", LENGTH_MS)
+                    .put("album", JSONObject().put("uri", "spotify:album:$id"))
+            )
+    }
+
+    fun account(store: SpotifyStore, songs: SongWatch = SongWatch.NONE) = Spotify(
+        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, accounts, api
+    )
+
+    companion object {
+        const val LENGTH_MS = 300_000L
+
+        fun signedIn(addWhen: AddWhen = AddWhen.NOW): SpotifyStore =
+            SpotifyStore.inMemory(SpotifyState(CLIENT, "refresh-1", addWhen))
+
+        const val CLIENT = "0123456789abcdef0123456789abcdef"
+
+        fun refuses(code: Int, message: String = "", reason: String = ""): MockResponse =
+            MockResponse().setResponseCode(code).setBody(
+                JSONObject().put("error", JSONObject().put("message", message).put("reason", reason)).toString()
+            )
+
+        fun uris(id: String, songs: IntRange) = songs.map { "spotify:track:$id-$it" }
+    }
+}

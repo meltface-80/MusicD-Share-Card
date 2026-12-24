@@ -7,6 +7,7 @@ import { claimStage, clearCardRows, showNode, spinner } from "./stage.js";
 import { EMPTY, extrasOf, merge } from "./extras.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { musicApps } from "./prefer.js";
+import { queueOnTap } from "./queue.js";
 import { shell } from "./shell.js";
 import { showNewMusic } from "./discover.js";
 import { showServicePicker } from "./settings/music-app.js";
@@ -102,8 +103,9 @@ function opener(app, pick, extras) {
   if (app === "roon") return tapped("primary", "Open Roon", () => openRoon(pick));
   const target = [...extras.preferred, ...extras.links].find((l) => l.service === app);
   if (!target) return null;
-  const a = link(target.url, "Find on " + target.name, "primary");
+  const a = link(target.url, (target.queue ? "Add to " : "Find on ") + target.name, "primary");
   a.dataset.service = app;
+  if (target.queue) queueOnTap(a, { zone: target.queue, album: pick.album, artist: pick.artist });
   return a;
 }
 
