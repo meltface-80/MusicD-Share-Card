@@ -9,6 +9,7 @@
  * @typedef {object} Shell
  * @property {() => void} [openNotificationAccess]
  * @property {() => void} [openAppInfo]
+ * @property {() => boolean} [hasRoon] whether a Roon app is on this phone
  * @property {(artist: string, album: string) => boolean} [openRoon]
  * @property {(base64: string, name: string) => boolean} [copyImage]
  * @property {(text: string, name: string) => string} [saveText] what went wrong, or ""
@@ -21,5 +22,5 @@ export const isIOS = /iP(hone|ad|od)/.test(navigator.platform || "") ||
   (navigator.userAgent.includes("Mac") && "ontouchend" in document);
 
 export function canOpenRoon() {
-  return !!(shell && shell.openRoon);
+  return !!(shell?.openRoon && shell.hasRoon?.());
 }

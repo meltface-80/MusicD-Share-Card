@@ -36,7 +36,6 @@ class Metadata(
     data class AlbumExtras(
         val record: RecordFacts = RecordFacts(),
         val album: Bio? = null,
-        val artist: Bio? = null,
         val whole: Boolean = true
     ) {
         val released: String? get() = record.released
@@ -45,12 +44,12 @@ class Metadata(
         val year: Int? get() = record.year
     }
 
-    /** What Wikipedia has written about a record and about its act. */
-    private class Words(val album: Bio?, val artist: Bio?)
+    /** What Wikipedia has written about a record, which may be nothing. */
+    private class Words(val album: Bio?)
 
     /*
      * The lines name their service, because they share a section of the report
-     * with Pitchfork's and "nothing found" reads the same from all three.
+     * and "nothing found" reads the same from both.
      */
     private val notes = AttemptLog(MAX_NOTES, "Lookup")
     private val mbNote = { line: String -> notes.note("musicbrainz: $line") }
@@ -72,35 +71,37 @@ class Metadata(
     private val words =
         Part(TtlCache(CACHE_MS, CACHED, TtlCache.Persist(store, "words", ::encodeWords, ::decodeWords)))
 
-    /** Asks everybody who does not know the record yet, all at the same time. */
-    fun extras(title: String, credit: String): AlbumExtras {
-        val answers = atOnce(listOf<() -> Any?>({ record(title, credit) }, { wordsOn(title, credit) }))
-        return extrasOf(answers[0].getOrNull() as RecordFacts?, answers[1].getOrNull() as Words?)
+    /**
+     * Asks both at the same time, whichever does not know the record yet. Wikipedia is left
+     * alone when nobody wants the [written] words.
+     */
+    fun extras(title: String, credit: String, written: Boolean = true): AlbumExtras {
+        val answers = atOnce(
+            listOf<() -> Any?>({ record(title, credit) }, { if (written) wordsOn(title, credit) else null })
+        )
+        return extrasOf(answers[0].getOrNull() as RecordFacts?, answers[1].getOrNull() as Words?, written)
     }
 
     /** What MusicBrainz says of a record, or null when it did not answer. */
     fun record(title: String, credit: String): RecordFacts? =
         facts.of(title, credit) { artist -> musicBrainz.release(title, artist) }
 
-    /** The words about the record are what the card shows, so they do not wait on those about the act. */
-    private fun wordsOn(title: String, credit: String): Words? = words.of(title, credit) { artist ->
-        val (album, act) = atOnce(listOf({ wikipedia.album(title, artist) }, { wikipedia.artist(artist, title) }))
-        Words(album.getOrThrow(), act.getOrNull())
-    }
+    private fun wordsOn(title: String, credit: String): Words? =
+        words.of(title, credit) { artist -> Words(wikipedia.album(title, artist)) }
 
     /**
      * What [extras] would say without asking anybody, or null when nobody has been asked about
      * this record lately. The card is drawn from this at once, and drawn again if a slow answer
      * adds something.
      */
-    fun cachedExtras(title: String, credit: String): AlbumExtras? {
+    fun cachedExtras(title: String, credit: String, written: Boolean = true): AlbumExtras? {
         val record = facts.known(title, credit)
-        val written = words.known(title, credit)
-        return if (record == null && written == null) null else extrasOf(record, written)
+        val known = if (written) words.known(title, credit) else null
+        return if (record == null && known == null) null else extrasOf(record, known, written)
     }
 
-    private fun extrasOf(record: RecordFacts?, words: Words?) = AlbumExtras(
-        record ?: RecordFacts(), words?.album, words?.artist, whole = record != null && words != null
+    private fun extrasOf(record: RecordFacts?, words: Words?, written: Boolean) = AlbumExtras(
+        record ?: RecordFacts(), words?.album, whole = record != null && (words != null || !written)
     )
 
     /** What one service says of each record, on its [shelf]. */
@@ -167,7 +168,6 @@ class Metadata(
     /** Only what the card uses is written down, and so no pictures. */
     private fun encodeWords(words: Words): String = JSONObject()
         .put("album", words.album?.let(::encodeBio) ?: JSONObject.NULL)
-        .put("artist", words.artist?.let(::encodeBio) ?: JSONObject.NULL)
         .toString()
 
     private fun encodeBio(bio: Bio) = JSONObject()
@@ -175,8 +175,7 @@ class Metadata(
 
     private fun decodeWords(text: String): Words? {
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return null
-        fun bio(name: String) = json.optJSONObject(name)?.let { Bio(it.str("bio"), it.str("src"), it.strOrNull("url")) }
-        return Words(bio("album"), bio("artist"))
+        return Words(json.optJSONObject("album")?.let { Bio(it.str("bio"), it.str("src"), it.strOrNull("url")) })
     }
 
     private companion object {

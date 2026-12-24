@@ -11,9 +11,8 @@ import { drawRecordActions } from "./discover-record.js";
 export function buildLinks(extras) {
   /** @type {[string, string][]} */
   const reading = [];
-  if (extras.reviewUrl) reading.push([extras.reviewUrl, extras.reviewName || "Pitchfork review"]);
+  if (extras.review) reading.push([extras.review.url, extras.review.name]);
   if (extras.bioUrl) reading.push([extras.bioUrl, extras.bioSource || "Wikipedia"]);
-  for (const r of extras.reading) reading.push([r.url, r.name]);
 
   linksEl.replaceChildren();
   linksEl.classList.toggle("hidden", !reading.length && !extras.links.length);

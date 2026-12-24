@@ -8,11 +8,10 @@ import kotlin.concurrent.withLock
  * A screen while it is being filled, and whoever waits for it. What is on it stays where it is,
  * and the rest comes after.
  */
-internal class Filling {
+internal class Filling(private var screen: NewMusic.Screen = NewMusic.Screen(emptyList(), more = true)) {
 
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
-    private var screen = NewMusic.Screen(emptyList(), more = true)
 
     val isOver: Boolean get() = lock.withLock { !screen.more }
 

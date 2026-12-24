@@ -16,15 +16,15 @@ class NewMusicTest {
     private val reviewFeed = """
         <rss><channel>
           <item>
-            <title><![CDATA[Low: Things We Lost in the Fire]]></title>
-            <link>https://pitchfork.com/reviews/albums/low-things-we-lost/</link>
+            <title><![CDATA[Low – ‘Things We Lost in the Fire’ review]]></title>
+            <link>https://www.nme.com/reviews/album/low-things-we-lost/</link>
             <description><![CDATA[Three paragraphs of somebody's writing.]]></description>
-            <media:content url="https://media.pitchfork.com/photos/cover.jpg" />
+            <media:content url="https://www.nme.com/wp-content/cover.jpg" />
           </item>
         </channel></rss>
     """.trimIndent()
 
-    private val pitchfork = mapOf("pitchfork.com" to reviewFeed)
+    private val nme = mapOf("nme.com" to reviewFeed)
 
     private val lowSearch = """
         {"data":[{"title":"Things We Lost in the Fire","artist":{"name":"Low"},
@@ -101,7 +101,7 @@ class NewMusicTest {
         val picks = newMusic(
             historyOf("Slint", "Spiderland"),
             mapOf("listenbrainz" to fresh, "editorial/0/releases" to editorial),
-            press(pitchfork)
+            press(nme)
         ).screen().picks
         assertEquals(
             listOf("Spiderland II", "Things We Lost in the Fire", "Out Now", "Small Cover Only"),
@@ -111,10 +111,10 @@ class NewMusicTest {
 
     @Test
     fun `a reviewed record carries the link and the publisher's name, and nothing else`() {
-        val pick = newMusic(PlayHistory.inMemory(), emptyMap(), press(pitchfork)).screen().picks.first()
-        assertEquals("https://pitchfork.com/reviews/albums/low-things-we-lost/", pick.readAt)
-        assertEquals("Pitchfork", pick.readAtName)
-        assertEquals("Reviewed by Pitchfork", pick.why)
+        val pick = newMusic(PlayHistory.inMemory(), emptyMap(), press(nme)).screen().picks.first()
+        assertEquals("https://www.nme.com/reviews/album/low-things-we-lost/", pick.readAt)
+        assertEquals("NME", pick.readAtName)
+        assertEquals("Reviewed by NME", pick.why)
         assertTrue(
             "a record the press picked is not one this house has played, and " +
                 "saying otherwise would be the lie the whole screen rests on",
@@ -141,7 +141,7 @@ class NewMusicTest {
     @Test
     fun `the sleeve comes from the RECORD, not from the article beside it`() {
         val picks = newMusic(
-            PlayHistory.inMemory(), mapOf("search/album" to lowSearch), press(pitchfork)
+            PlayHistory.inMemory(), mapOf("search/album" to lowSearch), press(nme)
         ).screen().picks
         assertEquals(
             "https://cdn.deezer.com/low_big.jpg", picks.first().art
@@ -150,10 +150,10 @@ class NewMusicTest {
 
     @Test
     fun `the feed's own picture is kept only where the record has no sleeve`() {
-        val picks = newMusic(PlayHistory.inMemory(), emptyMap(), press(pitchfork)).screen().picks
+        val picks = newMusic(PlayHistory.inMemory(), emptyMap(), press(nme)).screen().picks
         assertEquals(
             "a record Deezer does not carry keeps whatever the feed sent",
-            "https://media.pitchfork.com/photos/cover.jpg", picks.first().art
+            "https://www.nme.com/wp-content/cover.jpg", picks.first().art
         )
     }
 

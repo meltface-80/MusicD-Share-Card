@@ -171,7 +171,7 @@ class GenreLookupTest {
 
     @Test
     fun `what an older version kept is asked for again, and what this one keeps is not`() {
-        val kept = PitchforkFixtures.MemoryStore()
+        val kept = MemoryStore()
         kept.put("genre", "armand hammer|snakes ladders", "${System.currentTimeMillis()}|[\"hip hop\"]")
         val record = listOf("Armand Hammer" to "Snakes & Ladders")
         val first = lookup(kept) { groups(snakes) }.of(record)

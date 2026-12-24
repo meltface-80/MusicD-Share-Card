@@ -24,12 +24,12 @@ function spyOnCanvas() {
 }
 
 test("the card says the date, the record, the act, its genre and the review", async () => {
-  const page = await app.open({ ...record, extras: { score: 9.4, isBestNewMusic: true } }, { before: spyOnCanvas });
+  const page = await app.open(record, { before: spyOnCanvas });
   await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("Rock"));
   await page.waitForSelector("#stage img");
   const drawn = await page.evaluate(() => /** @type {any} */ (window).drawn);
   for (const text of ["RELEASED 23 SEP 1991", "Screamadelica", "by Primal Scream", "Rock",
-    "An album.", "Wikipedia", "9.4", "BEST NEW MUSIC"]) {
+    "An album.", "Wikipedia"]) {
     assert.ok(drawn.includes(text), `${text} is not among ${drawn}`);
   }
   const size = await page.$eval("#stage img", (/** @type {HTMLImageElement} */ i) => [i.naturalWidth, i.naturalHeight]);
@@ -38,16 +38,16 @@ test("the card says the date, the record, the act, its genre and the review", as
   assert.deepEqual(page.faults, []);
 });
 
-test("a score not looked up before is added to a card that was remembered", async () => {
-  const known = { release: "1991-09-23", bio: "An album.", genre: "Rock", reading: [], links: [] };
+test("a genre not looked up before is added to a card that was remembered", async () => {
+  const known = { release: "1991-09-23", bio: "An album.", links: [] };
   const page = await app.open({ ...record, answer: (_, u) => u.pathname !== "/api/extras" ? undefined :
-    { json: u.searchParams.get("fast") ? { ...known, whole: false } : { ...known, score: 9.4, whole: true } }
+    { json: u.searchParams.get("fast") ? { ...known, whole: false } : { ...known, genre: "Rock", whole: true } }
   }, { before: spyOnCanvas });
-  await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("9.4"));
+  await page.waitForFunction(() => /** @type {any} */ (window).drawn.includes("Rock"));
 });
 
 test("the words do not wait for the date, and what is whole is not asked for again", async () => {
-  const words = { release: "", bio: "An album.", genre: "", reading: [], links: [], whole: false };
+  const words = { release: "", bio: "An album.", genre: "", links: [], whole: false };
   let late = true;
   const answer = async (/** @type {any} */ _, /** @type {URL} */ u) => {
     if (u.pathname !== "/api/extras") return undefined;
@@ -118,12 +118,13 @@ test("a browser copies to its own clipboard and can download", async () => {
 });
 
 test("reviews and services keep to rows of their own, and Qobuz opens the album", async () => {
-  const page = await app.open({ ...record, on: ["qobuz", "spotify"] });
+  const page = await app.open({ ...record, on: ["qobuz", "spotify"] }, { before: () =>
+    localStorage.setItem("sharecard.preferredService", "qobuz") });
   await page.waitForFunction(() => document.querySelectorAll(".links-row").length === 2 &&
     document.querySelector(".links-row a")?.textContent === "Wikipedia");
   const rows = await page.$$eval("#links .links-row", (/** @type {Element[]} */ all) =>
     all.map((r) => [...r.children].map((a) => a.textContent)));
-  assert.deepEqual(rows, [["Wikipedia", "AllMusic"], ["Qobuz", "Spotify"]]);
+  assert.deepEqual(rows, [["Wikipedia"], ["Qobuz", "Spotify"]]);
   await page.waitForSelector('#links a[href="https://open.qobuz.com/album/abc"]');
   await page.waitForSelector('#similar a[href="https://open.qobuz.com/album/abc"]');
 });
@@ -131,12 +132,13 @@ test("reviews and services keep to rows of their own, and Qobuz opens the album"
 test("holding a chip chooses it, and the suggestions follow", async () => {
   const page = await app.open({ ...record, on: ["qobuz", "spotify"] });
   await page.waitForSelector("text=Sonic Youth");
-  await page.dispatchEvent("#links a[data-service=spotify]", "contextmenu");
-  await page.waitForSelector('#similar a[href="https://spotify.example/goo"]');
-  assert.equal(await page.textContent("#links a.preferred"), "Spotify");
+  assert.equal(await page.textContent("#links a.preferred"), "Spotify", "the one that is always there");
+  await page.dispatchEvent("#links a[data-service=qobuz]", "contextmenu");
+  await page.waitForSelector('#similar a[href="https://open.qobuz.com/album/abc"]');
+  assert.equal(await page.textContent("#links a.preferred"), "Qobuz");
   await page.reload();
   await page.waitForSelector("#links a.preferred");
-  assert.equal(await page.textContent("#links a.preferred"), "Spotify", "kept on this device");
+  assert.equal(await page.textContent("#links a.preferred"), "Qobuz", "kept on this device");
 });
 
 test("a suggestion joins the room's queue, or opens with the reason why not", async () => {

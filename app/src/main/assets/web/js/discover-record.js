@@ -65,19 +65,10 @@ function sleeve(pick) {
   return one;
 }
 
-/**
- * The review this record was found in takes the review link, and its publisher
- * is not offered a second time among the others.
- * @param {Pick} pick @param {Extras} found @returns {Extras}
- */
+/** With the review this record was found in. @param {Pick} pick @param {Extras} found @returns {Extras} */
 function withReview(pick, found) {
   if (!pick.readAt || !pick.readAtName) return found;
-  return {
-    ...found,
-    reviewUrl: pick.readAt,
-    reviewName: pick.readAtName + " review",
-    reading: found.reading.filter((r) => r.name !== pick.readAtName)
-  };
+  return { ...found, review: { url: pick.readAt, name: pick.readAtName + " review" } };
 }
 
 /** The buttons: open it in a chosen app, choose others, go back. */
@@ -93,7 +84,7 @@ export function drawRecordActions() {
     openers.length ? tapped("", "Change apps", change) : tapped("primary", "Choose your music app", change),
     tapped("", "Back to Discover", () => showNewMusic(false))
   );
-  // Four in one row are too narrow for "Find on Amazon Music".
+  // Four in one row are too narrow for their names.
   for (const b of actions.children) b.classList.toggle("half", openers.length > 1);
   upgradeQobuz(state.token, pick.album, pick.artist, apps.includes("qobuz"));
 }

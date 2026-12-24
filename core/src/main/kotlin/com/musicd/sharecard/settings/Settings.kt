@@ -1,7 +1,5 @@
 package com.musicd.sharecard.settings
 
-import com.musicd.sharecard.meta.Reviews
-
 /**
  * What the household has switched on.
  *
@@ -14,11 +12,8 @@ data class Settings(
     val enabledServices: Set<String> = emptySet(),
     /** Rooms switched on, by prefixed zone id. */
     val enabledZones: Set<String> = emptySet(),
-    /**
-     * Review sources switched on, or null while nobody has chosen. Some of these
-     * are on by default, so "no choice yet" must differ from "chose nothing".
-     */
-    val enabledReviews: Set<String>? = null
+    /** Whether the words about an album are looked up and drawn on its card. */
+    val albumReviews: Boolean = true
 ) {
 
     fun serviceEnabled(id: String): Boolean = id in enabledServices
@@ -35,17 +30,6 @@ data class Settings(
     fun withZone(id: String, enabled: Boolean): Settings = copy(
         enabledZones = if (enabled) enabledZones + id else enabledZones - id
     )
-
-    fun reviewEnabled(id: String): Boolean =
-        enabledReviews?.contains(id) ?: Reviews.onByDefault(id)
-
-    /** Starts from the defaults, so switching one off leaves the others alone. */
-    fun withReview(id: String, enabled: Boolean): Settings {
-        val current = enabledReviews ?: Reviews.ALL.filter { it.onByDefault }.mapTo(
-            LinkedHashSet()
-        ) { it.id }
-        return copy(enabledReviews = if (enabled) current + id else current - id)
-    }
 }
 
 /** Where [Settings] is kept. Only the gated settings route writes to it. */

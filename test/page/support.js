@@ -20,8 +20,7 @@ const TYPES = /** @type {Record<string, string>} */ ({
 export const PHONE = { width: 390, height: 780 };
 
 export const SERVICES = [
-  ["qobuz", "Qobuz"], ["tidal", "TIDAL"], ["spotify", "Spotify"], ["apple", "Apple Music"],
-  ["amazon", "Amazon Music"], ["deezer", "Deezer"], ["bandcamp", "Bandcamp"]
+  ["qobuz", "Qobuz"], ["tidal", "TIDAL"], ["spotify", "Spotify"]
 ];
 
 /** @param {string} album @param {string} artist @param {string} uid @param {string} room @param {string} source */
@@ -50,6 +49,7 @@ export const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms);
  * @property {number} [lan] how long the network takes to answer
  * @property {number} [slow] how long the lookups take
  * @property {string[]} [on] services switched on
+ * @property {string[]} [apps] the music apps on the phone, all of them unless it says
  * @property {any} [extras] laid over the lookups' answer
  * @property {any} [setup] laid over /api/setup
  * @property {(method: string, url: URL, body: string) => any} [answer] first refusal on
@@ -64,7 +64,6 @@ function extras(house, u) {
   return {
     release: "1991-09-23", bio: fast ? null : "An album.", bioSource: "Wikipedia",
     bioUrl: fast ? null : "https://en.wikipedia.org/x", genre: fast ? null : "Rock",
-    reading: [{ name: "AllMusic", url: "https://www.allmusic.com/x" }],
     links: links.filter((l) => (house.on || []).includes(l.service)),
     preferred: (u.searchParams.get("service") || "").split(",").flatMap((id) => links.filter((l) => l.service === id)),
     whole: !fast,
@@ -92,8 +91,8 @@ const ANSWERS = {
       url: `https://${u.searchParams.get("service")}.example/goo` }]
   }),
   "/api/settings": (house) => ({
-    zones: [], reviews: [],
-    services: SERVICES.map(([id, name]) => ({ id, name, enabled: (house.on || []).includes(id) }))
+    zones: [], reviews: [{ id: "albums", name: "Wikipedia", enabled: true }],
+    services: SERVICES.filter(([id]) => !house.apps || house.apps.includes(id)).map(([id, name]) => ({ id, name, enabled: (house.on || []).includes(id) }))
   }),
   "/api/new": () => ({ picks: PICKS }),
   "/api/genres": () => ({ genres: GENRES, decades: [1970, 1980, 1990, 2000, 2010, 2020] }),
@@ -181,6 +180,7 @@ function androidApp() {
   w.MusicDShare = {
     openNotificationAccess() { w.calls.push("access"); },
     openAppInfo() { w.calls.push("info"); },
+    hasRoon: () => w.roonHere !== false,
     openRoon(/** @type {string} */ artist, /** @type {string} */ album) {
       w.calls.push(`roon ${artist}|${album}`);
       return w.roonThere !== false;

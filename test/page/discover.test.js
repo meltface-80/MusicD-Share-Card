@@ -82,26 +82,26 @@ test("a third app is refused with the reason, and one can be taken off for it", 
   await page.click("#settings-app");
   await page.waitForSelector("[data-app]");
   const first = () => page.textContent("#app-first");
-  assert.match(await first(), /open in Qobuz/, "which is where they go until somebody chooses");
-  const height = () => page.$eval("[data-app=spotify]", (/** @type {Element} */ row) => row.getBoundingClientRect().height);
+  assert.match(await first(), /open in Spotify/, "which is where they go until somebody chooses");
+  const height = () => page.$eval("[data-app=qobuz]", (/** @type {Element} */ row) => row.getBoundingClientRect().height);
   const tall = await height();
-  await page.click("[data-app=spotify]");
+  await page.click("[data-app=qobuz]");
   await page.click("[data-app=roon]");
-  await page.click("[data-app=deezer]");
-  assert.deepEqual(await ticked(page), ["spotify", "roon"]);
+  await page.click("[data-app=tidal]");
+  assert.deepEqual(await ticked(page), ["qobuz", "roon"]);
   assert.match(await page.textContent("#err"), /Two at most/);
-  assert.match(await first(), /open in Spotify/);
+  assert.match(await first(), /open in Qobuz/);
   assert.equal(await height(), tall, "a row does not move the next one when it is chosen");
-  await page.click("[data-app=spotify]");
+  await page.click("[data-app=qobuz]");
   assert.equal(await page.textContent("#err"), "");
-  assert.match(await first(), /open in Qobuz/, "Roon has no link for a suggestion");
-  await page.click("[data-app=deezer]");
+  assert.match(await first(), /open in Spotify/, "Roon has no link for a suggestion");
+  await page.click("[data-app=tidal]");
   await page.reload();
   await page.waitForSelector("#stage > img");
   await page.click("#settings");
   await page.click("#settings-app");
   await page.waitForSelector("[data-app]");
-  assert.deepEqual(await ticked(page), ["deezer", "roon"], "kept on this device");
+  assert.deepEqual(await ticked(page), ["tidal", "roon"], "kept on this device");
 });
 
 test("holding a chip puts it first and keeps the other app", async () => {
@@ -130,15 +130,43 @@ test("Roon is opened with the names, and says so when it is not there", async ()
   assert.match(await page.textContent("#err"), /Roon/);
 });
 
-test("the review a record came from is linked once, under its publisher's name", async () => {
-  const page = await app.open({ ...house, extras: { reviewUrl: "https://pitchfork.com/x",
-    reading: [{ name: "NME", url: "https://www.nme.com/search" }, { name: "AllMusic", url: "https://www.allmusic.com/x" }] } });
+/** The apps offered in Settings. @param {any} page */
+async function offered(page) {
+  await page.waitForSelector("#stage > img");
+  await page.click("#settings");
+  await page.click("#settings-app");
+  await page.waitForSelector("[data-app]");
+  return page.$$eval("[data-app]", (/** @type {HTMLElement[]} */ all) => all.map((row) => row.dataset.app));
+}
+
+test("only the apps on the phone are offered, and one that has gone leaves room for another", async () => {
+  const noRoon = () => {
+    /** @type {any} */ (window).roonHere = false;
+    localStorage.setItem("sharecard.preferredService", "tidal,roon");
+  };
+  const page = await app.open({ ...house, apps: ["qobuz", "spotify"] }, { before: noRoon });
+  assert.deepEqual(await offered(page), ["qobuz", "spotify"]);
+  assert.deepEqual(await ticked(page), []);
+  await page.click("[data-app=qobuz]");
+  await page.click("[data-app=spotify]");
+  assert.deepEqual(await ticked(page), ["qobuz", "spotify"]);
+  assert.deepEqual(await offered(await app.open(house)), ["qobuz", "tidal", "spotify", "roon"]);
+});
+
+test("a choice is not forgotten because the server did not answer", async () => {
+  const page = await app.open({ ...house, answer: (_, u) => u.pathname === "/api/settings" ? { json: {}, status: 500 } : undefined },
+    { before: () => localStorage.setItem("sharecard.preferredService", "tidal,qobuz") });
+  assert.deepEqual(await offered(page), ["roon"]);
+  assert.equal(await page.evaluate(() => localStorage.getItem("sharecard.preferredService")), "tidal,qobuz");
+});
+
+test("the review a record came from is linked under its publisher's name", async () => {
+  const page = await app.open(house);
   await openRecord(page);
   await page.waitForSelector("text=Wikipedia");
   const chips = await page.$$eval("#links .links-review", (/** @type {HTMLAnchorElement[]} */ all) =>
     all.map((a) => [a.textContent, a.href]));
-  assert.deepEqual(chips, [["NME review", "https://www.nme.com/r"],
-    ["Wikipedia", "https://en.wikipedia.org/x"], ["AllMusic", "https://www.allmusic.com/x"]]);
+  assert.deepEqual(chips, [["NME review", "https://www.nme.com/r"], ["Wikipedia", "https://en.wikipedia.org/x"]]);
 });
 
 test("going back does not look again, and Refresh does without leaving", async () => {

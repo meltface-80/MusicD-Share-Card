@@ -117,9 +117,10 @@ class NewMusic(
     fun screen(focus: Focus = Focus.NONE, limit: Int = WANTED, have: Int = ALL): Screen {
         val heard = history.recent()
         val key = screenKey(heard, focus, limit)
-        val screen = cache.peek(key) ?: fillingOf(key, isFollowUp = have in 1 until ALL) { mine ->
+        val filling = fillingOf(key, isFollowUp = have in 1 until ALL) { mine ->
             fill(mine, key, limit, look(focus, heard))
-        }.after(have, PATIENCE_MS)
+        }
+        val screen = filling.after(have, PATIENCE_MS)
         onScreen += screen.picks.map { it.key }
         return screen
     }
@@ -131,13 +132,17 @@ class NewMusic(
         return Look(focus, heard, day, turn, synchronized(seen) { seen.toSet() })
     }
 
-    /** The one that is going on, or a new one. Only who has a part of one is told how it ended. */
+    /**
+     * The remembered one, the one that is going on, or a new one. Only who has a part of one is
+     * told how it ended. All under one lock: a finished one goes from [fillings] to [cache], and
+     * whoever looked in between would find it in neither and have everybody asked again.
+     */
     private fun fillingOf(key: String, isFollowUp: Boolean, fill: (Filling) -> Unit): Filling =
         synchronized(fillings) {
-            fillings[key]?.takeIf { isFollowUp || !it.isOver } ?: Filling().also { mine ->
+            cache.peek(key)?.let(::Filling) ?: fillings[key]?.takeIf { isFollowUp || !it.isOver } ?: Filling().also {
                 fillings.values.removeAll(Filling::isOver)
-                fillings[key] = mine
-                thread(isDaemon = true, name = "discover") { fill(mine) }
+                fillings[key] = it
+                thread(isDaemon = true, name = "discover") { fill(it) }
             }
         }
 

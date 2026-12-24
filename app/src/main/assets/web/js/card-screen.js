@@ -144,8 +144,6 @@ async function paint(build, extras) {
     review: trimReview(extras.bio),
     reviewSource: extras.bioSource,
     genre: extras.genre,
-    score: extras.score,
-    bestNewMusic: extras.isBestNewMusic,
     service: playing.service || ""
   });
   const img = document.createElement("img");

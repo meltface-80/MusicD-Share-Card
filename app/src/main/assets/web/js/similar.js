@@ -13,8 +13,6 @@ import { queueOnTap } from "./queue.js";
  * @property {string} url
  * @property {string} [album]
  * @property {string} [year]
- * @property {string} [review]
- * @property {string} [reviewName]
  * @property {string} [queue] where a tap adds it when the room has no queue of its own
  */
 
@@ -53,18 +51,14 @@ function draw(acts) {
   label.textContent = "Similar to this record";
   simEl.replaceChildren(label);
   const chips = acts.map((act) => /** @type {[Act, HTMLAnchorElement]} */ (
-    [act, link(act.url, actLabel(act), "sim-main")]));
+    [act, link(act.url, actLabel(act), "")]));
   for (const [act, chip] of chips) {
     const into = state.queue.zone ? state.queue : { zone: act.queue || "" };
     if (into.zone && act.album) {
       chip.classList.add("sim-queue");
       queueOnTap(chip, { ...into, album: act.album, artist: act.name }, () => chip.classList.add("sim-queued"));
     }
-    const row = document.createElement("div");
-    row.className = "sim-row";
-    row.appendChild(chip);
-    if (act.review && act.reviewName) row.appendChild(link(act.review, act.reviewName, "sim-review"));
-    simEl.appendChild(row);
+    simEl.appendChild(chip);
   }
   simEl.classList.remove("hidden");
   return chips;

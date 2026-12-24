@@ -1,7 +1,6 @@
 package com.musicd.sharecard.discover
 
 import com.musicd.sharecard.library.AttemptLog
-import com.musicd.sharecard.library.atOnce
 import com.musicd.sharecard.meta.TtlCache
 import okhttp3.OkHttpClient
 
@@ -13,9 +12,9 @@ import okhttp3.OkHttpClient
  * item is never read at all: the writing belongs to its publisher, and the safest
  * way not to republish it is not to hold it.
  *
- * Only feeds whose headlines follow a fixed [Companion.Shape] are used. Elsewhere
+ * Only a feed whose headlines follow the one fixed shape [split] reads is used. Elsewhere
  * a headline is prose, and guessing a record out of it would put the wrong sleeve
- * under somebody's review. The shapes are documented, not seen on the wire.
+ * under somebody's review. The shape is documented, not seen on the wire.
  */
 class Editorial(
     http: OkHttpClient,
@@ -39,16 +38,13 @@ class Editorial(
     /** In memory only: this is a window of recent reviews and must stay fresh. */
     private val cache = TtlCache<String, List<Reviewed>>(TTL_MS, 2)
 
-    fun recent(): List<Reviewed> = cache.get("all") { read() }
+    fun recent(): List<Reviewed> = cache.get("all") { FEEDS.flatMap(::read) }
 
     /** Makes the next look a fresh one, for Refresh. */
     fun forget() = cache.clear()
 
     /** The last few feed reads, for /api/debug. */
     fun attempts(): List<String> = notes.all()
-
-    private fun read(): List<Reviewed> =
-        atOnce(FEEDS.map { feed -> { read(feed) } }).flatMap { it.getOrDefault(emptyList()) }
 
     private fun read(feed: Feed): List<Reviewed> {
         val xml = fetch.text(feed.url)
@@ -66,31 +62,13 @@ class Editorial(
         /** How long a read of the feeds stays true. They publish hourly at most. */
         const val TTL_MS = 60L * 60_000L
 
-        /** How a publisher writes a review's headline: declared, never guessed. */
-        enum class Shape {
-            /** "Artist: Album", Pitchfork's. */
-            COLON,
-
-            /** "Artist - 'Album' review: something", NME's. */
-            QUOTED
-        }
-
         /**
          * One album-review feed. A link without [mustContain] is not a review:
          * publishers put news items and lists in these feeds too.
          */
-        data class Feed(val name: String, val url: String, val shape: Shape, val mustContain: String)
+        data class Feed(val name: String, val url: String, val mustContain: String)
 
-        val FEEDS = listOf(
-            Feed(
-                "Pitchfork", "https://pitchfork.com/feed/feed-album-reviews/rss",
-                Shape.COLON, "/reviews/albums/"
-            ),
-            Feed(
-                "NME", "https://www.nme.com/reviews/album/feed",
-                Shape.QUOTED, "/reviews/"
-            )
-        )
+        val FEEDS = listOf(Feed("NME", "https://www.nme.com/reviews/album/feed", "/reviews/"))
 
         /** The records in one feed. An item that names none is skipped. */
         internal fun parse(xml: String, feed: Feed): List<Reviewed> =
@@ -100,31 +78,16 @@ class Editorial(
             val link = tag(item, LINK)?.substringBefore('?')?.substringBefore('#') ?: return null
             if (!link.contains(feed.mustContain)) return null
             val title = tag(item, TITLE) ?: return null
-            val (artist, album) = split(title, feed.shape) ?: return null
+            val (artist, album) = split(title) ?: return null
             return Reviewed(artist, album, imageIn(item), feed.name, link)
         }
 
-        /** The artist and the album in a headline, or null when it names no record. */
-        internal fun split(title: String, shape: Shape): Pair<String, String>? {
-            val clean = title.trim()
-            if (clean.isEmpty()) return null
-            return when (shape) {
-                Shape.COLON -> splitAtColon(clean)
-                Shape.QUOTED -> splitAtQuote(clean)
-            }
-        }
-
-        /** At the first colon: an album often has one of its own, an artist hardly ever. */
-        private fun splitAtColon(title: String): Pair<String, String>? {
-            val at = title.indexOf(':')
-            if (at <= 0 || at >= title.length - 1) return null
-            val artist = title.substring(0, at).trim()
-            val album = title.substring(at + 1).trim()
-            return if (artist.isEmpty() || album.isEmpty()) null else artist to album
-        }
-
-        /** The album is what is quoted; the artist is what precedes the dash before it. */
-        private fun splitAtQuote(title: String): Pair<String, String>? {
+        /**
+         * The artist and the album in a headline, or null when it names no record. It is written
+         * "Artist - 'Album' review: something": the album is what is quoted, and the artist is
+         * what precedes the dash before it.
+         */
+        internal fun split(title: String): Pair<String, String>? {
             val quoted = QUOTED.find(title) ?: return null
             val album = quoted.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.trim() ?: return null
             val before = title.substring(0, quoted.range.first)

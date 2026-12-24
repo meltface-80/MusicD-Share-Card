@@ -1,7 +1,6 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.api.CardApi
-import com.musicd.sharecard.meta.Reviews
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.Sources
@@ -67,7 +66,7 @@ class SettingsApiTest {
     @Test
     fun `every streaming service is listed and off`() {
         val services = api().get("/api/settings").json.getJSONArray("services")
-        assertTrue(services.length() >= 7)
+        assertEquals(3, services.length())
         for (i in 0 until services.length()) {
             assertFalse(
                 services.getJSONObject(i).getString("id") + " should start switched off",
@@ -180,10 +179,7 @@ class SettingsApiTest {
     @Test
     fun `a switched-off service loses its link`() {
         val api = api(
-            Settings(
-                enabledZones = setOf(kitchenId),
-                enabledServices = setOf("qobuz", "spotify", "apple", "amazon", "deezer", "bandcamp")
-            )
+            Settings(enabledZones = setOf(kitchenId), enabledServices = setOf("qobuz", "spotify"))
         )
         val links = api.get("/api/extras", spiderland).json.getJSONArray("links")
         val ids = (0 until links.length()).map { links.getJSONObject(it).getString("service") }
@@ -203,71 +199,20 @@ class SettingsApiTest {
 
     // ---------------------------------------------------------- the reviews
 
-    /** The names in the reading row under Spiderland. */
-    private fun readingRow(api: CardApi): List<String> {
-        val reading = api.get("/api/extras", spiderland).json.getJSONArray("reading")
-        return (0 until reading.length()).map { reading.getJSONObject(it).getString("name") }
-    }
-
     @Test
-    fun `the reviews screen lists both kinds with their own defaults`() {
+    fun `there is one switch, for the words about the album`() {
         val reviews = api().get("/api/settings").json.getJSONArray("reviews")
-        val byId = (0 until reviews.length()).associate {
-            val r = reviews.getJSONObject(it)
-            r.getString("id") to r
-        }
-        assertTrue("the album sources start on", byId.getValue("wikipedia").getBoolean("enabled"))
-        assertTrue(byId.getValue("pitchfork").getBoolean("enabled"))
-        assertTrue(byId.getValue("allmusic").getBoolean("enabled"))
-        assertFalse(byId.getValue("wikipedia-artist").getBoolean("enabled"))
-        assertFalse(byId.getValue("allmusic-artist").getBoolean("enabled"))
-        // The page groups on this.
-        assertEquals("album", byId.getValue("wikipedia").getString("kind"))
-        assertEquals("artist", byId.getValue("wikipedia-artist").getString("kind"))
+        assertEquals(1, reviews.length())
+        assertTrue("it starts on", reviews.getJSONObject(0).getBoolean("enabled"))
+
+        val answer = api().post("/api/settings", """{"reviews":{"albums":false}}""", ON_DEVICE).json
+        assertFalse(answer.getJSONArray("reviews").getJSONObject(0).getBoolean("enabled"))
+        assertFalse(store.read().albumReviews)
     }
 
     @Test
-    fun `switching a review source off is remembered without disturbing the rest`() {
+    fun `a review source this version has never heard of changes nothing`() {
         api().post("/api/settings", """{"reviews":{"pitchfork":false}}""", ON_DEVICE)
-        assertFalse(store.read().reviewEnabled("pitchfork"))
-        assertTrue("switching a score off must not take the blurb with it",
-            store.read().reviewEnabled("wikipedia"))
-    }
-
-    @Test
-    fun `a review source this version has never heard of is refused`() {
-        api().post("/api/settings", """{"reviews":{"not-a-source":true}}""", ON_DEVICE)
-        assertFalse(store.read().enabledReviews.orEmpty().contains("not-a-source"))
-    }
-
-    @Test
-    fun `switching AllMusic on puts a chip in the reading row`() {
-        val names = readingRow(api(Settings(enabledZones = setOf(kitchenId))))
-        assertTrue("AllMusic is on by default and should be offered: $names",
-            names.any { it == "AllMusic" })
-        assertFalse(names.any { it.startsWith("AllMusic: ") })
-        assertFalse(names.any { it.startsWith("Wikipedia: ") })
-    }
-
-    @Test
-    fun `switching the artist sources on adds them and nothing else`() {
-        val settings = Settings(enabledZones = setOf(kitchenId)).withReview("allmusic-artist", true)
-        val names = readingRow(api(settings))
-        assertTrue("the artist chip says it is the artist one: $names",
-            names.any { it == "AllMusic artist" })
-        // Every chip is one size, and a long credit would not fit in it.
-        assertTrue("a chip label is carrying the record's artist: $names",
-            names.none { it.contains("Slint") })
-    }
-
-    @Test
-    fun `switching every review source off leaves the reading row empty`() {
-        var settings = Settings(enabledZones = setOf(kitchenId))
-        for (id in Reviews.IDS) settings = settings.withReview(id, false)
-        val answer = api(settings).get("/api/extras", spiderland).json
-        assertEquals(0, answer.getJSONArray("reading").length())
-        // And the words that would have gone on the card are gone with them.
-        assertTrue(answer.isNull("bio"))
-        assertTrue(answer.isNull("score"))
+        assertEquals(Settings(), store.read())
     }
 }

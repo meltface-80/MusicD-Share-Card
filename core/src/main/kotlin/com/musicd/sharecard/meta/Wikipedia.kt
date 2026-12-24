@@ -4,7 +4,7 @@ import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 
-/** What Wikipedia says about a record, and about the act that made it. */
+/** What Wikipedia says about a record. */
 internal class Wikipedia(
     private val host: JsonHost,
     private val base: String,
@@ -35,23 +35,6 @@ internal class Wikipedia(
             }
         }
         note("no article matched \"$title\" in ${pages.joinToString()}")
-        return null
-    }
-
-    /** [albumTitle] leads the search, because it tells two acts of one name apart. */
-    fun artist(artist: String, albumTitle: String): Metadata.Bio? {
-        if (artist.isBlank()) return null
-        val queries = listOfNotNull(
-            "$artist $albumTitle album".takeIf { albumTitle.isNotBlank() },
-            "$artist band musician"
-        )
-        for (query in queries) {
-            for (page in search(query)) {
-                // A stranger's biography is worse than none.
-                if (!Normalize.namesOverlap(page, artist)) continue
-                return bio(page, summary(page) ?: continue)
-            }
-        }
         return null
     }
 

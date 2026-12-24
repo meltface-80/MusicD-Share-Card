@@ -23,26 +23,30 @@ object StreamingLinks {
     /** One service, ready for the page to draw. */
     data class Link(val service: String, val name: String, val url: String)
 
-    /** One service with no record in mind, for the settings screen to list. */
-    data class Service(val service: String, val name: String)
+    /** One service with no record in mind, and what Android calls its [app]. */
+    data class Service(val service: String, val name: String, val app: String)
+
+    const val QOBUZ = "qobuz"
+    const val TIDAL = "tidal"
+    const val SPOTIFY = "spotify"
+
+    /** What Android calls the Spotify app. */
+    const val SPOTIFY_APP = "com.spotify.music"
 
     /**
      * Every service this app knows, in the order the page shows them. A service added
      * here needs its link in [forAlbum] as well; a test holds the two together.
+     * [ServicesHere] says which of them this phone has.
      */
-    private val NAMES = linkedMapOf(
-        "qobuz" to "Qobuz",
-        "tidal" to "TIDAL",
-        "spotify" to "Spotify",
-        "apple" to "Apple Music",
-        "amazon" to "Amazon Music",
-        "deezer" to "Deezer",
-        "bandcamp" to "Bandcamp"
+    private val ALL = listOf(
+        Service(QOBUZ, "Qobuz", QobuzAlbum.APP_PACKAGE),
+        Service(TIDAL, "TIDAL", "com.aspiro.tidal"),
+        Service(SPOTIFY, "Spotify", SPOTIFY_APP)
     )
 
-    fun services(): List<Service> = NAMES.map { (id, name) -> Service(id, name) }
+    fun services(): List<Service> = ALL
 
-    private fun named(id: String, url: String) = Link(id, NAMES.getValue(id), url)
+    private fun named(id: String, url: String) = Link(id, ALL.first { it.service == id }.name, url)
 
     /**
      * A link for every service, or none when there is nothing worth searching for.
@@ -50,11 +54,9 @@ object StreamingLinks {
      * The shapes of the links are tested; which app answers which has not been tried on
      * a phone for all of them. Where there is a choice:
      *
-     *  - Spotify, Amazon Music and Deezer take the query as part of the path.
-     *  - Apple Music has no country in it, because Apple adds the visitor's own.
+     *  - Spotify takes the query as part of the path.
      *  - TIDAL's apps claim /search. If one ever opens on its home screen instead,
      *    noapp=true is TIDAL's own way to ask for the browser.
-     *  - Bandcamp's item_type=a keeps the results to albums.
      */
     fun forAlbum(
         artist: String?,
@@ -63,13 +65,9 @@ object StreamingLinks {
     ): List<Link> {
         val query = searchQuery(artist, album) ?: return emptyList()
         return listOf(
-            named("qobuz", QOBUZ + storefront(locale) + "/search/?q=" + query),
-            named("tidal", "https://tidal.com/search?q=$query"),
-            named("spotify", "https://open.spotify.com/search/$query"),
-            named("apple", "https://music.apple.com/search?term=$query"),
-            named("amazon", "https://music.amazon.com/search/$query"),
-            named("deezer", "https://www.deezer.com/search/$query"),
-            named("bandcamp", "https://bandcamp.com/search?q=$query&item_type=a")
+            named(QOBUZ, QOBUZ_SHOP + storefront(locale) + "/search/?q=" + query),
+            named(TIDAL, "https://tidal.com/search?q=$query"),
+            named(SPOTIFY, "https://open.spotify.com/search/$query")
         )
     }
 
@@ -78,7 +76,7 @@ object StreamingLinks {
      * storefront. It is www and not open.qobuz.com, whose every link the app takes
      * although it has no screen for a search.
      */
-    private const val QOBUZ = "https://www.qobuz.com/"
+    private const val QOBUZ_SHOP = "https://www.qobuz.com/"
 
     /**
      * The Qobuz storefront for a device set to [locale]: the one for its country and

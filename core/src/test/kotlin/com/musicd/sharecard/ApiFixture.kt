@@ -11,8 +11,8 @@ import com.musicd.sharecard.lms.LmsQueue
 import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Metadata
-import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
+import com.musicd.sharecard.meta.ServicesHere
 import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.meta.Updater
 import com.musicd.sharecard.meta.metadataHttpClient
@@ -50,13 +50,14 @@ internal fun cardApi(
     events: EventLog? = null,
     spotify: Spotify? = null,
     metadata: Metadata? = null,
-    newMusic: NewMusic? = null
+    newMusic: NewMusic? = null,
+    installed: (String) -> Boolean = { true }
 ): CardApi {
     val http = metadataHttpClient()
     return CardApi(
-        sources, metadata ?: Metadata(http, "test", shelf), Pitchfork(http, "test", store = shelf), ArtProxy(http),
-        assets, "1.0.0",
-        hostNotes = hostNotes, pin = pin, updater = updater, qobuz = qobuz,
+        sources, metadata ?: Metadata(http, "test", shelf), ArtProxy(http), assets, "1.0.0",
+        hostNotes = hostNotes, pin = pin, updater = updater,
+        services = ServicesHere(installed), qobuz = qobuz,
         alike = alike, settingsStore = settings, roonBrowse = roonBrowse,
         lmsQueue = lmsQueue, events = events, spotify = spotify, newMusic = newMusic
     )

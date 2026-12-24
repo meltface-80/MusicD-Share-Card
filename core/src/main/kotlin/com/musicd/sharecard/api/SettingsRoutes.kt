@@ -4,8 +4,7 @@ import com.musicd.sharecard.Log
 import com.musicd.sharecard.bool
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
-import com.musicd.sharecard.meta.Reviews
-import com.musicd.sharecard.meta.StreamingLinks
+import com.musicd.sharecard.meta.ServicesHere
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
 import com.musicd.sharecard.source.Sources
@@ -16,6 +15,7 @@ import org.json.JSONObject
 internal class SettingsRoutes(
     private val store: SettingsStore,
     private val sources: Sources,
+    private val services: ServicesHere,
     private val pin: () -> String,
     private val access: Access,
     private val version: String
@@ -34,18 +34,14 @@ internal class SettingsRoutes(
     fun write(request: Request): Response {
         val body = Json.body(request)
         var settings = store.read()
-        body.optJSONObject("services")?.let { services ->
-            for (id in services.keys()) settings = settings.withService(id, services.bool(id))
+        body.optJSONObject("services")?.let { changed ->
+            for (id in changed.keys()) settings = settings.withService(id, changed.bool(id))
         }
         body.optJSONObject("zones")?.let { zones ->
             for (id in zones.keys()) settings = settings.withZone(id, zones.bool(id))
         }
         body.optJSONObject("reviews")?.let { reviews ->
-            for (id in reviews.keys()) {
-                // Only names this version knows, or the file would hold a source
-                // that nothing can draw or switch off again.
-                if (id in Reviews.IDS) settings = settings.withReview(id, reviews.bool(id))
-            }
+            if (reviews.has(ALBUMS)) settings = settings.copy(albumReviews = reviews.bool(ALBUMS))
         }
         store.write(settings)
         Log.i(API_TAG, "settings changed: $body")
@@ -79,7 +75,7 @@ internal class SettingsRoutes(
     }
 
     private fun services(settings: Settings) = JSONArray(
-        StreamingLinks.services().map {
+        services.all().map {
             JSONObject()
                 .put("id", it.service)
                 .put("name", it.name)
@@ -101,14 +97,11 @@ internal class SettingsRoutes(
         )
     }
 
-    private fun reviews(settings: Settings) = JSONArray(
-        Reviews.ALL.map {
-            JSONObject()
-                .put("id", it.id)
-                .put("name", it.name)
-                // The page groups on this: about the record, or about the artist.
-                .put("kind", it.kind.name.lowercase())
-                .put("enabled", settings.reviewEnabled(it.id))
-        }
+    private fun reviews(settings: Settings) = JSONArray().put(
+        JSONObject().put("id", ALBUMS).put("name", "Wikipedia").put("enabled", settings.albumReviews)
     )
+
+    private companion object {
+        const val ALBUMS = "albums"
+    }
 }

@@ -18,8 +18,8 @@ import com.musicd.sharecard.lms.LmsSource
 import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Metadata
-import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
+import com.musicd.sharecard.meta.ServicesHere
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.Updater
 import com.musicd.sharecard.meta.metadataHttpClient
@@ -76,7 +76,9 @@ class ShareCardApp(
     events: EventLog? = null,
     spotifyStore: SpotifyStore = SpotifyStore.inMemory(),
     /** Tells when this phone's music moves to another song. */
-    songWatch: SongWatch = SongWatch.NONE
+    songWatch: SongWatch = SongWatch.NONE,
+    /** Whether Android has an app, by its package name. */
+    isInstalled: (String) -> Boolean = { false }
 ) {
 
     /** Where an update is downloaded to, and how it is handed to Android. */
@@ -138,17 +140,19 @@ class ShareCardApp(
 
     private val spotify = Spotify(metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch)
 
+    private val services = ServicesHere(isInstalled)
+
     private val api = CardApi(
         sources = sources,
         metadata = metadata,
-        pitchfork = Pitchfork(metaHttp, agent, Pitchfork.HOST, cacheStore),
         // Told which players exist, so a picture is fetched only from one of them.
         art = ArtProxy(metaHttp) { sources.artHosts() },
         assets = assets,
         version = version,
-        hostNotes = hostNotes,
+        hostNotes = { hostNotes() + services.notes() },
         pin = pin,
         updater = updater,
+        services = services,
         qobuz = QobuzAlbum(metaHttp, agent, cacheStore),
         similar = similar,
         alike = alike,

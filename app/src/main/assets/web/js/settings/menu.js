@@ -18,7 +18,7 @@ export function showSettings() {
     menuRow("settings-services", "Services", "Which streaming links appear under the card"),
     menuRow("settings-app", "Music apps", "The one or two apps Discover opens a record in"),
     menuRow("settings-spotify", "Spotify", "Add records to the end of what it is playing"),
-    menuRow("settings-reviews", "Reviews", "Album reviews and scores"),
+    menuRow("settings-reviews", "Album reviews", "The few lines about the album on its card"),
     menuRow("settings-zones", "Zones", "Which rooms this app may show"),
     menuRow("settings-updates", "Updates", "Check for a new version and install it here"),
     menuRow("settings-diagnostics", "Diagnostics", "What this app found, and its log as a file"),

@@ -102,6 +102,10 @@ class ShareBridge(
         false
     }
 
+    /** Whether there is a Roon app here for [openRoon] to open. */
+    @JavascriptInterface
+    fun hasRoon(): Boolean = RoonApp.PACKAGES.any(activity::hasApp)
+
     /**
      * Opens whichever Roon app is installed with the record's name ready to paste,
      * because Roon has no links to a record. False when neither is installed.

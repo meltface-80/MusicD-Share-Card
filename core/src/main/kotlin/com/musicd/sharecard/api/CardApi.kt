@@ -13,8 +13,8 @@ import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.lms.LmsQueue
 import com.musicd.sharecard.log.EventLog
 import com.musicd.sharecard.meta.Metadata
-import com.musicd.sharecard.meta.Pitchfork
 import com.musicd.sharecard.meta.QobuzAlbum
+import com.musicd.sharecard.meta.ServicesHere
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.Updater
 import com.musicd.sharecard.roon.RoonBrowse
@@ -39,7 +39,6 @@ internal typealias Route = (Request) -> Response
 class CardApi(
     private val sources: Sources,
     private val metadata: Metadata,
-    private val pitchfork: Pitchfork,
     private val art: ArtProxy,
     assets: Assets,
     private val version: String,
@@ -48,6 +47,8 @@ class CardApi(
     pin: () -> String = { "" },
     /** Null where this host cannot install an APK. */
     private val updater: Updater? = null,
+    /** The music apps on this phone. */
+    services: ServicesHere = ServicesHere { false },
     qobuz: QobuzAlbum? = null,
     /** Null where suggestions are switched off. */
     private val similar: Similar? = null,
@@ -72,9 +73,9 @@ class CardApi(
     private val access = Access(pin)
     private val queue = QueueRoutes(roonBrowse, lmsQueue, spotify, access)
     private val card = CardRoutes(sources, settingsStore, queue, history, access)
-    private val lookups = LookupRoutes(metadata, pitchfork, qobuz, alike, settingsStore, queue)
+    private val lookups = LookupRoutes(metadata, qobuz, alike, settingsStore, services, queue)
     private val discover = DiscoverRoutes(newMusic)
-    private val settings = SettingsRoutes(settingsStore, sources, pin, access, version)
+    private val settings = SettingsRoutes(settingsStore, sources, services, pin, access, version)
     private val account = SpotifyRoutes(spotify, access)
     private val update = UpdateRoutes(updater, version, access)
     private val pictures = ArtRoute(art)
@@ -156,7 +157,7 @@ class CardApi(
     private fun diagnostics() = Diagnostics(
         sources,
         hostNotes = hostNotes,
-        reviewNotes = { metadata.attempts() + pitchfork.attempts().map { "pitchfork: $it" } },
+        reviewNotes = { metadata.attempts() },
         similarNotes = { similar?.attempts().orEmpty() + alike?.attempts().orEmpty() },
         artNotes = art::attempts,
         queueNotes = {

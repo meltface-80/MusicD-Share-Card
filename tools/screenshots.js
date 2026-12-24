@@ -66,14 +66,10 @@ const ROOMS = [
 
 /** @param {string} id @param {string} name @param {boolean} enabled @param {object} [more] */
 const choice = (id, name, enabled, more) => ({ id, name, enabled, ...more });
-const ON = ["qobuz", "tidal", "spotify", "bandcamp"];
+const ON = ["qobuz", "tidal", "spotify"];
 const SETTINGS = {
   services: SERVICES.map(([id, name]) => choice(id, name, ON.includes(id))),
-  reviews: [
-    choice("wikipedia", "Wikipedia", true, { kind: "album" }), choice("pitchfork", "Pitchfork", true, { kind: "album" }),
-    choice("allmusic", "AllMusic", true, { kind: "album" }), choice("wikipediaArtist", "Wikipedia", false, { kind: "artist" }),
-    choice("allmusicArtist", "AllMusic", false, { kind: "artist" })
-  ],
+  reviews: [choice("albums", "Wikipedia", true)],
   zones: [...ROOMS.map((r) => choice(r.uid, r.name, true, { source: r.source })),
     choice("sonos:1", "Living room", false, { source: "Sonos" }),
     choice("android:this", "This device", true, { source: "Android" })]
@@ -92,17 +88,16 @@ const [album, artist] = RECORDS[0];
 /** [why it is there, the day it came out where that is this month] */
 const WHY = [
   ["Because you played The Night Ferries", "2026-12-11"], ["Similar to Tin Parade"], ["Dream Pop, 2003"],
-  ["New in Slowcore", "2026-12-04"], ["Reviewed by Pitchfork", "2026-12-18"], ["Similar to Osk"],
+  ["New in Slowcore", "2026-12-04"], ["New in Shoegaze", "2026-12-18"], ["Similar to Osk"],
   ["Slowcore, 2024"], ["New in Dream Pop", "2026-12-18"], ["Reviewed by NME", "2026-12-11"]
 ];
 const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.45" },
+  setup: { version: "1.0.46" },
   extras: {
-    release: "1994-10-17", genre: "Alt. & Indie", score: 8.7, isBestNewMusic: true,
-    reviewUrl: "https://pitchfork.com/x", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
+    release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
       "in a boathouse, with the tide audible under most of its songs, and is named after the last thing the " +
       "band saw on the way home each night."
@@ -116,8 +111,7 @@ const house = {
       "/api/spotify": { json: { connected: true, onDevice: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
       "/api/similar": { json: { acts: [1, 2, 7].map((n) =>
-        ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/",
-          review: "https://www.allmusic.com/x", reviewName: "AllMusic" })) } },
+        ({ album: RECORDS[n][0], name: RECORDS[n][1], year: RECORDS[n][2], url: "https://x.example/" })) } },
       "/api/genres": { json: { genres: genres(), decades: [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] } },
       "/api/new": { json: { picks: RECORDS.map((r, n) =>
         ({ album: r[0], artist: r[1], released: WHY[n][1] ?? r[2], why: WHY[n][0], art: art(n) })) } }
@@ -153,8 +147,8 @@ async function setting(row, ready, name = row) {
 await page.waitForSelector(".room-grid");
 await shot("rooms", "#stage");
 await page.click(".room >> nth=0");
-await page.waitForSelector(".sim-row");
-await page.waitForFunction(() => document.querySelectorAll("#links a").length > 5);
+await page.waitForSelector("#similar a");
+await page.waitForFunction(() => document.querySelectorAll("#links a").length > 3);
 await shot("app", "#similar");
 const card = await page.$eval("#stage > img", async (/** @type {HTMLImageElement} */ img) => {
   const canvas = document.createElement("canvas");

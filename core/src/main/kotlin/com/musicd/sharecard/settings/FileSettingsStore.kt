@@ -48,9 +48,7 @@ open class FileSettingsStore(private val file: File) : SettingsStore {
                 enabledZones = strings(json.optJSONArray("enabledZones")),
                 // No key at all means nobody has chosen, which is not the same
                 // as an empty choice.
-                enabledReviews =
-                    if (!json.has("enabledReviews") || json.isNull("enabledReviews")) null
-                    else strings(json.optJSONArray("enabledReviews"))
+                albumReviews = json.optJSONArray(REVIEWS)?.let { WIKIPEDIA in strings(it) } ?: true
             )
         }
     } catch (t: Throwable) {
@@ -73,14 +71,14 @@ open class FileSettingsStore(private val file: File) : SettingsStore {
     private fun encode(settings: Settings) = JSONObject()
         .put("enabledServices", JSONArray(settings.enabledServices.toList()))
         .put("enabledZones", JSONArray(settings.enabledZones.toList()))
-        .apply {
-            // Written only once something is chosen, so that no key keeps
-            // meaning the defaults.
-            settings.enabledReviews?.let { put("enabledReviews", JSONArray(it.toList())) }
-        }
+        .put(REVIEWS, JSONArray(if (settings.albumReviews) listOf(WIKIPEDIA) else emptyList<String>()))
         .toString()
 
     private companion object {
         const val TAG = "Settings"
+
+        /** A list, because it is one in the files already on people's phones. */
+        const val REVIEWS = "enabledReviews"
+        const val WIKIPEDIA = "wikipedia"
     }
 }

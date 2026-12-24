@@ -20,13 +20,11 @@ class StreamingLinksTest {
     @Test
     fun `every service is offered, in one order, for one record`() {
         assertEquals(
-            listOf("qobuz", "tidal", "spotify", "apple", "amazon", "deezer", "bandcamp"),
+            listOf("qobuz", "tidal", "spotify"),
             StreamingLinks.forAlbum("TOOL", "Ænima").map { it.service }
         )
         assertEquals(
-            listOf(
-                "Qobuz", "TIDAL", "Spotify", "Apple Music", "Amazon Music", "Deezer", "Bandcamp"
-            ),
+            listOf("Qobuz", "TIDAL", "Spotify"),
             StreamingLinks.forAlbum("TOOL", "Ænima").map { it.name }
         )
     }
@@ -103,10 +101,6 @@ class StreamingLinksTest {
         assertEquals("https://www.qobuz.com/gb-en/search/?q=$q", links["qobuz"])
         assertEquals("https://tidal.com/search?q=$q", links["tidal"])
         assertEquals("https://open.spotify.com/search/$q", links["spotify"])
-        assertEquals("https://music.apple.com/search?term=$q", links["apple"])
-        assertEquals("https://music.amazon.com/search/$q", links["amazon"])
-        assertEquals("https://www.deezer.com/search/$q", links["deezer"])
-        assertEquals("https://bandcamp.com/search?q=$q&item_type=a", links["bandcamp"])
     }
 
     @Test
