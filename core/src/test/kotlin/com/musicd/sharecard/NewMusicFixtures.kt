@@ -4,6 +4,7 @@ import com.musicd.sharecard.discover.Editorial
 import com.musicd.sharecard.discover.NewMusic
 import com.musicd.sharecard.discover.PlayHistory
 import okhttp3.OkHttpClient
+import org.json.JSONObject
 
 /**
  * Answers of ListenBrainz and Deezer for the Discover tests, with the fields the real
@@ -71,12 +72,14 @@ internal object NewMusicFixtures {
         history: PlayHistory,
         answers: Map<String, String>,
         press: Editorial? = null,
-        asked: MutableList<String>? = null
+        asked: MutableList<String>? = null,
+        musicBrainz: ((String) -> JSONObject?)? = null
     ) = NewMusic(
         http = OkHttpClient(),
         userAgent = "test",
         history = history,
         editorial = press,
+        musicBrainz = musicBrainz,
         fetchText = { url ->
             asked?.add(url)
             answerFor(url, answers)

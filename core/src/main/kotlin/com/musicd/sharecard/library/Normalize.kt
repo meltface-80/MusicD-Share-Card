@@ -12,6 +12,7 @@ object Normalize {
 
     private val COMBINING = Regex("[\\u0300-\\u036f]")
     private val NON_ALNUM = Regex("[^a-z0-9]+")
+    private val NO_LETTER = Regex("[^\\p{Ll}\\p{Lo}\\p{Nd}]+")
     private val LEADING_ARTICLE = Regex("^(the|a|an) ")
 
     /**
@@ -30,7 +31,12 @@ object Normalize {
      */
     private val HASH_NUMBER = Regex("#(\\d)")
 
-    /** Lower case, no accents, and everything but letters and digits as single spaces. */
+    /**
+     * Lower case, no accents, and everything but letters and digits as single spaces.
+     *
+     * A name with nothing of the Latin alphabet in it keeps its own letters. Folded to
+     * nothing, every record in Greek or Japanese would be the same one.
+     */
     fun text(s: String?): String {
         if (s.isNullOrEmpty()) return ""
         val expanded = buildString {
@@ -38,9 +44,9 @@ object Normalize {
         }
         val spelled = HASH_NUMBER.replace(expanded) { "number " + it.groupValues[1] }
         val folded = Normalizer.normalize(spelled, Normalizer.Form.NFKD)
-        return COMBINING.replace(folded, "")
-            .replace(NON_ALNUM, " ")
-            .trim()
+        val plain = COMBINING.replace(folded, "")
+        return plain.replace(NON_ALNUM, " ").trim()
+            .ifEmpty { plain.replace(NO_LETTER, " ").trim() }
     }
 
     /** Without a leading article. For matching only; what is shown keeps it. */

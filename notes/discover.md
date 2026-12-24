@@ -14,6 +14,25 @@ has just reviewed, and what is new this week.
 - Seen: `editorial/0/releases` on Deezer answered an empty list. Replacing it with a chart
   would answer a different question, and that is the owner's to choose.
 
+## Focus
+
+- `Genres` is the only table of genres and styles. The page is sent it by `/api/genres` and
+  has no list of its own. A tag that is no style in the table goes by its words, the narrow
+  genre before the broad one, so the order of `GENRE_WORDS` matters.
+- `Focus.admits` and `choices.js` hold the same rule on purpose: a style without a choice of
+  its own goes with its genre. The page needs it to draw a tap, the server to keep a record.
+- Seen: MusicBrainz's release-group search answers many records in one request, with their
+  tags in the rows, so a screen costs one request and not one each. New records are often
+  untagged, and then the act's own tags are asked for, again all at once.
+- Seen: every genre chosen at once makes a query of some two hundred tags, and is answered.
+- Seen: MusicBrainz answers 503 to a made-up client name whatever it is asked, and now and
+  then to the app. That is no answer, not an empty one: the screen is not remembered, and
+  says that something could not be looked up.
+- An unknown genre is let through when only things to leave out were chosen, and not when
+  something was asked for.
+- The focus and the bookmarks are in the page's storage, like the choice of music app. There
+  is no route that writes them.
+
 ## The press
 
 - A headline is read for an artist and an album and then thrown away. A feed's

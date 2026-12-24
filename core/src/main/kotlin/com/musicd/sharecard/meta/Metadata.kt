@@ -50,9 +50,9 @@ class Metadata(
     private val mbNote = { line: String -> notes.note("musicbrainz: $line") }
     private val wikiNote = { line: String -> notes.note("wikipedia: $line") }
 
-    internal val musicBrainz = MusicBrainz(
-        JsonHost(http, userAgent, musicBrainzBase, MB_INTERVAL_MS, MB_TRIES, mbNote), mbNote
-    )
+    private val musicBrainzHost =
+        JsonHost(http, userAgent, musicBrainzBase, MB_INTERVAL_MS, MB_TRIES, mbNote)
+    internal val musicBrainz = MusicBrainz(musicBrainzHost, mbNote)
     private val wikipedia = Wikipedia(
         JsonHost(http, userAgent, wikipediaBase, WIKI_INTERVAL_MS, note = wikiNote), wikipediaBase, wikiNote
     )
@@ -105,6 +105,12 @@ class Metadata(
         val key = keyOf(title, Normalize.primaryArtist(credit)) ?: return AlbumExtras()
         return cache.peek(key)
     }
+
+    /**
+     * MusicBrainz's answer to any question, null when it has none. Discover asks through
+     * here, so that between them they keep to the one request a second it allows.
+     */
+    fun askMusicBrainz(path: String): JSONObject? = musicBrainzHost.get(path)
 
     /** The last few lookups and how each ended, for the diagnostics. */
     fun attempts(): List<String> = notes.all()

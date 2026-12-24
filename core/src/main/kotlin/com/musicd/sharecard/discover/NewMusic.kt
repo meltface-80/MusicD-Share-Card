@@ -1,11 +1,13 @@
 package com.musicd.sharecard.discover
 
+import com.musicd.sharecard.genre.Focus
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.meta.CacheStore
 import com.musicd.sharecard.meta.Similar
 import com.musicd.sharecard.meta.TtlCache
 import okhttp3.OkHttpClient
+import org.json.JSONObject
 import java.time.LocalDate
 
 /**
@@ -22,6 +24,9 @@ import java.time.LocalDate
  *     with no history is not an empty screen. It has been seen to answer with
  *     nothing at all, so this is a hope rather than a guarantee.
  *
+ * With a [Focus] each of those is kept to the genres asked for, and MusicBrainz is
+ * searched for more of them.
+ *
  * Only albums are shown, and only names, sleeves and links: nobody's writing.
  */
 class NewMusic(
@@ -32,6 +37,8 @@ class NewMusic(
     private val editorial: Editorial? = null,
     /** Finds acts like the ones played. Null leaves the played acts alone. */
     private val similar: Similar? = null,
+    /** MusicBrainz's answer to a path. Null leaves records without a genre. */
+    musicBrainz: ((String) -> JSONObject?)? = null,
     /** Where sleeves are kept across a restart. */
     store: CacheStore = CacheStore.NONE,
     /** For the tests: an answer without a request, and a fixed date. */
@@ -62,25 +69,34 @@ class NewMusic(
         val readAtName: String? = null
     )
 
+    /** What Discover shows. [whole] is false when a genre could not be asked about. */
+    data class Screen(val picks: List<Pick>, val whole: Boolean = true)
+
     private val notes = AttemptLog(MAX_NOTES, TAG)
     private val fetch = NotedFetch(http, userAgent, fetchText, notes::note)
     private val sleeves = Sleeves(store, fetch::text, notes::note)
+    private val genres = musicBrainz?.let { GenreLookup(it, store, notes::note) }
 
     /** The finished screen, in memory only: it is a this-week question. */
-    private val cache = TtlCache<String, List<Pick>>(SCREEN_TTL_MS, 4)
+    private val cache = TtlCache<String, Screen>(SCREEN_TTL_MS, SCREENS)
 
     /**
      * The screen, remembered. The key is the acts that have been played, so playing
      * something new rebuilds it at once rather than when the hour is up.
      */
-    fun picks(limit: Int = WANTED): List<Pick> {
+    fun screen(focus: Focus = Focus.NONE, limit: Int = WANTED): Screen {
         val heard = history.recent()
-        return cache.get(screenKey(heard, limit)) { compute(heard, limit) }.take(limit)
+        val key = screenKey(heard, focus, limit)
+        cache.peek(key)?.let { return it }
+        val look = Look(focus)
+        // A host that did not answer has not said there is nothing in a genre.
+        return Screen(compute(heard, look, limit), look.answered).also { if (it.whole) cache.put(key, it) }
     }
 
-    /** What [picks] would answer without going near the network. */
-    fun cachedPicks(limit: Int = WANTED): List<Pick>? =
-        cache.peek(screenKey(history.recent(), limit))?.take(limit)
+    /** One filling of the screen, and whether every genre asked about was answered. */
+    private class Look(val focus: Focus) {
+        var answered = true
+    }
 
     /** Makes the next look a fresh one, for Refresh. The sleeves are kept. */
     fun forget() {
@@ -91,25 +107,40 @@ class NewMusic(
     /** The last few lookups, for /api/debug. */
     fun attempts(): List<String> = notes.all()
 
-    private fun screenKey(heard: List<PlayHistory.Heard>, limit: Int): String =
-        limit.toString() + "/" + heard.joinToString(",") { Normalize.text(it.artist) }
+    private fun screenKey(heard: List<PlayHistory.Heard>, focus: Focus, limit: Int): String =
+        limit.toString() + "/" + focus.key + "/" + heard.joinToString(",") { Normalize.text(it.artist) }
 
     // ---------------------------------------------------------- the ladder
 
-    private fun compute(heard: List<PlayHistory.Heard>, limit: Int): List<Pick> {
+    private fun compute(heard: List<PlayHistory.Heard>, look: Look, limit: Int): List<Pick> {
         val out = LinkedHashMap<String, Pick>()
-        for (pick in fromListenBrainz(heard)) out.putIfAbsent(keyOf(pick), pick)
+        for (pick in inFocus(fromListenBrainz(heard), look)) out.putIfAbsent(keyOf(pick), pick)
         notes.note("listenbrainz -> ${out.size} album(s) by acts you have heard")
 
         if (out.size < limit) {
-            val added = fill(out, fromEditorial(), limit)
+            val added = fill(out, inFocus(fromEditorial(), look), limit)
             notes.note("editorial -> $added reviewed lately")
         }
+        for (days in GENRE_WINDOWS) {
+            if (out.size >= limit) break
+            val shown = out.values.map { Normalize.text(it.artist) }.toSet()
+            fill(out, fromGenres(look, days).filter { Normalize.text(it.artist) !in shown }, limit)
+        }
         if (out.size < limit) {
-            val added = fill(out, fromDeezer(), limit)
+            val added = fill(out, inFocus(fromDeezer(), look), limit)
             notes.note("deezer -> $added new this week")
         }
-        return sleeves.on(out.values.toList())
+        return sleeves.on(out.values.take(limit))
+    }
+
+    /** The [picks] whose genre the focus lets in. */
+    private fun inFocus(picks: List<Pick>, look: Look): List<Pick> {
+        val focus = look.focus
+        if (focus.isEmpty || picks.isEmpty()) return picks
+        val known = genres?.of(picks.map { it.artist to it.album }).orEmpty()
+        if (picks.any { keyOf(it) !in known }) look.answered = false
+        return picks.filter { focus.admits(known[keyOf(it)].orEmpty()) }
+            .also { notes.note("focus ${focus.key} -> ${it.size} of ${picks.size} kept") }
     }
 
     /** Adds [picks] until there are [limit], and answers how many were new. */
@@ -133,6 +164,24 @@ class NewMusic(
             ?: run { notes.note("listenbrainz: no answer"); return emptyList() }
         val seeds = seedsFrom(heard)
         return albumsOf("listenbrainz") { refused -> FreshReleases.parse(body, seeds, refused) }
+    }
+
+    /** New albums of the genres asked for, whoever made them. */
+    private fun fromGenres(look: Look, days: Long): List<Pick> {
+        val focus = look.focus
+        val lookup = genres ?: return emptyList()
+        if (focus.with.isEmpty()) return emptyList()
+        val now = LocalDate.parse(today())
+        return runCatching { lookup.newAlbums(focus, now.minusDays(days).toString(), now.toString()) }
+            .onFailure {
+                look.answered = false
+                notes.note("genre search: no answer (${it.message})")
+            }
+            .getOrDefault(emptyList())
+            .map {
+                val why = "New in ${focus.nameFor(it.tags)}"
+                Pick(it.artist, it.album, it.released, art = null, why = why, heard = false)
+            }
     }
 
     private fun fromDeezer(): List<Pick> {
@@ -202,7 +251,13 @@ class NewMusic(
 
     companion object {
         private const val TAG = "NewMusic"
-        private const val MAX_NOTES = 12
+        private const val MAX_NOTES = 20
+
+        /** How many screens are remembered, so that going between bookmarks is quick. */
+        private const val SCREENS = 12
+
+        /** How far back a genre is searched: the second only when the first is not enough. */
+        private val GENRE_WINDOWS = listOf(60L, 180L)
         private const val LISTENBRAINZ = "https://api.listenbrainz.org"
 
         /** How many sleeves the screen holds: three columns, four rows. */

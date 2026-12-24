@@ -71,6 +71,14 @@ class NamesOverlapTest {
     }
 
     @Test
+    fun `a name in another alphabet is itself and no other`() {
+        assertTrue(Normalize.namesOverlap("Δρόνια", "δρόνια"))
+        assertTrue(Normalize.namesOverlap("ファンタズマ", "ファンタズマ"))
+        assertFalse(Normalize.namesOverlap("δρόνια", "ファンタズマ"))
+        assertEquals("only the Latin part, where there is one", "borrius1", Normalize.text("ボリウスBORRIUS¹"))
+    }
+
+    @Test
     fun `nothing overlaps nothing`() {
         assertFalse(Normalize.namesOverlap("", "Slint"))
         assertFalse(Normalize.namesOverlap("Slint", ""))

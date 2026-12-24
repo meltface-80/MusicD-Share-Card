@@ -6,6 +6,7 @@
 import { linksEl } from "./dom.js";
 import { state } from "./state.js";
 import { canOpenRoon } from "./shell.js";
+import { recall, remember } from "./storage.js";
 
 const SERVICE_KEY = "sharecard.preferredService";
 const ROON_KEY = "sharecard.discoverInRoon";
@@ -15,34 +16,6 @@ const DEFAULT_SERVICE = "qobuz";
 
 /** How long a chip is held to choose its service. */
 const HOLD_MS = 500;
-
-/**
- * For a private window, where storage throws: the choice then lasts as long as
- * the page does.
- * @type {Record<string, string>}
- */
-const held = {};
-
-/** @param {string} key */
-function recall(key) {
-  if (key in held) return held[key];
-  try {
-    return localStorage.getItem(key) || "";
-  } catch {
-    return "";
-  }
-}
-
-/** @param {string} key @param {string} value */
-function remember(key, value) {
-  held[key] = value;
-  try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {
-    // Kept in `held` for this visit.
-  }
-}
 
 /** The service a suggestion links to. */
 export function preferredService() {

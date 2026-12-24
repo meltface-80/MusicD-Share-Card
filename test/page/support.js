@@ -70,6 +70,12 @@ function extras(house, u) {
   };
 }
 
+export const GENRES = [
+  { key: "alt", title: "Alt. & Indie", styles: ["Emo", "Post-Punk", "Shoegaze"] },
+  { key: "jazz", title: "Jazz", styles: ["Bebop", "Hard Bop"] },
+  { key: "metal", title: "Metal", styles: ["Black Metal", "Doom Metal"] }
+];
+
 /** @type {Record<string, (house: House, u: URL) => any>} */
 const ANSWERS = {
   "/api/now-playing": (house, u) => u.searchParams.get("here")
@@ -90,6 +96,7 @@ const ANSWERS = {
     services: SERVICES.map(([id, name]) => ({ id, name, enabled: (house.on || []).includes(id) }))
   }),
   "/api/new": () => ({ picks: PICKS }),
+  "/api/genres": () => ({ genres: GENRES }),
   "/api/update/status": () => ({ onDevice: true, current: "1.0.99", available: false,
     latest: null, blocked: null, phase: { name: "idle", error: null } }),
   "/api/update/check": () => ({ onDevice: true, current: "1.0.99", available: false,

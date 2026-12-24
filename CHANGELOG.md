@@ -3,6 +3,20 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.33
+
+- Discover can be narrowed to the genres you want. Press **Focus** at the top of it
+  and tap a genre once to have it, again to leave it out, and once more to clear it.
+- Each genre opens to its styles, and you can choose as many as you like. Switching a
+  genre off switches off everything under it. Switching a style off leaves its genre on.
+- With genres chosen, Discover also looks for new albums of those kinds by anybody, so
+  a style you have not played yet still fills the screen.
+- A focus can be bookmarked. Bookmarks sit beside Focus as buttons: tap one to use it,
+  and tap it again to go back to everything. They are kept on the device you made them on.
+- When a genre could not be looked up, Discover says so instead of looking empty.
+- New records with Greek, Japanese or other titles not in Latin letters are no longer
+  taken for one another, and their sleeves are found.
+
 ## 1.0.32
 
 - Copy replaces Share in the app. It puts the card on the clipboard as a picture,

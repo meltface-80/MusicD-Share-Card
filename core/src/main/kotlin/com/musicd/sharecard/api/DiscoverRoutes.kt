@@ -3,6 +3,8 @@ package com.musicd.sharecard.api
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.api.Json.putOrNull
 import com.musicd.sharecard.discover.NewMusic
+import com.musicd.sharecard.genre.Focus
+import com.musicd.sharecard.genre.Genres
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import org.json.JSONArray
@@ -12,7 +14,8 @@ import org.json.JSONObject
 internal class DiscoverRoutes(private val newMusic: NewMusic?) {
 
     /**
-     * New records, and why each one is on the screen.
+     * New records, and why each one is on the screen. `with` and `without` name the genres
+     * and styles it is narrowed to.
      *
      * Facts and links only. Nothing anybody wrote about a record comes back
      * through here, just the address of where they published it.
@@ -20,14 +23,15 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
     fun newMusicRoute(request: Request): Response {
         val engine = newMusic ?: return Json.obj(JSONObject().put("picks", JSONArray()))
         if (request.param("refresh") == "1") engine.forget()
-        val picks = runCatching { engine.picks() }
+        val focus = Focus.parse(request.param("with"), request.param("without"))
+        val screen = runCatching { engine.screen(focus) }
             .onFailure { Log.w(API_TAG, "could not find new music: ${it.message}") }
-            .getOrDefault(emptyList())
+            .getOrDefault(NewMusic.Screen(emptyList(), whole = false))
         return Json.obj(
             JSONObject().put(
                 "picks",
                 JSONArray(
-                    picks.map {
+                    screen.picks.map {
                         JSONObject()
                             .put("artist", it.artist)
                             .put("album", it.album)
@@ -39,7 +43,23 @@ internal class DiscoverRoutes(private val newMusic: NewMusic?) {
                             .putOrNull("readAtName", it.readAtName)
                     }
                 )
+            ).putOrNull("notice", if (screen.whole) null else NOT_WHOLE)
+        )
+    }
+
+    /** The genres there are to choose from, each with its styles. */
+    fun genresRoute(): Response = Json.obj(
+        JSONObject().put(
+            "genres",
+            JSONArray(
+                Genres.ALL.map {
+                    JSONObject().put("key", it.key).put("title", it.title).put("styles", JSONArray(it.styles))
+                }
             )
         )
+    )
+
+    private companion object {
+        const val NOT_WHOLE = "Some of this could not be looked up. Press refresh to try again."
     }
 }

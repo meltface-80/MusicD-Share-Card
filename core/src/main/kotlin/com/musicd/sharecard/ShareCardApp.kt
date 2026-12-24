@@ -120,10 +120,11 @@ class ShareCardApp(
     /** Shared with Discover, so an act looked up for one is already known to the other. */
     private val similar = Similar(metaHttp, agent, store = cacheStore)
     private val editorial = Editorial(metaHttp, agent)
+    private val metadata = Metadata(metaHttp, agent, cacheStore)
 
     private val api = CardApi(
         sources = sources,
-        metadata = Metadata(metaHttp, agent, cacheStore),
+        metadata = metadata,
         pitchfork = Pitchfork(metaHttp, agent, Pitchfork.HOST, cacheStore),
         // Told which players exist, so a picture is fetched only from one of them.
         art = ArtProxy(metaHttp) { sources.artHosts() },
@@ -140,7 +141,10 @@ class ShareCardApp(
         lmsQueue = LmsQueue(lmsClient) { lms.serverBase() },
         deviceAudio = deviceAudio,
         history = history,
-        newMusic = NewMusic(metaHttp, agent, history, editorial, similar = similar, store = cacheStore),
+        newMusic = NewMusic(
+            metaHttp, agent, history, editorial,
+            similar = similar, musicBrainz = metadata::askMusicBrainz, store = cacheStore
+        ),
         editorial = editorial,
         events = events
     )
