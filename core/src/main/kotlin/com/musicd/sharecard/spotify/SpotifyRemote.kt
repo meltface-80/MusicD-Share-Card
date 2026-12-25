@@ -4,7 +4,6 @@ import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.meta.urlEncode
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Play, pause, skip, another device, and an album from its start.
@@ -70,11 +69,6 @@ internal class SpotifyRemote(
         data class Where(val devices: List<Device>) : Outcome
     }
 
-    private val commands = AtomicInteger()
-
-    /** How many commands there have been: what was heard before the last one may no longer be so. */
-    val given: Int get() = commands.get()
-
     private val notes = AttemptLog(MAX_NOTES, "Spotify")
 
     fun attempts(): List<String> = notes.all()
@@ -86,6 +80,7 @@ internal class SpotifyRemote(
      */
     fun look(heard: String = "", playing: Boolean? = null): Moment {
         val isBehind = { on: OnDevice -> !isSameSong(heard, on.track) || playing != null && playing != on.playing }
+        player.known()?.takeUnless { it.on?.let(isBehind) == true }?.let { return it }
         var now = player.ask()
         var looks = 1
         while (now.on?.let(isBehind) == true && looks++ < LOOKS) {
@@ -200,7 +195,7 @@ internal class SpotifyRemote(
             notes.note("$what: refused. ${e.why}")
             throw e
         } finally {
-            commands.incrementAndGet()
+            player.commanded()
         }
         notes.note(what)
     }

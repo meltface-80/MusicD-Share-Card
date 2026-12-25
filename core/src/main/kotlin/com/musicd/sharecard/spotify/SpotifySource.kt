@@ -29,10 +29,8 @@ internal class SpotifySource(
     @Volatile
     private var devices: List<Device> = emptyList()
 
-    /** One answer is about every room, and they are all asked about at the same moment. */
-    private class Heard(val at: Long, val commands: Int, val on: OnDevice?)
-
-    private var heard: Heard? = null
+    /** When Spotify last did not say what it plays. The other rooms are not asked about after that. */
+    private var failedAt: Long? = null
 
     private val notes = AttemptLog(MAX_NOTES, "Spotify")
 
@@ -65,16 +63,14 @@ internal class SpotifySource(
 
     @Synchronized
     private fun playing(): OnDevice? {
-        val commands = spotify.remote.given
-        heard?.takeIf { clock() - it.at < SAME_MOMENT_MS && it.commands == commands }?.let { return it.on }
-        val on = try {
-            spotify.player.now()
+        if (failedAt?.let { clock() - it < SAME_MOMENT_MS } == true) return null
+        return try {
+            spotify.player.recent().on
         } catch (e: SpotifyRefused) {
             notes.note("what is playing is not known: ${e.why}")
+            failedAt = clock()
             null
         }
-        heard = Heard(clock(), commands, on)
-        return on
     }
 
     override fun diagnostics(): List<String> {

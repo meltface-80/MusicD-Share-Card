@@ -21,16 +21,22 @@ class Spotify(
     libraryDir: File? = null,
     accounts: String = "https://accounts.spotify.com",
     api: String = "https://api.spotify.com/v1",
-    pause: (Long) -> Unit = Thread::sleep
+    pause: (Long) -> Unit = Thread::sleep,
+    clock: () -> Long = System::currentTimeMillis
 ) {
 
     private val signIn = SpotifySignIn(http, store, returnTo, accounts)
-    private val web = SpotifyApi(http, signIn, api)
+    private val traffic = SpotifyTraffic(clock)
+    private val web = SpotifyApi(http, signIn, api, traffic = traffic, pause = pause)
 
     /** For the card, which does not wait long for anybody. */
-    private val quick =
-        SpotifyApi(http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0)
-    internal val player = SpotifyPlayer(quick)
+    private val quick = SpotifyApi(
+        http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0, traffic
+    )
+    internal val player = SpotifyPlayer(quick, clock)
+
+    /** When the page looks without anybody having pressed anything. */
+    internal val ownLooks = OwnLooks(traffic, clock)
 
     internal val library = Library(SpotifyLibrary(web, quick, signIn), libraryGenres, libraryDir, pause = pause)
 
@@ -106,7 +112,8 @@ class Spotify(
         ?: throw SpotifyRefused("Spotify does not have \"$album\" by $artist.")
 
     internal fun attempts(): List<String> =
-        queue.attempts() + upNext.attempts() + remote.attempts() + library.attempts()
+        queue.attempts() + upNext.attempts() + remote.attempts() + library.attempts() +
+            traffic.report() + ownLooks.report()
 
     private companion object {
         const val CARD_S = 4L

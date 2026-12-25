@@ -26,7 +26,7 @@ class SpotifySourceTest {
     private val account = fake.account(FakeSpotify.signedIn())
     private val remembered = MemoryStore()
 
-    private var now = 1_000_000L
+    private var now by fake::now
     private var wanted = true
 
     private fun source() = SpotifySource(account, KnownAddresses(remembered, "Spotify"), { now }) { wanted }
@@ -178,6 +178,16 @@ class SpotifySourceTest {
         assertNull(source.nowPlaying(R7))
         assertTrue("it sat the wait out", System.nanoTime() - from < 3_000_000_000)
         assertEquals("and it is not asked again and again", 1, questions().size)
+    }
+
+    @Test
+    fun `one room that got no answer is enough for all of them`() {
+        fake.instead = { asked -> FakeSpotify.refuses(500).takeIf { "/player" in asked } }
+        for (room in listOf("Kitchen", R7)) assertNull(source.nowPlaying(room))
+        assertEquals(1, questions().size)
+        now += 2_000
+        source.nowPlaying(R7)
+        assertEquals("the next look is another one", 2, questions().size)
     }
 
     // ------------------------------------------------------------ the app

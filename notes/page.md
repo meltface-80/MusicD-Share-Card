@@ -26,8 +26,9 @@ queue, and the library with the bar.
 - Now playing is for whoever can steer Spotify. For anybody else the first screen is the card, as it
   was: a player without buttons is a card with less on it.
 - `now/on.js` is the one place that knows what is on. The screen, the bar and the card read it.
-- The clock runs in the page from the second Spotify told, and asks nobody. It stands at the end of a
-  song that nobody tells the next of.
+- The clock runs in the page from the second Spotify told, and asks nobody. When it is through, the
+  server has said when to look (`nextMs`), and `now/again.js` does so.
+- `now/seen.js` alone knows whether the page can be seen. Behind another app only this phone is asked.
 - An answer that was asked for before a press is let go, or the button jumps back. What only it
   would have said is asked for again.
 - A card stays when the music stops: it is a picture of what was playing.
@@ -66,7 +67,8 @@ queue, and the library with the bar.
   page that has just opened; after that the picker is right.
 - An error is written after a redraw, because drawing clears that line.
 - The PIN is kept while the page is open: a redraw empties its field.
-- The page is loaded once. It does not ask again when somebody comes back to it.
+- The page is loaded once. When somebody comes back it asks what is on, for the bar and Now playing. A
+  card stays: it is a picture of what was playing.
 - A settings screen that needs nothing from the network does not ask for rooms, which can
   take ten seconds.
 - What the diagnostics report, the page has to draw. `PageContractTest` checks both ways.

@@ -274,8 +274,16 @@ internal class FakeSpotify {
         genres: GenreLookup = GenreLookup({ null }), dir: File? = null
     ) = Spotify(
         OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, genres, dir, accounts, api,
-        pause = { waits++ }
+        pause = {
+            waits++
+            now += it
+        },
+        clock = { now }
     )
+
+    /** The time by its account's clock. */
+    @Volatile
+    var now = 1_800_000_000_000L
 
     /** How often it was left alone for a moment before it was asked again. */
     @Volatile

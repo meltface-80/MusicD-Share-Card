@@ -16,6 +16,10 @@ class PageContractTest {
     private val page = SourceText.code(SourceText.page())
     private val api = SourceText.code(SourceText.core("api"))
 
+    private companion object {
+        const val NOW = "app/src/main/assets/web/js/now"
+    }
+
     /** The names put into JSON by [code]. */
     private fun keysIn(code: String): Set<String> =
         Regex("""put(?:OrNull)?\s*\(\s*"([a-zA-Z]+)"""").findAll(code).map { it.groupValues[1] }.toSet()
@@ -95,16 +99,31 @@ class PageContractTest {
     }
 
     /**
-     * Coming back to the app is not a request for another record, and a timer
-     * would question the speakers all day.
+     * A card is a picture of what was playing, and stays until somebody asks for another. One file knows
+     * whether the page can be seen, and one looks by itself: at what the bar shows, when the server says.
      */
     @Test
     fun `nothing redraws the card by itself`() {
-        for (event in listOf("visibilitychange", "pageshow", "pagehide", "resume", "focus")) {
+        for (event in listOf("pageshow", "pagehide", "resume", "focus")) {
             assertFalse("the page listens for $event", page.contains("\"$event\""))
         }
-        assertFalse(page.contains("document.hidden"))
+        for (sight in listOf("visibilitychange", "document.hidden")) {
+            assertEquals("$sight is one file's", 1, page.split(sight).size - 1)
+            assertTrue(SourceText.read("$NOW/seen.js").contains(sight))
+        }
+        val again = SourceText.code(SourceText.read("$NOW/again.js"))
+        assertFalse("the card is asked for", Regex("""\b(load|again)\(""").containsMatchIn(again))
+        assertTrue("the server says when", again.contains("nextMs"))
         assertFalse(Regex("""set(Interval|Timeout)\([^)]*\bload\(""").containsMatchIn(page))
+    }
+
+    /** A beat goes on for ever, and would ask all day. The one there is moves the line of dashes. */
+    @Test
+    fun `nobody is asked on a fixed beat`() {
+        assertEquals(1, page.split("setInterval(").size - 1)
+        val meter = SourceText.code(SourceText.read("$NOW/meter.js"))
+        assertTrue(meter.contains("setInterval("))
+        assertFalse(meter.contains("getJson"))
     }
 
     @Test

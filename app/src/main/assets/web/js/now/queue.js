@@ -9,6 +9,7 @@ import { arrange } from "./arrange.js";
 import { askControls } from "./ask.js";
 import { inWords, on } from "./on.js";
 import { goTo } from "./press.js";
+import { isSeen } from "./seen.js";
 import { heading, row } from "./song-row.js";
 
 /**
@@ -40,7 +41,7 @@ export function queueList(mine) {
     const now = row({ title, artist, art: on.playing.art, lengthMs: on.controls.lengthMs });
     now.classList.add("on");
     current.replaceChildren(heading("Now playing"), now);
-    if (song() === after || on.isAsking || on.isPressing || isArranging) return;
+    if (song() === after || on.isAsking || on.isPressing || isArranging || !isSeen()) return;
     after = song();
     ask();
   };

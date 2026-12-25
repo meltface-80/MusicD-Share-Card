@@ -108,8 +108,10 @@ real page on port 8748, without a phone.
 * **A credential never leaves the process**, by a route or in the log: the PIN, Roon's token
   and the sign-in to Spotify. `Secrets` keeps them out of the log. The PIN is shown on the
   device itself and nowhere else.
-* **Never poll.** The app looks when somebody opens it or presses Refresh. Coming back to
-  it is not a request.
+* **Never poll.** The app looks when somebody opens it, comes back to it or presses Refresh, and
+  when the song Spotify told of is over. Never on a fixed beat, and never out of sight.
+* **Spotify's limits hold.** Every request goes through `SpotifyApi`, which sends nothing before the
+  time Spotify gave. What nobody pressed goes through `OwnLooks` as well, sixty times an hour at most.
 * **Remembering may never break the thing remembered.** A full disk, a refused upload or an
   unreadable file ends as "not remembered", never as a failed card or a red build.
 * **A wrong answer is worse than none.** The wrong record's words, sleeve, date or queue

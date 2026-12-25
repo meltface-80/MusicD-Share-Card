@@ -10,6 +10,7 @@ import com.musicd.sharecard.meta.StreamingLinks
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.source.plainlyNamed
 import com.musicd.sharecard.spotify.Device
+import com.musicd.sharecard.spotify.Moment
 import com.musicd.sharecard.spotify.OnDevice
 import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyRefused
@@ -39,26 +40,54 @@ internal class PlayerRoutes(
      * `heard` is the song this phone has just told of, and `playing` whether it said that it plays.
      *
      * With nothing active there is still something to resume, if the record came from Spotify.
+     *
+     * `itself` says that nobody has pressed anything. Then the answer may be that it was not looked,
+     * and where Spotify went on to another record that one comes with it, or a new round would begin.
      */
     fun read(request: Request): Response {
-        val remote = spotify?.takeIf { it.connected && access.mayConfigure(request) }?.remote ?: return hidden()
+        val account = spotify?.takeIf { it.connected && access.mayConfigure(request) } ?: return hidden()
+        val isItself = request.param("itself") == "1"
+        val wait = if (isItself && account.player.known() == null) account.ownLooks.begin() else 0
+        if (wait > 0) return unseen(wait)
         val now = try {
-            remote.look(request.param("heard").orEmpty(), request.param("playing")?.let { it == "1" })
+            account.remote.look(request.param("heard").orEmpty(), request.param("playing")?.let { it == "1" })
         } catch (e: SpotifyRefused) {
             Log.i(API_TAG, "no buttons for Spotify: ${e.why}")
-            return hidden()
+            return if (isItself) unseen(account.ownLooks.nextAfterNothing()) else hidden()
         }
         val card = Named(request.param("album").orEmpty(), request.param("artist").orEmpty())
         val isIts = if (now.device == null) request.param("service") == StreamingLinks.SPOTIFY else isOn(now.on, card)
-        if (!isIts) return hidden()
+        if (!isIts) return if (isItself) instead(request, account, now) else hidden()
         val uri = now.on?.albumUri.orEmpty()
-        return Json.obj(
-            buttons(now.device, now.on).put("uri", uri)
-                .put("saved", (if (uri.isEmpty()) null else spotify.library.has(uri)) ?: JSONObject.NULL)
-        )
+        val answer = buttons(now.device, now.on).put("uri", uri)
+        // The page knows whether that one is saved.
+        if (!isItself || uri != request.param("uri")) answer.putSaved(account, uri)
+        return Json.obj(answer)
     }
 
     private fun hidden(): Response = Json.obj(JSONObject().put("shown", false))
+
+    /** Everything stays as it is, and the page may look again after [nextMs]. */
+    private fun unseen(nextMs: Long?): Response =
+        Json.obj(JSONObject().put("looked", false).put("nextMs", nextMs ?: JSONObject.NULL))
+
+    /**
+     * The record that Spotify went on to, where the page was about Spotify's last one. Not what this
+     * phone plays itself, and nothing about a room that somebody chose and Spotify does not play in.
+     */
+    private fun instead(request: Request, account: Spotify, now: Moment): Response {
+        val on = now.on?.takeIf { it.album.isNotEmpty() && request.param("heard").isNullOrEmpty() } ?: return hidden()
+        val playing = on.asPlaying().plainlyNamed()
+        val room = request.param("zone").orEmpty()
+        if (room.isNotEmpty() && room != playing.zoneId) return hidden()
+        return Json.obj(
+            buttons(now.device, on).put("uri", on.albumUri).putSaved(account, on.albumUri)
+                .put("card", cards.about(playing, access.isLoopback(request.remoteAddress), playing.zoneId))
+        )
+    }
+
+    private fun JSONObject.putSaved(account: Spotify, uri: String): JSONObject =
+        put("saved", (if (uri.isEmpty()) null else account.library.has(uri)) ?: JSONObject.NULL)
 
     /** What the music can be sent to. Somebody's own devices, so not for the whole house. */
     fun devices(request: Request): Response = access.guard(request) {
@@ -145,6 +174,8 @@ internal class PlayerRoutes(
             .put("track", on?.track.orEmpty())
             .put("atMs", on?.atMs ?: 0)
             .put("lengthMs", on?.lengthMs ?: 0)
+            // When to look again without being asked to.
+            .put("nextMs", spotify?.ownLooks?.nextMs(on) ?: JSONObject.NULL)
             .put("shuffle", on?.shuffled == true)
             .put("repeat", on?.repeat ?: "off")
             .put("volume", device?.volume ?: JSONObject.NULL)
