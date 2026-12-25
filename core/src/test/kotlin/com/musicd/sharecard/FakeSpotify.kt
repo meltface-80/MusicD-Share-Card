@@ -188,7 +188,8 @@ internal class FakeSpotify {
                 "previous" -> skip(-1)
                 "play" -> {
                     val album = said.str("context_uri").substringAfterLast(':')
-                    if (album.isEmpty()) player?.put("is_playing", true) else plays(album, 1, 0)
+                    val place = said.optJSONObject("offset")?.optInt("position") ?: 0
+                    if (album.isEmpty()) player?.put("is_playing", true) else plays(album, place + 1, 0)
                 }
                 else -> {
                     if (player == null) plays(checkNotNull(last), 3)
@@ -244,19 +245,19 @@ internal class FakeSpotify {
     }
 
     /** The song as the list of what is to come has it. */
-    fun coming(id: String, number: Int): JSONObject = track(id, number).put("duration_ms", LENGTH_MS)
-        .put("artists", acts("A Guest")).put("album", record(id))
+    fun coming(id: String, number: Int): JSONObject =
+        track(id, number).put("artists", acts("A Guest")).put("album", record(id))
 
     private fun track(id: String, number: Int) = JSONObject().put("uri", "spotify:track:$id-$number")
         .put("name", "$id $number").put("disc_number", 1).put("track_number", number)
+        .put("duration_ms", LENGTH_MS).put("artists", acts(albums[id]?.second.orEmpty()))
 
     /** Song [number] of an album is on, [atMs] into its five minutes, played [from] something. */
     fun plays(id: String, number: Int, atMs: Long = 60_000, from: String? = "spotify:album:$id") {
         player = JSONObject().put("is_playing", true).put("shuffle_state", false).put("progress_ms", atMs)
             .put("context", if (from == null) JSONObject.NULL else JSONObject().put("uri", from))
             .put(
-                "item", track(id, number).put("duration_ms", LENGTH_MS).put("type", "track")
-                    .put("artists", acts("A Guest")).put("album", record(id))
+                "item", coming(id, number).put("type", "track")
             )
     }
 

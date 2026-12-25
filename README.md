@@ -344,8 +344,9 @@ music ends with the last of them. The screen says so before you change anything.
 With Spotify connected there is a **Library** in the foot row on the phone. It has the albums you
 saved and your playlists.
 
-- **Tap an album** to play it now, add it to the end of the one that is on, or read about it.
-- **Tap a playlist** to play it, or to open it in Spotify.
+- **Tap an album** to play it now, add it to the end of the one that is on, or read about it. Its
+  tracks are listed there: tap one to play the album from that one on.
+- **Tap a playlist** for the same, or to open it in Spotify.
 - **Search** by any part of a name. Accents and dots do not matter: *rem* finds R.E.M.
 - **Focus** keeps the albums to some genres, styles or decades, or to what you saved lately. It says
   how many you have of each.

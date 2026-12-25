@@ -49,8 +49,11 @@ class Spotify(
     private val lineUp = SpotifyLineUp(web, store, System::currentTimeMillis)
     private val queue = SpotifyQueue(web, albums, store, waiting, lineUp, ::listen)
 
+    /** The songs of whatever can be played. */
+    internal val lists = SpotifyLists(web, albums)
+
     /** The songs that are to come, and changing them. */
-    internal val upNext = SpotifyUpNext(web, player, SpotifyLists(web, albums), remote, waiting, lineUp)
+    internal val upNext = SpotifyUpNext(web, player, lists, remote, waiting, lineUp)
     private val lastSong = LastSong(songs, waiting, ::later, queue::songStarted)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { r ->

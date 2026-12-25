@@ -111,11 +111,12 @@ internal class PlayerRoutes(
         answer(request, spotify.remote.moveTo(id).also(::follow), body)
     }
 
+    /** `at` is the place of the song to begin with, in the album or playlist. */
     fun start(request: Request): Response = with(request) { spotify, body ->
         val record = named(body)
         if (record.album.isEmpty()) return@with Json.error(400, "No album named.")
         val uri = LibraryRoutes.addressIn(body) ?: spotify.addressOf(record.album, record.artist)
-        val outcome = spotify.remote.start(uri, body.strOrNull("device"))
+        val outcome = spotify.remote.start(uri, body.strOrNull("device"), maxOf(0, body.optInt("at")))
         answer(request, outcome.also(::follow), record)
     }
 
@@ -172,6 +173,7 @@ internal class PlayerRoutes(
             .put("playing", on?.playing == true)
             .put("device", device?.name.orEmpty())
             .put("track", on?.track.orEmpty())
+            .put("song", on?.song.orEmpty())
             .put("atMs", on?.atMs ?: 0)
             .put("lengthMs", on?.lengthMs ?: 0)
             // When to look again without being asked to.

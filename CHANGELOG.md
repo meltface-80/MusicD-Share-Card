@@ -3,6 +3,15 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.55
+
+- **An album lists its tracks.** Tap an album in the library, on Home or on Discover, and its songs are
+  under the buttons, with how long each is and who else plays on it. Playlists have theirs too.
+- **Tap a track** and the album plays from that one on. The track that is on is lit.
+- Spotify does not tell apps which songs are in the playlists it makes itself. Then the screen says so.
+- **Play now** on the album that is already on shows the first song straight away, and no longer the one
+  it left.
+
 ## 1.0.54
 
 - **The app keeps up by itself.** It looks at what is on when you come back to it, and when a song is

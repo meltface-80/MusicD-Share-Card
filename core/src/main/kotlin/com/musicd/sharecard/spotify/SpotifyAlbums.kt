@@ -1,13 +1,23 @@
 package com.musicd.sharecard.spotify
 
+import com.musicd.sharecard.bool
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.meta.urlEncode
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
 
-/** One song, by every address Spotify may give it, and by its place on its record. */
-internal data class Song(val uris: Set<String>, val disc: Int, val number: Int) {
+/** One song, by every address Spotify may give it, by its place on its record, and as it is read out. */
+internal data class Song(
+    val uris: Set<String>,
+    val disc: Int,
+    val number: Int,
+    val title: String = "",
+    val artist: String = "",
+    val lengthMs: Long = 0,
+    /** Spotify lists some that it does not play in this country. */
+    val canPlay: Boolean = true
+) {
 
     val uri: String get() = uris.first()
 
@@ -16,7 +26,10 @@ internal data class Song(val uris: Set<String>, val disc: Int, val number: Int) 
         fun of(json: JSONObject): Song? {
             val uri = json.strOrNull("uri") ?: return null
             val swappedFor = json.optJSONObject("linked_from")?.strOrNull("uri")
-            return Song(setOfNotNull(uri, swappedFor), json.optInt("disc_number"), json.optInt("track_number"))
+            return Song(
+                setOfNotNull(uri, swappedFor), json.optInt("disc_number"), json.optInt("track_number"),
+                json.str("name"), actsOf(json), json.optLong("duration_ms"), json.bool("is_playable", true)
+            )
         }
     }
 }
@@ -65,7 +78,7 @@ internal class SpotifyAlbums(private val api: SpotifyApi) {
 
     internal companion object {
         const val ALBUM = "spotify:album:"
-        private const val KEPT = 6
+        private const val KEPT = 30
         private const val PAGE = 50
 
         /** As many as Spotify gives an app of one's own at a time. */

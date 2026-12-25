@@ -10,6 +10,7 @@ import { queueOnTap } from "./queue.js";
 import { playNow } from "./now/play-now.js";
 import { arrived } from "./now/press.js";
 import { shell } from "./shell.js";
+import { listSongs } from "./songs.js";
 import { sleeve } from "./tiles.js";
 import { showNewMusic } from "./discover.js";
 import { saveButton } from "./library/save.js";
@@ -47,6 +48,7 @@ export async function showRecord(pick, from = pick.uri ? LIBRARY : DISCOVER) {
   buildLinks(state.record.extras);
   hintEl.textContent = pick.why || "";
   drawRecordActions();
+  if (mayTellSpotify(known)) listSongs(pick);
 
   const full = await lookUp(String(params));
   if (mine !== state.token || !state.record) return;
@@ -54,6 +56,9 @@ export async function showRecord(pick, from = pick.uri ? LIBRARY : DISCOVER) {
   buildLinks(state.record.extras);
   upgradeQobuz(mine, pick.album, pick.artist, musicApps().includes("qobuz"));
 }
+
+/** Where a tap can add it, this phone may tell Spotify what to do. @param {Extras} extras */
+const mayTellSpotify = (extras) => extras.preferred.some((l) => l.queue);
 
 /** What is in the library is Spotify's, whichever apps are chosen. @param {Pick} pick */
 const appsFor = (pick) => pick.uri ? [...new Set(["spotify", ...musicApps()])] : musicApps();
@@ -72,8 +77,7 @@ export function drawRecordActions() {
   const openers = apps.map((app) => opener(app, pick, extras)).filter((b) => b !== null);
   const change = () => showServicePicker(() => showRecord(pick, from));
   const others = [];
-  // Where a tap can add it, this phone may tell Spotify what to do.
-  if (extras.preferred.some((l) => l.queue)) {
+  if (mayTellSpotify(extras)) {
     openers.unshift(playButton(pick));
     others.push(saveButton(pick));
   }

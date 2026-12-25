@@ -82,6 +82,7 @@ class CardApi(
     private val settings = SettingsRoutes(settingsStore, sources, services, pin, access, version)
     private val account = SpotifyRoutes(spotify, access)
     private val library = LibraryRoutes(spotify, access)
+    private val songs = SongRoutes(spotify, access)
     private val player = PlayerRoutes(spotify, sources, card, access)
     private val upNext = UpNextRoutes(spotify, player, access)
     private val update = UpdateRoutes(updater, version, access)
@@ -112,6 +113,7 @@ class CardApi(
         "/api/spotify/library" to read(library::read),
         "/api/spotify/library/genres" to read(library::genres),
         "/api/spotify/home" to read(library::home),
+        "/api/spotify/songs" to read(songs::read),
         "/api/spotify/played" to read(library::played),
         "/api/spotify/save" to write(change = library::save),
         "/api/setup" to read(settings::setup),

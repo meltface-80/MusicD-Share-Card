@@ -21,15 +21,31 @@ const HERE = "now-playing?here=1";
 /** Answers one question after the other, and the last one from then on. @param {any[]} all */
 const inTurn = (...all) => () => all.length > 1 ? all.shift() : all[0];
 
+/** Until it has. */
+async function lookedItself() {
+  for (let n = 0; n < 500 && !asked().includes(ITSELF); n++) await pause(10);
+  assert.ok(asked().includes(ITSELF), "it did not look by itself");
+}
+
+/** With a song that is nearly over once its screen is there: a slow machine would come too late for it. @param {any[]} all */
+async function openNearly(...all) {
+  const opened = await openWith();
+  await opened.page.waitForSelector(".np .pause");
+  opened.said.first = inTurn(...all);
+  app.asked.length = 0;
+  await goAway(opened.page);
+  await comeBack(opened.page);
+  await lookedItself();
+  app.asked.length = 0;
+  return opened;
+}
+
 test("when the song is over the next one is asked for, once, and then when that is over", async () => {
-  const { page } = await openWith({ first: inTurn(
+  const { page } = await openNearly(
     controls(true, { nextMs: 700 }),
     controls(true, { track: "Life After Life", atMs: 1000, nextMs: 900, saved: undefined }),
     controls(false, { track: "Where Do We Go", nextMs: null })
-  ) });
-  await plays(page, "Cloud Cover");
-  await page.waitForSelector(".np .heart[aria-pressed=true]");
-  app.asked.length = 0;
+  );
   await plays(page, "Life After Life");
   assert.deepEqual(asked(), [ITSELF]);
   assert.equal(await page.locator(".np .heart[aria-pressed=true]").count(), 1, "the heart is the album's, and stays");
@@ -41,18 +57,17 @@ test("when the song is over the next one is asked for, once, and then when that 
 });
 
 test("another album comes with the one answer, and is on every part of the screen", async () => {
-  const { page } = await openWith({ first: inTurn(controls(true, { nextMs: 400 }),
-    controls(true, { track: "True Happiness", card: nextUp, uri: "spotify:album:d", saved: false, nextMs: 60_000 })) });
+  const { page } = await openNearly(controls(true, { nextMs: 400 }),
+    controls(true, { track: "True Happiness", card: nextUp, uri: "spotify:album:d", saved: false, nextMs: 60_000 }));
   await plays(page, "True Happiness");
   assert.match((await words(page))[2], /^Dusk/);
   await page.waitForSelector(".np .heart[aria-pressed=false]");
   assert.equal(asked().filter((line) => line.includes("itself")).length, 1);
-  assert.equal(asked().filter((line) => line.startsWith("now-playing")).length, 2, "no room is asked");
+  assert.equal(asked().filter((line) => line.startsWith("now-playing")).length, 0, "no room is asked");
 });
 
 test("behind another app nothing is asked, and on coming back it is asked once", async () => {
-  const { page, said, its } = await openWith({ first: controls(true, { nextMs: 700 }) });
-  await page.waitForSelector(".np .pause");
+  const { page, said, its } = await openNearly(controls(true, { nextMs: 700 }));
   await goAway(page);
   app.asked.length = 0;
   await pause(900);
@@ -86,9 +101,8 @@ test("what this phone played meanwhile is there before Spotify is asked", async 
 });
 
 test("where the server did not look all stays as it is, and it is asked again when it says so", async () => {
-  const { page, said, its } = await openWith({ first: inTurn(controls(true, { nextMs: 300, saved: null }), { looked: false, nextMs: 1000 },
-    controls(true, { track: "Life After Life" })) });
-  await page.waitForSelector(".np .pause");
+  const { page, said, its } = await openNearly(controls(true, { nextMs: 300, saved: null }), { looked: false, nextMs: 1000 },
+    controls(true, { track: "Life After Life" }));
   await pause(700);
   assert.equal(asked().filter((line) => line.includes("itself")).length, 1);
   assert.equal((await words(page))[0], "Cloud Cover");
@@ -129,8 +143,7 @@ test("Spotify that is paused stays, unless something plays elsewhere", async () 
 });
 
 test("when Spotify has nothing more to say after a song, the rooms are looked at", async () => {
-  const { page, its } = await openWith({ first: inTurn(controls(true, { nextMs: 500 }), { shown: false }) });
-  await page.waitForSelector(".np .pause");
+  const { page, its } = await openNearly(controls(true, { nextMs: 500 }), { shown: false });
   its.full = inKitchen;
   await page.waitForSelector("text=Playing in Kitchen");
 });
@@ -161,8 +174,7 @@ test("in a room somebody chose, that room is named and stays chosen", async () =
 });
 
 test("a song that ran out meanwhile is not asked about twice", async () => {
-  const { page, said } = await openWith({ first: controls(true, { nextMs: 300 }) });
-  await page.waitForSelector(".np .pause");
+  const { page, said } = await openNearly(controls(true, { nextMs: 300 }));
   await goAway(page);
   await pause(500);
   app.asked.length = 0;
@@ -174,12 +186,12 @@ test("a song that ran out meanwhile is not asked about twice", async () => {
 });
 
 test("a card is a picture, and stays while the music goes on", async () => {
-  const { page } = await openWith({ first: inTurn(controls(true, { nextMs: 2500 }),
-    controls(true, { track: "True Happiness", card: nextUp, uri: "spotify:album:d", saved: false })) });
+  const { page } = await openNearly(controls(true, { nextMs: 2500 }),
+    controls(true, { track: "True Happiness", card: nextUp, uri: "spotify:album:d", saved: false }));
   await page.click('[aria-label="Share card"]');
   await page.waitForSelector("#similar a");
   const drawn = await page.getAttribute("#stage img", "src");
-  await page.waitForFunction(() => performance.getEntriesByType("resource").some((e) => e.name.includes("itself")));
+  await lookedItself();
   await pause(300);
   assert.equal(await page.getAttribute("#stage img", "src"), drawn);
   await page.click("#back");
