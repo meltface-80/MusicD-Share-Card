@@ -312,7 +312,8 @@ Tap the bar with what is playing. It is there for whatever Spotify plays on whic
   is open on. The song goes on where it was.
 - **The heart** saves the album to your Spotify library, and takes it out again. A record opened from
   Discover has **Save to Spotify** for the same.
-- **The speaker** opens the volume. It is not there for a player that keeps its volume to itself.
+- **The speaker** opens the volume, which goes with the buttons of your phone. It is not there for a
+  player that keeps its volume to itself.
 - **Queue** has the songs that come next, about twenty of them, which is as far as Spotify tells. Tap
   one to go to it. **Change** takes songs out with the cross, and moves them by the handle.
 - **The button at the top right** makes the share card.

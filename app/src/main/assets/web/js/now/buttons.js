@@ -1,10 +1,9 @@
 // @ts-check
 /* The buttons that the bar and Now playing have in common. */
 import { iconButton } from "../icons.js";
-import { openSheet } from "../sheet.js";
 import { choosePlayer, press } from "./press.js";
 import { on } from "./on.js";
-import { volumeSlider } from "./meter.js";
+import { openVolume } from "./volume.js";
 
 const NAMES = { previous: "Previous song", play: "Play", pause: "Pause", next: "Next song" };
 
@@ -30,6 +29,6 @@ export function volumeButton() {
   const { controls } = on;
   if (!controls?.sets.includes("volume")) return null;
   const b = iconButton("volume", `Volume: ${controls.volume}`);
-  b.onclick = () => openSheet(`Volume on ${controls.device}`, volumeSlider());
+  b.onclick = () => openVolume();
   return b;
 }

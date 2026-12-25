@@ -6,6 +6,7 @@ import com.musicd.sharecard.api.CardApi
 import com.musicd.sharecard.device.DeviceAudio
 import com.musicd.sharecard.device.DeviceSource
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.device.VolumeWatch
 import com.musicd.sharecard.discover.Alike
 import com.musicd.sharecard.discover.Editorial
 import com.musicd.sharecard.discover.GenreLookup
@@ -80,6 +81,8 @@ class ShareCardApp(
     libraryDir: File? = null,
     /** Tells when this phone's music moves to another song. */
     songWatch: SongWatch = SongWatch.NONE,
+    /** Tells when a music app is turned up or down. */
+    volumeWatch: VolumeWatch = VolumeWatch.NONE,
     /** Whether Android has an app, by its package name. */
     isInstalled: (String) -> Boolean = { false }
 ) {
@@ -118,7 +121,7 @@ class ShareCardApp(
 
     /** What it finds for the library is kept with that, so its own shelf lives as long as the app does. */
     private val spotify = Spotify(
-        metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch,
+        metaHttp, spotifyStore, { "$rootUrl/spotify" }, songWatch, volumeWatch,
         libraryGenres = GenreLookup(metadata::askMusicBrainz), libraryDir = libraryDir
     )
 

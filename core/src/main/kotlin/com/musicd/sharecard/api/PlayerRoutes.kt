@@ -3,6 +3,7 @@ package com.musicd.sharecard.api
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.api.Json.putOrNull
 import com.musicd.sharecard.api.LibraryRoutes.Companion.connected
+import com.musicd.sharecard.device.Hearing
 import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.library.Normalize
@@ -63,6 +64,21 @@ internal class PlayerRoutes(
         // The page knows whether that one is saved.
         if (!isItself || uri != request.param("uri")) answer.putSaved(account, uri)
         return Json.obj(answer)
+    }
+
+    /**
+     * Waits until somebody has turned the music up or down since the page was told `have`, with the
+     * keys of this phone too. Only the phone's own page can follow it. `volume` is null where the
+     * phone does not know.
+     */
+    fun volume(request: Request): Response {
+        val loudness = spotify?.takeIf { it.connected && access.isLoopback(request.remoteAddress) }?.loudness
+        val count = loudness?.after(request.param("have")?.toIntOrNull(), TURNED_MS)
+            ?: Hearing.Count(0, follows = false)
+        return Json.obj(
+            JSONObject().put("have", count.have).put("follows", count.follows)
+                .put("volume", loudness?.takeIf { count.follows }?.now() ?: JSONObject.NULL)
+        )
     }
 
     private fun hidden(): Response = Json.obj(JSONObject().put("shown", false))
@@ -199,6 +215,9 @@ internal class PlayerRoutes(
     })
 
     private companion object {
+        /** Not for long: the page goes away without a word when the slider is closed. */
+        const val TURNED_MS = 20_000L
+
         /** What Spotify calls the skips that it would refuse. */
         val REFUSALS = mapOf(Press.PREVIOUS to "skipping_prev", Press.NEXT to "skipping_next")
 

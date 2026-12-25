@@ -55,6 +55,11 @@ shell copies them into plain data and `:core` decides.
   which plays one thing at a time. No speaker is asked because this phone went on.
 - One song is told several times over, as its cover and its length arrive. The same title, still
   playing, is no change.
+- The volume keys turn the player that Spotify is steering, and Android tells of each step
+  (`VolumeWatcher`, `Loudness`). The page waits for that on `/api/spotify/volume`, and only while the
+  slider is open. The steps are coarser than a hundred, so a finer number stays for as long as it fits.
+- An app that plays on this phone is not told of a step. That is Android's broadcast
+  `VOLUME_CHANGED_ACTION`, which is in no SDK. Neither has been tried on a phone.
 - Only the page on the phone itself is told. The rest of the house presses Refresh.
 - A tell takes the lock of whoever listens, and closing takes the watcher's. So `SongWatcher`
   never tells from inside its own lock. Not seen on a phone: this part is compiled only.

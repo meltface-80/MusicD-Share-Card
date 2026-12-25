@@ -5,6 +5,7 @@ import com.musicd.sharecard.device.DeviceAudio.Access
 import com.musicd.sharecard.device.DeviceAudio.Report
 import com.musicd.sharecard.device.DeviceAudio.Session
 import com.musicd.sharecard.device.DeviceSource
+import com.musicd.sharecard.device.VolumeWatch
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.settings.Settings
 import com.musicd.sharecard.settings.SettingsStore
@@ -13,7 +14,9 @@ import com.musicd.sharecard.spotify.SpotifyStore
 import org.json.JSONObject
 
 /** The api of a phone whose Spotify plays the second song of Goo on a music player across the room. */
-internal class PlayingOnR7(val store: SpotifyStore = FakeSpotify.signedIn()) {
+internal class PlayingOnR7(
+    val store: SpotifyStore = FakeSpotify.signedIn(), private val volume: VolumeWatch = VolumeWatch.NONE
+) {
 
     val spotify = FakeSpotify().apply {
         albums["goo"] = Triple("Goo", "Sonic Youth", 5)
@@ -41,7 +44,7 @@ internal class PlayingOnR7(val store: SpotifyStore = FakeSpotify.signedIn()) {
 
     fun api(store: SpotifyStore = this.store) = cardApi(
         sources, SettingsStore.inMemory(Settings(enabledZones = setOf(DeviceSource.ZONE_ID))),
-        pin = { PIN }, spotify = spotify.account(store)
+        pin = { PIN }, spotify = spotify.account(store, volume = volume)
     )
 
     val api = api()
