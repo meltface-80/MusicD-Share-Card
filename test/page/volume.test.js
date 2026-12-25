@@ -40,11 +40,12 @@ const asked = (/** @type {string} */ what) => app.asked.filter((line) => line.in
 /** The app has seen a key go down. @param {any} page */
 const key = (page) => page.evaluate(() => /** @type {any} */ (window).shareCardTurned());
 
-/** The volume, opened over a Spotify that says `said.first` when it is asked. @param {{ answer: any }} phone @param {any} [at] */
-async function opened(phone, at = {}) {
-  const all = await openOn(app, at, { answer: phone.answer });
+/** The volume, opened over a Spotify that says `first` then. @param {{ answer: any }} phone @param {any} [first] */
+async function opened(phone, first = controls(true, { volume: 41 })) {
+  const all = await openOn(app, {}, { answer: phone.answer });
   await all.page.waitForSelector(".np .volume");
   app.asked.length = 0;
+  all.said.first = first;
   await all.page.click(".np .volume");
   return all;
 }
@@ -125,9 +126,9 @@ test("nothing is waited for once it is closed", async () => {
 });
 
 test("where the phone tells nothing of a key, Spotify is asked once the keys are left alone", async () => {
-  for (const phone of [keys(null), keys(null, false), keys(40)]) {
+  for (const phone of [keys(null), keys(null, false), keys(41)]) {
     const { page, said } = await opened(phone);
-    await loud(page, 40);
+    await loud(page, 41);
     const already = asked("spotify/player");
     for (const volume of [50, 57]) {
       said.first = controls(true, { volume });
@@ -162,10 +163,10 @@ test("where the phone tells, Spotify is not asked, unless the phone takes it bac
 
 test("Spotify is asked again where it has not heard of the key yet, and then no more", async () => {
   const { page, said } = await opened(keys(null));
-  await loud(page, 40);
+  await loud(page, 41);
   let isLate = true;
   said.first = () => {
-    const answer = controls(true, { volume: isLate ? 40 : 45 });
+    const answer = controls(true, { volume: isLate ? 41 : 45 });
     isLate = false;
     return answer;
   };
@@ -179,22 +180,27 @@ test("Spotify is asked again where it has not heard of the key yet, and then no 
 });
 
 test("a key pressed while Spotify answers has it asked again", async () => {
-  const { page, said } = await opened(keys(null));
-  await loud(page, 40);
-  const isLate = held();
-  let volume = 45;
-  said.first = async () => {
-    const answer = controls(true, { volume });
-    volume = 50;
-    await isLate.until;
-    return answer;
+  const late = [held(), held(), held()];
+  let times = 0;
+  const { page } = await opened(keys(null), async () => {
+    const mine = times++;
+    await late[mine].until;
+    return controls(true, { volume: 45 + 5 * mine });
+  });
+  /** @param {number} many */
+  const isAsked = async (many) => {
+    for (let left = 500; times < many && left; left--) await pause(10);
+    assert.equal(times, many);
   };
-  await key(page);
-  while (volume === 45) await pause(10);
-  await key(page);
-  isLate.letGo();
-  await loud(page, 45);
-  await loud(page, 50);
+  await isAsked(1);
+  for (const volume of [45, 50]) {
+    await key(page);
+    late[times - 1].letGo();
+    await loud(page, volume);
+    await isAsked(times + 1);
+  }
+  late[2].letGo();
+  await loud(page, 55);
 });
 
 test("a key is nothing to a page with the volume closed", async () => {

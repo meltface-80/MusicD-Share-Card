@@ -62,8 +62,9 @@ shell copies them into plain data and `:core` decides.
   `VOLUME_CHANGED_ACTION`, which is in no SDK. Android 17's own code sends both, and page and server
   follow them when put together on a desk. On the owner's phone the slider stood still all the same.
 - So `MainActivity` tells the page of each volume key as well (`shareCardTurned`), and lets it through.
-  Where the slider is as it was a moment after the last one, Spotify is asked, twice at most
-  (`now/keys.js`). Somebody pressed, so that is not looking by itself.
+  Where Android has told of nothing a moment after the last one, Spotify is asked, twice at most
+  (`now/keys.js`). Somebody pressed, so that is not looking by itself. Whether the slider has moved
+  says nothing: an answer to an earlier question may have moved it.
 - Android shows a step at once and takes it back after a second when the player did not follow it. So
   there is a second look after that.
 - The log has the whole way: `volume key`, `listening to N session(s)`, `the phone says`, and the

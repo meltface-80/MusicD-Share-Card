@@ -69,7 +69,9 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
   if (stage.querySelector(".grant")) checkGrant(false);
 };
 // And with each press of a volume key, which Android goes on to do its own with.
-/** @type {any} */ (window).shareCardTurned = () => keyPressed();
+/** @type {any} */ (window).shareCardTurned = () => {
+  keyPressed();
+};
 
 offerLibrary().then(() => {
   // Spotify was let go of since, and there is no Home without it.
