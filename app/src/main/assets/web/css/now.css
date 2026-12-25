@@ -1,4 +1,4 @@
-/* Now playing and the queue behind its other tab. */
+/* Now playing. */
 .np {
   display: flex;
   flex-direction: column;
@@ -217,43 +217,4 @@
   width: 2.2em;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.queue { padding: 0 14px 16px; }
-.queue-part { margin: 14px 2px 8px; }
-.queue-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 3px;
-  padding: 7px;
-  border-radius: 11px;
-}
-.queue-row.on { background: var(--accent-soft); }
-.queue-row > img,
-.queue-row > .blank {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  object-fit: cover;
-  border-radius: 7px;
-  background: var(--surface-2);
-  color: var(--text-faint);
-}
-.queue-words { flex: 1; min-width: 0; }
-.queue-words > * {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.queue-words > b { font-size: 15px; }
-.queue-words > span { color: var(--text-dim); font-size: 13px; }
-.queue-length {
-  color: var(--text-dim);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }

@@ -75,6 +75,12 @@ internal class FakeSpotify {
     /** Before the part of the library from some place on is given. */
     var beforePart: (Int) -> Unit = {}
 
+    /** Another that does what it is told, and says whether it did. */
+    var obeys: (String, JSONObject) -> Boolean = { _, _ -> false }
+
+    /** The songs of its playlists by id, as "goo-1", or nothing where one cannot be played. */
+    val lists = mutableMapOf<String, List<String>>()
+
     /** How many answers about what is playing still know nothing of the last command. */
     var behind = 0
 
@@ -116,7 +122,8 @@ internal class FakeSpotify {
             line == "GET /v1/me/player" -> caughtUp()?.let { MockResponse().setBody(it.toString()) }
                 ?: MockResponse().setResponseCode(204)
             line == "GET /v1/me/player/queue" ->
-                MockResponse().setBody(JSONObject().put("queue", JSONArray(next)).toString())
+                MockResponse().setBody(JSONObject().put("queue", JSONArray(next))
+                    .put("currently_playing", player?.optJSONObject("item") ?: JSONObject.NULL).toString())
             line == "GET /v1/me/player/devices" ->
                 MockResponse().setBody(JSONObject().put("devices", JSONArray(devices.map(::device))).toString())
             line.startsWith("PUT /v1/me/player") || line.startsWith("POST /v1/me/player/") && "/queue" !in line -> {
@@ -132,6 +139,9 @@ internal class FakeSpotify {
                 JSONObject().put("added_at", savedAt[it] ?: "2020-01-01T00:00:00Z").put("album", record(it))
             })
             line.startsWith("GET /v1/me/playlists") -> part(request, playlists)
+            line.startsWith("GET /v1/playlists/") -> lists[line.substringAfter("playlists/").substringBefore('/')]
+                ?.let { list -> part(request, list.map { entry(it, "item") }) } ?: MockResponse().setResponseCode(404)
+            line.startsWith("GET /v1/me/tracks") -> part(request, lists.getValue(LIKED).map { entry(it, "track") })
             line.startsWith("GET /v1/search") -> MockResponse().setBody(found().toString())
             line.startsWith("GET /v1/albums/") -> MockResponse().setBody(songs(request).toString())
             else -> MockResponse().setResponseCode(404)
@@ -157,13 +167,17 @@ internal class FakeSpotify {
         return player
     }
 
+    private fun entry(song: String, under: String) = JSONObject().put(under,
+        if (song.isEmpty()) JSONObject.NULL else track(song.substringBefore('-'), song.substringAfter('-').toInt()))
+
     private fun obey(command: String, body: String) {
+        val said = if (body.isEmpty()) JSONObject() else JSONObject(body)
+        if (command.startsWith("play") && body.isNotEmpty()) started = said
+        if (obeys(command, said)) return
         if ('=' in command && "device_id" !in command) {
             coming = { set(command.substringBefore('?'), command.substringAfter('=')) }
             return
         }
-        val said = if (body.isEmpty()) JSONObject() else JSONObject(body)
-        if (command.startsWith("play") && body.isNotEmpty()) started = said
         if (said.has("uris")) return
         val to = said.optJSONArray("device_ids")?.getString(0) 
             ?: java.net.URLDecoder.decode(command.substringAfter("device_id=", ""), "UTF-8")
@@ -274,6 +288,7 @@ internal class FakeSpotify {
         fun signedIn(addWhen: AddWhen = AddWhen.NOW, scope: String = ""): SpotifyStore =
             SpotifyStore.inMemory(SpotifyState(CLIENT, "refresh-1", scope, addWhen))
 
+        const val LIKED = "liked"
         const val CLIENT = "0123456789abcdef0123456789abcdef"
 
         fun refuses(code: Int, message: String = "", reason: String = ""): MockResponse =

@@ -116,7 +116,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.52" },
+  setup: { version: "1.0.53" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -135,8 +135,8 @@ const house = {
       "/api/spotify/home": { json: HOME },
       "/api/spotify/played": { json: { items: [0, 3, 6, 2, 4, 1].map(saved) } },
       "/api/spotify/library/genres": { json: { counts: COUNTS, note: "", more: false, have: 1 } },
-      "/api/spotify/queue": { json: { waiting: [], next: SONGS.map(([title, n, s]) =>
-        ({ title, album: RECORDS[n][0], artist: RECORDS[n][1], lengthMs: s * 1000, art: art(n) })) } },
+      "/api/spotify/queue": { json: { waiting: [], note: "", next: SONGS.map(([title, n, s]) =>
+        ({ title, album: RECORDS[n][0], artist: RECORDS[n][1], lengthMs: s * 1000, art: art(n), can: true })) } },
       "/api/spotify/player": { json: { shown: true, playing: true, device: "FiiO R7", uri: "spotify:album:0", saved: true,
         track: TRACK, atMs: 112_000, lengthMs: 266_000, shuffle: false, repeat: "off", volume: 40,
         sets: ["seek", "volume", "shuffle", "repeat"],
@@ -196,6 +196,9 @@ await page.click(".mini-open");
 await page.click("text=Queue");
 await page.waitForSelector(".queue-row >> nth=4");
 await shot("queue");
+await page.click(".queue-edit");
+await page.waitForSelector(".grip");
+await shot("change");
 await page.click('[aria-label="Share card"]');
 await page.waitForSelector("#similar a");
 await page.waitForFunction(() => document.querySelectorAll("#links a").length > 3);

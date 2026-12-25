@@ -60,19 +60,6 @@ internal class PlayerRoutes(
 
     private fun hidden(): Response = Json.obj(JSONObject().put("shown", false))
 
-    /** The songs that are still to come, and the records that wait behind them. */
-    fun queue(request: Request): Response = access.guard(request) {
-        connected(spotify) { spotify ->
-            val next = spotify.player.next().map { song ->
-                JSONObject().put("uri", song.uri).put("title", song.title).put("artist", song.artist)
-                    .put("album", song.album).put("lengthMs", song.lengthMs)
-                    .putOrNull("art", song.artUrl.takeIf { it.isNotEmpty() }?.let(::artLink))
-            }
-            val waiting = spotify.state.waiting.map { JSONObject().put("album", it.album).put("artist", it.artist) }
-            Json.obj(JSONObject().put("next", Json.array(next)).put("waiting", Json.array(waiting)))
-        }
-    }
-
     /** What the music can be sent to. Somebody's own devices, so not for the whole house. */
     fun devices(request: Request): Response = access.guard(request) {
         connected(spotify) { Json.obj(JSONObject().put("devices", listed(it.remote.devices()))) }
@@ -87,12 +74,12 @@ internal class PlayerRoutes(
             press != null -> spotify.remote.press(press, body.strOrNull("device"))
             else -> return@with Json.error(400, "There is no such button.")
         }
-        answer(request, outcome, named(body))
+        answer(request, outcome, body)
     }
 
     fun move(request: Request): Response = with(request) { spotify, body ->
         val id = body.strOrNull("device") ?: return@with Json.error(400, "No device named.")
-        answer(request, spotify.remote.moveTo(id).also(::follow), named(body))
+        answer(request, spotify.remote.moveTo(id).also(::follow), body)
     }
 
     fun start(request: Request): Response = with(request) { spotify, body ->
@@ -115,6 +102,9 @@ internal class PlayerRoutes(
 
     private fun with(request: Request, act: (Spotify, JSONObject) -> Response): Response =
         connected(spotify) { act(it, Json.body(request)) }
+
+    /** What there is to press now, for whoever looks at the card that [body] names. */
+    fun answer(request: Request, outcome: Outcome, body: JSONObject): Response = answer(request, outcome, named(body))
 
     private fun answer(request: Request, outcome: Outcome, card: Named): Response = Json.obj(
         when (outcome) {

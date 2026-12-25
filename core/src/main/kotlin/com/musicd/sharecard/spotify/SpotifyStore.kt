@@ -53,12 +53,15 @@ data class SpotifyState(
      * wanted after this morning's album, and what was lined up then has been played.
      */
     fun freshAt(now: Long): SpotifyState = copy(
-        linedUp = linedUp.takeIf { now - it.at < KEPT_MS } ?: LinedUp(),
+        linedUp = linedUp.takeIf { now - it.at < maxOf(KEPT_MS, it.songs.size * SONG_MS) } ?: LinedUp(),
         waiting = waiting.filter { now - it.askedAt < KEPT_MS }
     )
 
     private companion object {
         const val KEPT_MS = 6 * 60 * 60 * 1000L
+
+        /** A list of hundreds of songs plays for longer than that. */
+        const val SONG_MS = 5 * 60 * 1000L
     }
 }
 

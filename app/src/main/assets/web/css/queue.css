@@ -1,0 +1,88 @@
+/* What comes next, behind the other tab of Now playing, and changing it. */
+.queue { padding: 0 14px 16px; }
+.queue-part { margin: 14px 2px 8px; }
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 3px;
+  padding: 7px;
+  border-radius: 11px;
+}
+.queue-row.on { background: var(--accent-soft); }
+.queue-row > img,
+.queue-row > .blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-faint);
+}
+.queue-words { flex: 1; min-width: 0; }
+.queue-words > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-words > b { font-size: 15px; }
+.queue-words > span { color: var(--text-dim); font-size: 13px; }
+.queue-length {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.queue-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.queue-note { margin: 0 2px 10px; color: var(--text-dim); font-size: 13px; }
+.queue-head { display: flex; align-items: center; justify-content: space-between; }
+.queue-edit,
+.queue-cancel {
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.queue-edit { margin: 4px -12px -2px 0; }
+
+.queue-list { position: relative; }
+.queue-list > .queue-row { gap: 8px; padding: 7px 0; }
+.queue-list .icon-only { color: var(--text-dim); }
+/* The page would scroll under the finger. */
+.queue-list .grip { touch-action: none; cursor: grab; }
+.queue-row.held {
+  position: relative;
+  z-index: 1;
+  background: var(--surface-2);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+/* Within reach, however long the list is. */
+.queue-bar {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px -14px -16px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}

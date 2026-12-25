@@ -42,6 +42,13 @@ export const PICKS = Array.from({ length: 9 }, (_, i) => ({
 /** @param {number} ms */
 export const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
+/** Something that is waited for until the test lets it go: a time would run out on a slow machine. */
+export function held() {
+  let letGo = () => {};
+  const until = new Promise((resolve) => { letGo = () => resolve(null); });
+  return { until, letGo: () => letGo() };
+}
+
 /**
  * @typedef {object} House what the stand-in server answers; every part has a default
  * @property {any} [here] what the phone itself is playing

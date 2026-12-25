@@ -93,7 +93,9 @@ internal data class Upcoming(
     val artist: String,
     val album: String,
     val artUrl: String,
-    val lengthMs: Long
+    val lengthMs: Long,
+    /** The address it has where it cannot be played and this one is played for it, or empty. */
+    val linkedFrom: String = ""
 ) {
 
     companion object {
@@ -105,11 +107,15 @@ internal data class Upcoming(
             return Upcoming(
                 uri, json.str("name"), actsOf(json).ifEmpty { album.str("name") }, album.str("name"),
                 // The smallest: it is drawn the size of a stamp.
-                artUrl = art.lastOrNull().orEmpty(), lengthMs = json.optLong("duration_ms")
+                artUrl = art.lastOrNull().orEmpty(), lengthMs = json.optLong("duration_ms"),
+                linkedFrom = json.optJSONObject("linked_from")?.str("uri").orEmpty()
             )
         }
     }
 }
+
+/** The [songs] that are to come [after] the one at that address. */
+internal class Told(val after: String, val songs: List<Upcoming>)
 
 /** Spotify at one moment. [device] is null when none is active, and [on] when no song is on it. */
 internal class Moment(val device: Device?, val on: OnDevice?)
@@ -122,8 +128,12 @@ internal class SpotifyPlayer(private val api: SpotifyApi) {
     fun now(): OnDevice? = ask().on
 
     /** What follows, as far as Spotify tells: about twenty songs, in the order they will be played. */
-    fun next(): List<Upcoming> =
-        objects(api.get("$PLAYER/queue")?.optJSONArray("queue")).mapNotNull(Upcoming::of)
+    fun queue(): Told = api.get("$PLAYER/queue").let { said ->
+        Told(
+            said?.optJSONObject("currently_playing")?.str("uri").orEmpty(),
+            objects(said?.optJSONArray("queue")).mapNotNull(Upcoming::of)
+        )
+    }
 
     /**
      * Spotify leaves some models out of its list, but names the one that is playing whatever it

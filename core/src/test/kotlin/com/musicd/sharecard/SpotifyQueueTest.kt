@@ -3,6 +3,7 @@ package com.musicd.sharecard
 import com.musicd.sharecard.FakeSpotify.Companion.uris
 import com.musicd.sharecard.spotify.AddWhen
 import com.musicd.sharecard.spotify.SpotifyAlbums
+import com.musicd.sharecard.spotify.SpotifyLineUp
 import com.musicd.sharecard.spotify.SpotifyApi
 import com.musicd.sharecard.spotify.SpotifyQueue
 import com.musicd.sharecard.spotify.SpotifyQueue.Reached
@@ -36,7 +37,8 @@ class SpotifyQueueTest {
     private fun queue(store: SpotifyStore): SpotifyQueue {
         val http = OkHttpClient()
         val api = SpotifyApi(http, SpotifySignIn(http, store, { "" }, spotify.accounts), spotify.api) {}
-        return SpotifyQueue(api, SpotifyAlbums(api), store, Waiting(store) { now }, { hears }) { now }
+        val lineUp = SpotifyLineUp(api, store) { now }
+        return SpotifyQueue(api, SpotifyAlbums(api), store, Waiting(store) { now }, lineUp, { hears }) { now }
     }
 
     private val store = FakeSpotify.signedIn()

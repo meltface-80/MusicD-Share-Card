@@ -31,6 +31,9 @@ queue, and the library with the bar.
 - An answer that was asked for before a press is let go, or the button jumps back. What only it
   would have said is asked for again.
 - A card stays when the music stops: it is a picture of what was playing.
+- The queue stands still while somebody changes it, and Spotify hears of it once, with Done. A song
+  that is dragged stays in the page and its neighbours are moved: one that is taken out for a moment
+  drops out of the hand (`now/movable.js`).
 - Back goes to where the bar was tapped. A record goes back to the wall it was opened from
   (`From` in `record.js`), so whoever opens one says where that is.
 

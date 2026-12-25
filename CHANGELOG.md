@@ -3,6 +3,15 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.53
+
+- **Change the queue.** Open **Queue** behind Now playing and press **Change**. The cross takes a song
+  out, the handle moves it, and nothing happens before you press **Done**.
+- The sound stops for a moment when you do. Spotify lets no app take a song out, so Share Card starts
+  the same song again at the same second, with the rest as you want it.
+- Songs that were added in Spotify itself are shown apart. Only Spotify can take those out.
+- **Tap a song in the queue** to go to it.
+
 ## 1.0.52
 
 - **Home** is the first screen, once Spotify is connected. It has an album chosen at random out of

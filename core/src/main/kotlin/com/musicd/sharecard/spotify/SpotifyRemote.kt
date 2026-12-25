@@ -156,13 +156,29 @@ internal class SpotifyRemote(
 
     /** By its address and not as a list of songs, so that Spotify knows it is playing an album. */
     private fun play(uri: String, device: Device): Outcome {
-        val where = if (device.id.isEmpty()) "" else "?device_id=" + urlEncode(device.id)
         // Shuffled, it would start anywhere.
-        val body = JSONObject().put("context_uri", uri).put("offset", JSONObject().put("position", 0))
-        tell("$uri on ${device.name}") { api.put("${SpotifyPlayer.PLAYER}/play$where", body) }
+        tell("$uri on ${device.name}") { play(uri, 0, device.id) }
         store.change { it.copy(linedUp = LinedUp()) }
         val on = until { it.from == uri && it.playing }
         return Outcome.Done(on?.device ?: device, on, another = true)
+    }
+
+    /** From the song at [place] of the album or playlist at [uri], where Spotify is or on [device]. */
+    fun play(uri: String, place: Int, device: String = "") {
+        val where = if (device.isEmpty()) "" else "?device_id=" + urlEncode(device)
+        val body = JSONObject().put("context_uri", uri).put("offset", JSONObject().put("position", place))
+        api.put("${SpotifyPlayer.PLAYER}/play$where", body)
+    }
+
+    fun next() = api.post("${SpotifyPlayer.PLAYER}/${Press.NEXT.wire}")
+
+    /** Has [go] take the music to this [song], and tells what is on then. */
+    fun goTo(song: Upcoming, go: () -> Unit): Outcome {
+        val was = player.ask()
+        val device = was.device ?: throw SpotifyRefused(SpotifyApi.NOTHING_ON)
+        tell("went to ${song.title}", go)
+        val on = until { it.song == song.uri } ?: was.on
+        return Outcome.Done(on?.device ?: device, on, another = isAnother(was.on, on))
     }
 
     /** On the device with this [id], or on the only one there is. */

@@ -313,8 +313,8 @@ Tap the bar with what is playing. It is there for whatever Spotify plays on whic
 - **The heart** saves the album to your Spotify library, and takes it out again. A record opened from
   Discover has **Save to Spotify** for the same.
 - **The speaker** opens the volume. It is not there for a player that keeps its volume to itself.
-- **Queue** has the songs that come next, about twenty of them, which is as far as Spotify tells. A
-  record that waits for the last song is under them.
+- **Queue** has the songs that come next, about twenty of them, which is as far as Spotify tells. Tap
+  one to go to it. **Change** takes songs out with the cross, and moves them by the handle.
 - **The button at the top right** makes the share card.
 
 The arrow at the top left goes back to where you were.
@@ -331,6 +331,13 @@ commands from other apps. Spotify says which, and then the reason is there in pl
 For music that does not come from Spotify the screen is there without them.
 
 <img src="docs/screenshots/queue.jpg" width="360" alt="Queue: the song that is on, and under it the songs that come next, each with its sleeve, its artist and its length">
+
+<img src="docs/screenshots/change.jpg" width="360" alt="Changing the queue: each song with a cross to take it out and a handle to move it, and Cancel and Done at the foot">
+
+Spotify lets no app take a song out of its queue. So **Done** starts the same song again at the same
+second, with the rest as you want it, and the sound stops for a moment. Songs added in Spotify itself
+stay: only Spotify can take those out. For some lists it tells no more than these songs, and then the
+music ends with the last of them. The screen says so before you change anything.
 
 ## Your Spotify library
 

@@ -2,7 +2,7 @@
 /* Home: an album by chance and the ways into the library, what was played last and Discover. */
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
-import { pause, start } from "./support.js";
+import { held, pause, start } from "./support.js";
 import { ACCOUNT, openOn } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
@@ -149,17 +149,16 @@ test("the album by chance stays while somebody looks at it, and is another one a
 });
 
 test("while the library is being read the numbers go up, and the album stays the one it was", async () => {
-  let isSecond = false;
+  const second = held();
   const { page } = await open({ home: async (/** @type {URL} */ u) => {
     if (!u.searchParams.has("have")) return { ...HOME, albums: 50, more: true, have: 7, note: "Reading your library." };
-    isSecond = true;
-    await pause(300);
+    await second.until;
     return { ...HOME, albums: 100, random: kept("s", "Another") };
   } });
   await page.waitForSelector("text=Reading your library.");
   assert.equal((await tiles(page))[1], "Recently added: 50 albums");
+  second.letGo();
   await page.waitForSelector("text=100 albums");
-  assert.ok(isSecond);
   assert.match(homes()[1], /&have=7$/);
   assert.equal(await page.textContent(".home-about > b"), "Hex <1>");
   assert.equal(await page.locator("text=Reading your library.").count(), 0);
