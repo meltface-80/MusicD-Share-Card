@@ -2,6 +2,7 @@ package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.device.VolumeWatch
 import com.musicd.sharecard.discover.GenreLookup
 import okhttp3.OkHttpClient
 import java.io.File
@@ -15,6 +16,7 @@ class Spotify(
     /** The address on this phone that Spotify sends the browser back to. */
     val returnTo: () -> String,
     songs: SongWatch = SongWatch.NONE,
+    volume: VolumeWatch = VolumeWatch.NONE,
     /** Tells what kind of music somebody's own albums are. By default nobody is asked. */
     libraryGenres: GenreLookup = GenreLookup({ null }),
     /** Where the library is written down, or null to keep it in memory. */
@@ -34,6 +36,8 @@ class Spotify(
         http.newBuilder().callTimeout(CARD_S, TimeUnit.SECONDS).build(), signIn, api, patienceS = 0, traffic
     )
     internal val player = SpotifyPlayer(quick, clock)
+
+    internal val loudness = Loudness(volume, player)
 
     /** When the page looks without anybody having pressed anything. */
     internal val ownLooks = OwnLooks(traffic, clock)
@@ -116,7 +120,7 @@ class Spotify(
 
     internal fun attempts(): List<String> =
         queue.attempts() + upNext.attempts() + remote.attempts() + library.attempts() +
-            traffic.report() + ownLooks.report()
+            loudness.attempts() + traffic.report() + ownLooks.report()
 
     private companion object {
         const val CARD_S = 4L

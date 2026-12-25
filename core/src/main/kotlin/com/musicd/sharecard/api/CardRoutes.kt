@@ -2,6 +2,7 @@ package com.musicd.sharecard.api
 
 import com.musicd.sharecard.Log
 import com.musicd.sharecard.api.Json.putOrNull
+import com.musicd.sharecard.device.Hearing
 import com.musicd.sharecard.device.PhoneMusic
 import com.musicd.sharecard.discover.PlayHistory
 import com.musicd.sharecard.http.Request
@@ -95,7 +96,7 @@ internal class CardRoutes(
         val count = if (access.isLoopback(request.remoteAddress)) {
             music.after(request.param("have")?.toIntOrNull(), FOLLOW_MS)
         } else {
-            PhoneMusic.Count(0, follows = false)
+            Hearing.Count(0, follows = false)
         }
         return Json.obj(JSONObject().put("have", count.have).put("follows", count.follows))
     }

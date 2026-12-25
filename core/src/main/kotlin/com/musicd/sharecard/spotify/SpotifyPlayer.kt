@@ -18,6 +18,8 @@ internal data class Device(
     val volume: Int? = null
 ) {
 
+    val isPhone: Boolean get() = kind == "Smartphone" || kind == "Tablet"
+
     companion object {
         /** Null without a name, which is all that anybody could know it by. */
         fun of(json: JSONObject?): Device? {
@@ -128,6 +130,12 @@ internal class SpotifyPlayer(private val api: SpotifyApi, private val clock: () 
 
     @Volatile private var last: Heard? = null
 
+    /** What the music was on when that was last asked. */
+    val device: Device? get() = last?.moment?.device
+
+    /** How loud that is, by Spotify's word or by what it was last told. */
+    @Volatile var volume: Int? = null
+
     private val commands = AtomicInteger()
 
     /** What was heard before a command may no longer be so. */
@@ -139,6 +147,7 @@ internal class SpotifyPlayer(private val api: SpotifyApi, private val clock: () 
         val before = commands.get()
         val moment = api.get(PLAYER).let { Moment(Device.of(it?.optJSONObject("device")), OnDevice.of(it)) }
         last = Heard(clock(), before, moment)
+        volume = moment.device?.volume
         return moment
     }
 

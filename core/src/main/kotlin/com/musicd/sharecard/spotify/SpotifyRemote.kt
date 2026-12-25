@@ -110,6 +110,8 @@ internal class SpotifyRemote(
 
     fun set(dial: Dial, to: String): Outcome {
         val was = player.now() ?: throw SpotifyRefused(SpotifyApi.NOTHING_ON)
+        // This phone may tell of it before Spotify has answered.
+        if (dial == Dial.VOLUME) player.volume = to.toInt()
         tell("${dial.wire} $to on ${was.device.name}") { api.put(dial.command(to)) }
         // A slider is let go of many times over, and the player need not take a volume to the letter.
         val on = (if (dial == Dial.VOLUME) null else until { dial.isSet(it, to) }) ?: dial.set(was, to)

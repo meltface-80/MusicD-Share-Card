@@ -106,6 +106,7 @@ class CardApi(
         "/api/spotify/sign-in" to write(change = account::signIn),
         "/api/spotify/signed-in" to write(change = account::signedIn),
         "/api/spotify/player" to readOrWrite(player::read, player::press),
+        "/api/spotify/volume" to read(player::volume),
         "/api/spotify/queue" to readOrWrite(upNext::read, upNext::change),
         "/api/spotify/go-to" to write(change = upNext::goTo),
         "/api/spotify/devices" to readOrWrite(player::devices, player::move),

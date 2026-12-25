@@ -3,6 +3,12 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.56
+
+- **The volume slider goes with your phone's volume buttons.** Open the volume, from the bar or on Now
+  playing, and it moves with every press, whichever player Spotify is on.
+- It opens at how loud the player is now, and no longer at how loud it was when the song began.
+
 ## 1.0.55
 
 - **An album lists its tracks.** Tap an album in the library, on Home or on Discover, and its songs are

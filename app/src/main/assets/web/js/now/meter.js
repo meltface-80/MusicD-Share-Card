@@ -73,23 +73,3 @@ whenChanged(draw);
 setInterval(() => {
   if (on.controls?.playing) draw();
 }, TICK_MS);
-
-/** Out of a hundred, on whatever Spotify plays on. */
-export function volumeSlider() {
-  const row = document.createElement("div");
-  row.className = "loud";
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.max = "100";
-  slider.value = String(on.controls?.volume ?? 0);
-  slider.setAttribute("aria-label", "Volume");
-  const said = document.createElement("span");
-  const say = () => {
-    said.textContent = slider.value;
-  };
-  say();
-  slider.oninput = say;
-  slider.onchange = () => turnTo("volume", slider.value, { volume: Number(slider.value) });
-  row.append(slider, said);
-  return row;
-}

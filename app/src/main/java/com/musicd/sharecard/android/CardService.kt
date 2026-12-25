@@ -93,6 +93,7 @@ class CardService : Service() {
         spotifyStore = SpotifyFile(this),
         libraryDir = File(filesDir, "library"),
         songWatch = SongWatcher(this),
+        volumeWatch = VolumeWatcher(this),
         isInstalled = ::hasApp
     )
 

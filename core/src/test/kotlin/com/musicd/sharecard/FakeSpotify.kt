@@ -1,6 +1,7 @@
 package com.musicd.sharecard
 
 import com.musicd.sharecard.device.SongWatch
+import com.musicd.sharecard.device.VolumeWatch
 import com.musicd.sharecard.discover.GenreLookup
 import com.musicd.sharecard.spotify.AddWhen
 import com.musicd.sharecard.spotify.Spotify
@@ -50,6 +51,9 @@ internal class FakeSpotify {
 
     /** The ones that take no commands. */
     var restricted = setOf<String>()
+
+    /** The ones that are no speaker. */
+    var phones: Set<String> = emptySet()
 
     /** The ones whose volume is turned on themselves. */
     var fixed = setOf<String>()
@@ -221,7 +225,8 @@ internal class FakeSpotify {
     }
 
     private fun device(name: String) = JSONObject().put("id", "id-$name").put("name", name)
-        .put("type", "Speaker").put("is_active", name == active).put("is_restricted", name in restricted)
+        .put("type", if (name in phones) "Smartphone" else "Speaker")
+        .put("is_active", name == active).put("is_restricted", name in restricted)
         .put("supports_volume", name !in fixed).put("volume_percent", 40)
 
     /** What is playing now is playing [on] this. */
@@ -272,9 +277,9 @@ internal class FakeSpotify {
 
     fun account(
         store: SpotifyStore, songs: SongWatch = SongWatch.NONE,
-        genres: GenreLookup = GenreLookup({ null }), dir: File? = null
+        genres: GenreLookup = GenreLookup({ null }), dir: File? = null, volume: VolumeWatch = VolumeWatch.NONE
     ) = Spotify(
-        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, genres, dir, accounts, api,
+        OkHttpClient(), store, { "http://127.0.0.1:8748/spotify" }, songs, volume, genres, dir, accounts, api,
         pause = {
             waits++
             now += it
