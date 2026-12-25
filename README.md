@@ -170,7 +170,7 @@ better described by Roon.
 
 ## Install
 
-[**Download musicd-share-card-1.0.55.apk**](dist/musicd-share-card-1.0.55.apk)
+[**Download musicd-share-card-1.0.56.apk**](dist/musicd-share-card-1.0.56.apk)
 and sideload it on an Android device running 8.0 or newer. Open it and the card
 is there. That's the whole thing — nothing else to run, no server, no account.
 
