@@ -2,7 +2,7 @@
 /* The one panel every screen is drawn in, and taking it over from the last one. */
 import {
   actions, errEl, headerEl, hintEl, linksEl, miniEl, nowEl, refresh, settingsBtn, simEl, stage, tabCard, tabHome,
-  tabLibrary, tabNew, tracksEl, wrap
+  tabLibrary, tabNew, tabSearch, tracksEl, wrap
 } from "./dom.js";
 import { state } from "./state.js";
 
@@ -97,14 +97,15 @@ export function panel(...parts) {
 /**
  * What is lit in the foot row, and what is around the screen: the card has the room and Refresh
  * over it, and the bar is for the screens that do not say themselves what is on.
- * @param {"now" | "card" | "home" | "new" | "library" | "settings"} which
+ * @param {"now" | "card" | "home" | "new" | "library" | "search" | "settings"} which
  */
 export function selectScreen(which) {
   const isPlaying = which === "now" || which === "card";
   headerEl.classList.toggle("hidden", which !== "card");
   miniEl.classList.toggle("hidden", isPlaying);
   for (const [tab, on] of /** @type {[HTMLElement, boolean][]} */ ([
-    [tabCard, isPlaying], [tabHome, which === "home"], [tabNew, which === "new"], [tabLibrary, which === "library"], [settingsBtn, which === "settings"]
+    [tabCard, isPlaying], [tabHome, which === "home"], [tabNew, which === "new"], [tabLibrary, which === "library"],
+    [tabSearch, which === "search"], [settingsBtn, which === "settings"]
   ])) {
     tab.setAttribute("aria-selected", String(on));
     tab.classList.toggle("on", on);

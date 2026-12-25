@@ -1,30 +1,99 @@
-/* The library: its bars, its search, and the screens that focus and keep it. */
-/* Both rows stay in reach, however far down the wall somebody is. */
-.library-bars {
+/* The library and the screens that focus, sort and keep it, as Mandarin has them. */
+/* The way back and the pills lie over the sleeves, however far down the wall somebody is. */
+.wall-bar {
   position: sticky;
   z-index: 1;
   top: 0;
-  padding: 10px 0 8px;
-  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 14px;
+  pointer-events: none;
 }
-.library-bars .focusbar { position: static; align-items: center; padding: 0 10px; }
-.library-bars .focusbar + .focusbar { margin-top: 8px; }
-#library-sort { display: flex; align-items: center; gap: 4px; padding-right: 9px; }
-.newwall-note:empty { display: none; }
-.library-search {
-  flex: 1;
-  min-width: 90px;
-  min-height: 36px;
-  padding: 7px 14px;
-  border: 1px solid var(--line);
+.wall-bar > * { pointer-events: auto; }
+.wall-pills { display: flex; gap: 8px; }
+.wall-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border: 0;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
-  /* Any smaller and an iPhone zooms in on it. */
-  font-size: 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
 }
-.library-search:focus { border-color: var(--accent); outline: none; }
+.wall-pill:active { transform: scale(.95); }
+.wall-pill svg { width: 15px; height: 15px; }
+.wall-pill b {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--on-accent);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+#library-marks { padding: 0 9px; }
+.wall-head {
+  margin: 14px 14px 0;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: .01em;
+}
+.newwall-note:empty { display: none; }
+.wall-head + .newwall-note { padding: 8px 14px 0; }
+
+/* Mandarin's card: the sleeve inset, a hairline under it, and three lines however many are used. */
+.newgrid.cards { gap: 12px 8px; padding: 14px; }
+.cards .newtile { gap: 0; padding: 0; overflow: hidden; }
+.cards .newtile-art { width: calc(100% - 16px); margin: 8px; border-radius: 6px; }
+.cards .newtile > span {
+  display: block;
+  min-height: 14.65px;
+  padding: 1px 10px 0;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cards .newtile > .newtile-name { padding-top: 11px; border-top: 1px solid var(--line); font-size: 12px; line-height: 15px; }
+.cards .newtile > .newtile-why { min-height: 24.65px; padding-bottom: 10px; }
+.ghost i { display: block; width: 80%; height: 12px; margin-top: 4px; border-radius: 3px; background: var(--surface-2); }
+.ghost i:first-child { width: 100%; height: auto; margin: 0 0 11px; aspect-ratio: 1 / 1; border-radius: 12px; }
+.ghost i:last-child { width: 55%; margin-bottom: 14px; }
+
+.sort-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 13px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sort-row > i { width: 20px; font-size: 19px; font-style: normal; line-height: 1; text-align: center; }
+.sort-row b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.sort-row small { color: var(--text-dim); font-size: 11.5px; }
+.sort-row[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+
 .newwall-end .primary,
 .home .primary,
 .queue-bar .primary {
@@ -62,9 +131,3 @@
   cursor: pointer;
 }
 .set-list .mark .set-list-note { max-width: 100%; flex: none; white-space: normal; }
-
-/* The four that are always there fit beside each other on the narrowest phone. */
-@media (max-width: 359px) {
-  .library-bars .focusbar { gap: 6px; }
-  .library-bars .focusbar .focus-pill { padding-right: 8px; padding-left: 8px; }
-}

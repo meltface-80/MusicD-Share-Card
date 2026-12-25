@@ -1,0 +1,79 @@
+/* Search: Mandarin's field across the top, and what was found under it. */
+.search-bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-field svg { flex: none; width: 18px; height: 18px; color: var(--accent); }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  appearance: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  /* Any smaller and an iPhone zooms in on it. */
+  font-size: 16px;
+}
+.search-field input::placeholder { color: var(--text-faint); }
+/* There is a cross beside it already. */
+.search-field input::-webkit-search-cancel-button { display: none; }
+.search-clear,
+.sheet-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.search-hint { margin: 0; padding: 18px 14px; color: var(--text-dim); font-size: 13px; }
+.found { transition: opacity .15s; }
+.found.old { opacity: .45; }
+.found h3 {
+  margin: 14px 14px 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+.found .newwall-note { padding: 8px 14px 0; }
+.found .newgrid { padding-top: 8px; padding-bottom: 8px; }
+.found .newgrid:empty { display: none; }
+.found-more {
+  display: block;
+  margin: 4px auto 6px;
+  padding: 9px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

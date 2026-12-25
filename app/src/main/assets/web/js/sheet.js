@@ -21,6 +21,7 @@ export function closeSheet() {
   el("sheet-body").replaceChildren();
 }
 
+el("sheet-close").onclick = () => closeSheet();
 sheet.addEventListener("click", (e) => {
   if (e.target === sheet) closeSheet();
 });

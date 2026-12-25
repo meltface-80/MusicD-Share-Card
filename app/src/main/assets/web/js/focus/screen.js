@@ -53,7 +53,7 @@ function draw(all, decades, show) {
     addBookmark(name, currentFocus());
     paintBookmarks(all);
   };
-  const form = bindForm(all, { current: currentFocus, set: setFocus, painted: () => paintBookmarks(all) });
+  const form = bindForm(stage, all, { current: currentFocus, set: setFocus, painted: () => paintBookmarks(all) });
 }
 
 /** The bookmarks there are, and whether this focus can be another. @param {Genre[]} all */

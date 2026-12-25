@@ -1,10 +1,9 @@
 // @ts-check
-/* The Library tab: the albums and playlists saved at Spotify, to choose one and play it. */
+/* The Library: the albums saved at Spotify, and the playlists that Home opens, to choose one and play it. */
 import { errEl, stage } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, getJson } from "../net.js";
-import { claimStage, clearCardRows, selectScreen, showNode, spinnerHtml } from "../stage.js";
-import { recall, remember } from "../storage.js";
+import { claimStage, clearCardRows, selectScreen, showNode } from "../stage.js";
 import { element, says, tile } from "../tiles.js";
 import { count } from "../focus/choices.js";
 import { libraryBar } from "./bar.js";
@@ -18,28 +17,31 @@ import { currentView, setView, viewQuery } from "./view.js";
  * @typedef {object} Part what the server answers with
  * @property {Kept[]} items
  * @property {number} matches how many there are in this view, of which these are some
+ * @property {number} total how many there are on the shelf
  * @property {string} note what there is to say about them
  * @property {boolean} more whether this view will change, and `have` is what to wait with for that
  * @property {number} have
  * @property {boolean} [signIn]
  */
 
-const SHELF_KEY = "sharecard.shelf";
-
 /** How many sleeves are asked for at a time, and how far from the last one the next are. */
 const MANY = 60;
 const AHEAD_PX = 1500;
-const TYPING_MS = 150;
+
+/** @typedef {"albums" | "playlists"} Shelf */
+
+/** The one that is shown. @type {Shelf} */
+let shelf = "albums";
 
 /**
  * @typedef {object} Wall one shelf as it is on the screen, kept so that Back finds it as it was
- * @property {string} shelf
+ * @property {Shelf} shelf
  * @property {string} query how it is shown, in the words the server is asked with
  * @property {HTMLElement} node
+ * @property {HTMLElement} head
  * @property {HTMLElement} note
  * @property {Element} grid
  * @property {Element} end
- * @property {HTMLInputElement} search
  * @property {Map<string, { one: HTMLElement, item: Kept }>} tiles by address, in the order they are shown
  * @property {number} matches how many there are in all
  * @property {number} turn which question is the last one, so that an answer to another is let go
@@ -55,11 +57,13 @@ export function forgetLibrary() {
   wall = null;
 }
 
-/** A shelf from its top, in this view or as it was left. @param {"albums" | "playlists"} shelf @param {import("./view.js").View} [view] */
-export function openShelf(shelf, view) {
-  forgetLibrary();
-  remember(SHELF_KEY, shelf);
-  if (view) setView(shelf, view);
+/** A shelf in this view, or as it was left. @param {Shelf} which @param {import("./view.js").View} [view] */
+export function openShelf(which, view) {
+  shelf = which;
+  if (view) {
+    forgetLibrary();
+    setView(shelf, view);
+  }
   showLibrary(false);
 }
 
@@ -68,32 +72,17 @@ export async function showLibrary(force) {
   const mine = claimStage();
   clearCardRows();
   selectScreen("library");
-  const shelf = recall(SHELF_KEY) === "playlists" ? "playlists" : "albums";
   const query = viewQuery(currentView(shelf));
-  const typed = wall?.shelf === shelf ? wall.search.value : "";
   const isKept = !force && wall?.shelf === shelf && wall.query === query;
-  if (!isKept) wall = newWall(shelf, query, typed);
+  if (!isKept) wall = newWall(query);
   const here = /** @type {Wall} */ (wall);
-  here.node.firstElementChild?.replaceWith(libraryBar(shelf, here.search, (id) => {
-    remember(SHELF_KEY, id);
-    showLibrary(false);
-  }, () => showLibrary(true)));
+  here.node.firstElementChild?.replaceWith(libraryBar(shelf, () => showLibrary(false), () => showLibrary(true)));
   showNode(here.node);
   stage.scrollTop = here.top;
   stage.onscroll = () => {
     if (mine !== state.token) return;
     here.top = stage.scrollTop;
     add(mine, here);
-  };
-  let typing = 0;
-  here.search.oninput = () => {
-    clearTimeout(typing);
-    // An empty field is not half a word, so nothing more is to be waited for.
-    typing = window.setTimeout(() => {
-      if (mine !== state.token) return;
-      stage.scrollTop = 0;
-      follow(mine, here, "", MANY);
-    }, here.search.value ? TYPING_MS : 0);
   };
   await follow(mine, here, force ? "&refresh=1" : "", Math.max(MANY, here.tiles.size));
 }
@@ -138,20 +127,22 @@ async function add(mine, here) {
 
 /** @param {number} mine @param {Wall} here @param {number} turn @param {string} more @returns {Promise<Part | null>} */
 async function fetchPart(mine, here, turn, more) {
-  const typed = here.search.value.trim();
-  const view = [`shelf=${here.shelf}`, here.query, typed && `find=${encodeURIComponent(typed)}`].filter(Boolean).join("&");
+  const view = [`shelf=${here.shelf}`, here.query].filter(Boolean).join("&");
   const isWanted = () => mine === state.token && turn === here.turn;
   try {
     /** @type {Part} */
     const part = await getJson(`/api/spotify/library?${view}${more}`, { signal: state.requests?.signal });
     if (!isWanted()) return null;
     if (!part.signIn) return part;
+    here.grid.replaceChildren();
     here.end.replaceChildren(askToSignIn());
     forgetLibrary();
   } catch (e) {
     if (!isWanted()) return null;
     errEl.textContent = errorText(e);
-    if (!here.tiles.size) here.end.replaceChildren(says("Your library could not be read.", ""));
+    if (here.tiles.size) return null;
+    here.grid.replaceChildren();
+    here.end.replaceChildren(says("Your library could not be read.", ""));
   }
   return null;
 }
@@ -160,11 +151,9 @@ async function fetchPart(mine, here, turn, more) {
 function draw(here, part, at) {
   const before = here.tiles;
   if (!at) here.tiles = new Map();
-  const isDated = here.query.includes("sort=released");
   for (const item of part.items) {
     const was = before.get(item.uri);
-    const line = item.isPlaylist ? item.released || "" : isDated ? (item.released || "").slice(0, 4) : "";
-    const one = was && was.item.released === item.released ? was.one : tile(item, line, () => showKept(item));
+    const one = was && was.item.released === item.released ? was.one : tile(item, lastLine(item), () => showKept(item));
     here.tiles.set(item.uri, { one, item });
   }
   const wanted = [...here.tiles.values()].map(({ one }) => one);
@@ -174,32 +163,41 @@ function draw(here, part, at) {
   while (here.grid.children.length > same) here.grid.lastElementChild?.remove();
   here.grid.append(...wanted.slice(same));
   here.matches = part.matches;
+  here.head.textContent = heading(here, part);
   here.note.textContent = part.note;
   if (wanted.length) here.end.replaceChildren();
 }
 
-/** @param {string} shelf @param {string} query @param {string} typed @returns {Wall} */
-function newWall(shelf, query, typed) {
-  const node = element('<div class="newwall"><div></div><p class="newwall-note" role="status"></p>' +
-    '<div class="newgrid"></div><div class="newwall-end"></div></div>');
-  const [, note, grid, end] = /** @type {HTMLCollectionOf<HTMLElement>} */ (node.children);
-  end.innerHTML = spinnerHtml("Reading your library…");
-  const search = document.createElement("input");
-  search.className = "library-search";
-  search.type = "search";
-  search.placeholder = "Search";
-  search.setAttribute("aria-label", "Search your library");
-  search.autocomplete = "off";
-  search.value = typed;
-  // The keyboard is in the way of what it found.
-  search.onkeydown = (e) => { if (e.key === "Enter") search.blur(); };
-  return { shelf, query, node, note, grid, end, search, tiles: new Map(), matches: 0, turn: 0,
-    isAdding: false, top: 0 };
+/** The year of a record, or how many songs a playlist has. @param {Kept} item */
+export const lastLine = (item) => item.isPlaylist ? item.released || "" : (item.released || "").slice(0, 4);
+
+/** "Library · 1,203 albums", or how many of them are in the focus. @param {Wall} here @param {Part} part */
+function heading(here, part) {
+  if (here.shelf === "playlists") return `Playlists · ${inFigures(part.total)}`;
+  const isFocused = count(currentView("albums").focus) > 0;
+  const many = isFocused ? part.matches : part.total;
+  return `Library · ${inFigures(many)}${isFocused ? " matching" : ""} album${many === 1 ? "" : "s"}`;
 }
+
+/** @param {number} many */
+const inFigures = (many) => many.toLocaleString("en-GB");
+
+/** @param {string} query @returns {Wall} */
+function newWall(query) {
+  const node = element('<div class="newwall"><div></div><h2 class="wall-head"></h2><p class="newwall-note" role="status"></p>' +
+    `<div class="newgrid cards">${GHOST.repeat(GHOSTS)}</div><div class="newwall-end"></div></div>`);
+  const [, head, note, grid, end] = /** @type {HTMLCollectionOf<HTMLElement>} */ (node.children);
+  head.textContent = shelf === "albums" ? "Library" : "Playlists";
+  return { shelf, query, node, head, note, grid, end, tiles: new Map(), matches: 0, turn: 0, isAdding: false, top: 0 };
+}
+
+/** Where the first ones will be. */
+const GHOST = '<div class="ghost" aria-hidden="true"><i></i><i></i><i></i></div>';
+const GHOSTS = 12;
 
 /** @param {Wall} here */
 function sayIfNone(here) {
-  const why = here.search.value.trim() ? "Nothing in your library is called that."
-    : count(currentView(here.shelf).focus) ? "None of your albums are in this focus." : "Nothing is saved here yet.";
-  here.end.replaceChildren(...(here.tiles.size ? [] : [says(why, "")]));
+  if (here.tiles.size) return;
+  here.end.replaceChildren(says(
+    count(currentView(here.shelf).focus) ? "None of your albums are in this focus." : "Nothing is saved here yet.", ""));
 }

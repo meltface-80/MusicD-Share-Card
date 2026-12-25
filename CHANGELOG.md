@@ -3,6 +3,19 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.57
+
+- **Search all of Spotify.** Tap the magnifying glass, new in the row at the foot of the screen, and type.
+  What is in your library comes first, then your playlists, and then every other album Spotify has under
+  that name, with singles and EPs marked. Tap one to play it, add it to the queue or save it.
+- **The Library looks like Mandarin's.** Three to a row on cards with the year under each, how many
+  albums you have over them, and Back, **Focus**, **Sort** and your bookmarks on top, wherever you are.
+- **Focus** and **Sort** come up from the foot of the screen, and the albums stay behind them. **Look again
+  at Spotify** is in **Sort** now.
+- The search field is only there once you tap the magnifying glass. The cross clears it, and then closes it.
+- Your playlists open from **Home**, and a bookmark from the ribbon at the top of the Library.
+- **Recently played** has the years as well.
+
 ## 1.0.56
 
 - **The volume slider goes with your phone's volume buttons.** Open the volume, from the bar or on Now

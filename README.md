@@ -18,7 +18,7 @@ anywhere.
 Under the card it links to the **Wikipedia** article and to the music apps you use.
 
 With [Spotify connected](#adding-to-spotify) the row at the foot of the screen has **Home**, **Library**,
-**Discover** and **Settings**, and a bar over it says what is playing. Tap the bar for a player with the
+**Search**, **Discover** and **Settings**, and a bar over it says what is playing. Tap the bar for a player with the
 queue behind it. The button at its top right makes the card. Without Spotify the card is the first screen.
 
 <p>
@@ -342,23 +342,23 @@ music ends with the last of them. The screen says so before you change anything.
 
 ## Your Spotify library
 
-With Spotify connected there is a **Library** in the foot row on the phone. It has the albums you
-saved and your playlists.
+With Spotify connected there is a **Library** in the foot row on the phone, with the albums you saved.
+Your playlists open from **Home**.
 
 - **Tap an album** to play it now, add it to the end of the one that is on, or read about it. Its
   tracks are listed there: tap one to play the album from that one on.
 - **Tap a playlist** for the same, or to open it in Spotify.
-- **Search** by any part of a name. Accents and dots do not matter: *rem* finds R.E.M.
+- **Search** is the magnifying glass in the foot row. It finds what is in your library by any part of a
+  name, and under that whatever else Spotify has, to play, add or save.
 - **Focus** keeps the albums to some genres, styles or decades, or to what you saved lately. It says
   how many you have of each.
 - **Sort** by when you saved it, album, artist, release date or at random. Tap the same one again to
   turn it round.
-- **Bookmarks** keep a focus and an order under a name of your own, one tap away.
+- **Bookmarks**, behind the ribbon, keep a focus and an order under a name of your own.
 
 The first time, all of it is read from Spotify: a few seconds for hundreds of albums, two or three
-minutes for ten thousand. You can use what is there already. It is kept on the phone, and after
-that only what changed is asked for, when you open the library after an hour or press the
-round arrow.
+minutes for ten thousand. You can use what is there already. After that only what changed is asked
+for, when you open the library after an hour or tap **Look again at Spotify** in **Sort**.
 
 Genres and original release dates come from MusicBrainz, the first time you open Focus or sort by
 release date. That is once for every album, and half an hour or more for many thousands. It goes on
@@ -367,9 +367,10 @@ while you do something else.
 If you connected Spotify before version 1.0.49, the library asks you to sign in once more, because
 Spotify wants your permission for it. Signing out of Spotify in Settings removes what was kept.
 
-<img src="docs/screenshots/library.jpg" width="360" alt="Library: Albums and Playlists to choose from and a search field at the top, Focus, Sort and bookmarks under them, then nine sleeves with the album and the artist">
+<img src="docs/screenshots/library.jpg" width="360" alt="Library: Back, Focus, Sort and bookmarks at the top, how many albums there are, then nine sleeves on cards with the album, the artist and the year">
 
 <img src="docs/screenshots/library-focus.jpg" width="360" alt="The library's Focus: saved in the last month to the last year, decades from and to, and the genres with how many albums there are of each">
+<img src="docs/screenshots/search.jpg" width="360" alt="Search: a field at the top with a word in it, the album in the library that matches, and under it six more by the same band on Spotify">
 
 ## If something looks wrong
 

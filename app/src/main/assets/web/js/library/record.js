@@ -1,7 +1,7 @@
 // @ts-check
 /* One album or playlist chosen from the library. */
 import { actions, link } from "../dom.js";
-import { claimStage, clearCardRows, showNode } from "../stage.js";
+import { claimStage, clearCardRows, selectScreen, showNode } from "../stage.js";
 import { listSongs } from "../songs.js";
 import { sleeve } from "../tiles.js";
 import { playButton, showRecord, tapped } from "../record.js";
@@ -15,11 +15,12 @@ export function showKept(item, from) {
   }
   claimStage();
   clearCardRows();
+  selectScreen(from?.screen || "library");
   showNode(sleeve(item));
   actions.replaceChildren(
     playButton(item),
     link("https://open.spotify.com/playlist/" + item.uri.split(":")[2], "Open in Spotify", "half"),
-    tapped("", "Back to Library", () => showLibrary(false))
+    tapped("", from?.back || "Back to Library", from?.show || (() => showLibrary(false)))
   );
   actions.firstElementChild?.classList.add("half");
   listSongs(item);

@@ -151,16 +151,3 @@
   .home { padding-right: 10px; padding-left: 10px; }
   .home-words > b { font-size: 12.5px; }
 }
-
-.home-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 12px 10px;
-}
-.home-head h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 21px;
-  font-weight: 400;
-}

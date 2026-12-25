@@ -17,7 +17,25 @@ internal data class Kept(
     val artUrl: String,
     /** When it was saved, as "2026-12-24T20:15:00Z". */
     val addedAt: String = ""
-)
+) {
+
+    companion object {
+        /** An album as Spotify tells of it, in a library or out of it. */
+        fun album(json: JSONObject, addedAt: String = "") = Kept(
+            json.str("uri"), json.str("name"), actsOf(json), json.str("release_date"), json.optInt("total_tracks"),
+            sleeve(json), addedAt
+        )
+
+        /** The smallest that is still sharp on a tile. They come widest first, and a playlist's have no width. */
+        fun sleeve(json: JSONObject): String {
+            val images = objects(json.optJSONArray("images"))
+            val sharp = images.lastOrNull { it.optInt("width") >= SHARP } ?: images.firstOrNull()
+            return sharp?.str("url").orEmpty()
+        }
+
+        private const val SHARP = 250
+    }
+}
 
 /** The person's own library at Spotify: what is saved in it, and saving an album to it. */
 internal class SpotifyLibrary(
@@ -66,27 +84,15 @@ internal class SpotifyLibrary(
         .distinctBy { it.uri }
 
     /** One that was taken down keeps its place in a library, without a name. */
-    private fun album(saved: JSONObject): Kept {
-        val json = saved.optJSONObject("album") ?: JSONObject()
-        return Kept(
-            json.str("uri"), json.str("name"), actsOf(json), json.str("release_date"), json.optInt("total_tracks"),
-            sleeve(json), saved.str("added_at")
-        )
-    }
+    private fun album(saved: JSONObject): Kept =
+        Kept.album(saved.optJSONObject("album") ?: JSONObject(), saved.str("added_at"))
 
     private fun playlist(json: JSONObject): Kept {
         val songs = (json.optJSONObject("items") ?: json.optJSONObject("tracks"))?.optInt("total") ?: 0
         return Kept(
             json.str("uri"), json.str("name"), json.optJSONObject("owner")?.str("display_name").orEmpty(), "", songs,
-            sleeve(json)
+            Kept.sleeve(json)
         )
-    }
-
-    /** The smallest that is still sharp on a tile. They come widest first, and a playlist's have no width. */
-    private fun sleeve(json: JSONObject): String {
-        val images = objects(json.optJSONArray("images"))
-        val sharp = images.lastOrNull { it.optInt("width") >= SHARP } ?: images.firstOrNull()
-        return sharp?.str("url").orEmpty()
     }
 
     /** Whether the album at [uri] is saved, or null when Spotify does not say. Not allowed to look is "no". */
@@ -120,7 +126,6 @@ internal class SpotifyLibrary(
         const val ASK = "Spotify has to ask you once more before Share Card may use your library. " +
             "Settings → Spotify → Sign in again."
 
-        private const val SHARP = 250
         private const val MAX_NOTES = 6
     }
 }

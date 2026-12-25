@@ -42,7 +42,9 @@ class Spotify(
     /** When the page looks without anybody having pressed anything. */
     internal val ownLooks = OwnLooks(traffic, clock)
 
-    internal val library = Library(SpotifyLibrary(web, quick, signIn), libraryGenres, libraryDir, pause = pause)
+    internal val library = Library(
+        SpotifyLibrary(web, quick, signIn), SpotifySearch(web, clock), libraryGenres, libraryDir, pause = pause
+    )
 
     private val albums = SpotifyAlbums(web)
 

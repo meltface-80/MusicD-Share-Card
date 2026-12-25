@@ -33,8 +33,7 @@
   white-space: nowrap;
 }
 .focus-pill svg { flex: none; width: 18px; height: 18px; }
-/* Those that are only a picture. */
-.focus-pill.ribbon,
+/* The one that is only a picture. */
 .focus-pill.again {
   display: flex;
   align-items: center;

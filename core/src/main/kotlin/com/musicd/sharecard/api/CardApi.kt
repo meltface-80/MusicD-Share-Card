@@ -115,6 +115,7 @@ class CardApi(
         "/api/spotify/library/genres" to read(library::genres),
         "/api/spotify/home" to read(library::home),
         "/api/spotify/songs" to read(songs::read),
+        "/api/spotify/search" to read(library::search),
         "/api/spotify/played" to read(library::played),
         "/api/spotify/save" to write(change = library::save),
         "/api/setup" to read(settings::setup),
