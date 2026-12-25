@@ -56,6 +56,7 @@ class SessionWatch private constructor(
         heard.forEach { it.stop() }
         heard = controllers.filter { app == null || it.packageName == app }.map(ear)
         heard.forEach { it.start(main) }
+        Log.d(TAG, "listening to ${heard.size} session(s) of ${app ?: "this phone"}")
         return heard
     }
 

@@ -12,14 +12,14 @@ import com.musicd.sharecard.meta.StreamingLinks
  */
 internal class Loudness(watch: VolumeWatch, private val player: SpotifyPlayer) {
 
-    private val notes = AttemptLog(MAX_NOTES)
+    private val notes = AttemptLog(MAX_NOTES, "Volume")
 
     @Volatile private var level: Level? = null
 
     private val hearing = Hearing<Level>({ watch.start(StreamingLinks.SPOTIFY_APP, it) }) { now ->
         val isNews = level != now
         level = now
-        if (isNews) notes.note("volume ${now.step} of ${now.steps}" + if (now.isElsewhere) ", elsewhere" else "")
+        if (isNews) notes.note(inWords(now))
         isNews
     }
 
@@ -37,7 +37,12 @@ internal class Loudness(watch: VolumeWatch, private val player: SpotifyPlayer) {
         return level?.takeIf { it.isElsewhere || device.isPhone }?.percent(player.volume)
     }
 
+    /** Whether the phone told, and of whose volume, is all there is to go by when the slider stands still. */
+    private fun inWords(told: Level) =
+        "the phone says ${told.step} of ${told.steps} ${if (told.isElsewhere) "elsewhere" else "here"}, " +
+            "and Spotify is on ${player.device?.name ?: "nothing"}: ${now() ?: "not its volume"}"
+
     private companion object {
-        const val MAX_NOTES = 4
+        const val MAX_NOTES = 8
     }
 }

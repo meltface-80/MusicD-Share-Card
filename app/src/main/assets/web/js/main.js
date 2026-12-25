@@ -11,6 +11,7 @@ import { hasPlayer, offerLibrary } from "./library/tab.js";
 import { lookByItself } from "./now/again.js";
 import { startBar } from "./now/bar.js";
 import { follow, look } from "./now/follow.js";
+import { keyPressed } from "./now/keys.js";
 import { showRecord } from "./record.js";
 import { openSearch, showSearch } from "./search/screen.js";
 import { showSettings } from "./settings/menu.js";
@@ -66,6 +67,10 @@ for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
 // this page sent them to, and at no other time.
 /** @type {any} */ (window).shareCardReturned = () => {
   if (stage.querySelector(".grant")) checkGrant(false);
+};
+// And with each press of a volume key, which Android goes on to do its own with.
+/** @type {any} */ (window).shareCardTurned = () => {
+  keyPressed();
 };
 
 offerLibrary().then(() => {

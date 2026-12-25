@@ -48,6 +48,14 @@ class ShellContractTest {
     }
 
     @Test
+    fun `the page is told of a volume key, and Android still gets it`() {
+        val body = SourceText.function(shell, "dispatchKeyEvent")
+        assertTrue(body.contains("shareCardTurned"))
+        assertEquals("return super.dispatchKeyEvent(event)", Regex("return .*").findAll(body).single().value)
+        assertTrue(page.contains("shareCardTurned ="))
+    }
+
+    @Test
     fun `the page is loaded once and never reloaded`() {
         assertFalse(shell.contains("onResume"))
         assertFalse(shell.contains(".reload()"))

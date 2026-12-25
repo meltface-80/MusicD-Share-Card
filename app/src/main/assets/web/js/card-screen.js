@@ -12,6 +12,7 @@ import { buildActions, drawCardHint } from "./actions.js";
 import { buildLinks, upgradeQobuz } from "./links.js";
 import { buildSimilar } from "./similar.js";
 import { note } from "./log.js";
+import { wait } from "./wait.js";
 
 /** What the lookups get before the card is painted without them. */
 const HEAD_START_MS = 250;
@@ -103,9 +104,6 @@ function trace(build, from, drawn) {
   const ms = (/** @type {number} */ to) => Math.round(to - from) + " ms";
   note("info", `card "${build.playing.album}": drawn in ${ms(drawn)}, complete in ${ms(performance.now())}`);
 }
-
-/** @param {number} ms @returns {Promise<null>} */
-const wait = (ms) => new Promise((resolve) => { setTimeout(() => resolve(null), ms); });
 
 /**
  * The card is measured in this font, so drawing it early would wrap its words
