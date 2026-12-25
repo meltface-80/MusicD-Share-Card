@@ -49,6 +49,25 @@ test("the phone tells of the next song, and only the phone and Spotify are asked
   assert.deepEqual(page.faults, []);
 });
 
+test("on a record by many acts the buttons stay from song to song, though Spotify is behind", async () => {
+  const jose = { ...own, album: "Christmas Hits", artist: "José Feliciano", track: "Feliz Navidad" };
+  const { page, said, its } = await openWith();
+  its.here = jose;
+  said.first = controls(true, { track: "Feliz Navidad" });
+  its.tell();
+  await plays(page, "Feliz Navidad");
+  its.here = { ...jose, artist: "Wham!", track: "Last Christmas" };
+  said.first = { looked: false, nextMs: 400 };
+  its.tell();
+  await plays(page, "Last Christmas");
+  assert.match((await words(page))[1], /Wham!/);
+  app.asked.length = 0;
+  said.first = controls(true, { track: "Last Christmas (Remastered)" });
+  assert.equal(await page.locator(".np .pause").count(), 1, "it can still be paused");
+  await plays(page, "Last Christmas (Remastered)");
+  assert.deepEqual(page.faults, []);
+});
+
 test("a pause on the phone is seen here, and Spotify is told that it was one", async () => {
   const { page, said, its } = await openWith();
   await page.waitForSelector(".np .pause");

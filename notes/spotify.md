@@ -63,6 +63,10 @@ the documentation like the rest. Pause and play have been seen to work with the 
 
 - They are drawn only when Spotify plays the record that is shown, by both names. On another record
   they would act on something nobody is looking at.
+- An album by many acts is filed under "Various Artists", and a phone and most rooms tell who sings the
+  song. Either name will do (`OnDevice.isBy`), and the next card names whom the last one named. While
+  Spotify still has the last song the names differ, and the buttons stay (`otherSong`, `ManyActsTest`).
+- Where Spotify does not answer the page keeps what it has, and looks again when the server says.
 - Spotify takes a command before its own answers know of it. `SpotifyRemote` asks up to five times,
   400 ms apart, until they agree. One that never does is believed: the command was taken.
 - After a skip to another album the answer carries the new card. The phone and the rooms may be a
