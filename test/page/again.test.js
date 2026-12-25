@@ -212,7 +212,12 @@ test("a press and an answer on its way are not disturbed", async () => {
 
   const first = held();
   said.first = async () => { await first.until; return controls(true); };
+  app.asked.length = 0;
   await lookAgain(page);
+  // Home hears from this phone before it asks Spotify, and until then there is no answer to wait for.
+  const isAsked = () => asked().some((line) => line.startsWith("spotify/player"));
+  for (let n = 0; n < 500 && !isAsked(); n++) await pause(10);
+  assert.ok(isAsked(), "Home did not ask");
   app.asked.length = 0;
   await goAway(page);
   await comeBack(page);
