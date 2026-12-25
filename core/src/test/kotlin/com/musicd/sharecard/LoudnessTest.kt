@@ -104,6 +104,15 @@ class LoudnessTest {
     }
 
     @Test
+    fun `the diagnostics say what the phone told, and why that is of no use`() {
+        ask()
+        turned(Level(3, 15, isElsewhere = false))
+        val said = r7.api.get("/api/debug", from = ON_DEVICE).body.decodeToString()
+        assertTrue(said, "the phone says 10 of 25 elsewhere, and Spotify is on FiiO R7: 40" in said)
+        assertTrue(said, "the phone says 3 of 15 here, and Spotify is on FiiO R7: not its volume" in said)
+    }
+
+    @Test
     fun `while Spotify is not open on the phone, how loud it is is not known`() {
         assertNull(turned(VolumeWatch.SILENT).volume)
     }

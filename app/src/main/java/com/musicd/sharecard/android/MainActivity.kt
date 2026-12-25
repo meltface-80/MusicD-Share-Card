@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -129,6 +130,15 @@ class MainActivity : Activity() {
         web.evaluateJavascript("window.shareCardReturned && window.shareCardReturned()", null)
     }
 
+    /** The page is told of each press of a volume key, and Android then does with it what it always does. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in VOLUME_KEYS) {
+            if (event.repeatCount == 0) Log.d(TAG, "volume key ${KeyEvent.keyCodeToString(event.keyCode)}")
+            web.evaluateJavascript("window.shareCardTurned && window.shareCardTurned()", null)
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     /** The service goes on: closing the window must not take the card off the network. */
     override fun onDestroy() {
         Log.i(TAG, "window closed")
@@ -147,5 +157,6 @@ class MainActivity : Activity() {
         const val SERVER_POLL_MS = 100L
         const val PADDING = 64
         const val MESSAGE_SP = 15f
+        val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN)
     }
 }

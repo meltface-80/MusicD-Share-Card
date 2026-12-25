@@ -3,6 +3,14 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.58
+
+- **The volume slider goes with your phone's volume buttons**, where it stood still before. The app now
+  sees the buttons itself, and when the slider does not move with them it asks Spotify how loud it is.
+- A slider that you only touched, without moving it, no longer stops following. That goes for the volume
+  and for the place in the song.
+- The diagnostics say what your phone told of the volume, in case it still stands still.
+
 ## 1.0.57
 
 - **Search all of Spotify.** Tap the magnifying glass, new in the row at the foot of the screen, and type.

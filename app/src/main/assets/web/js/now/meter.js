@@ -2,6 +2,7 @@
 /* How far the song is: Mandarin's row of brass segments, and the clock that lights them. */
 import { on, place, whenChanged } from "./on.js";
 import { turnTo } from "./press.js";
+import { isHeld, slider } from "./slider.js";
 
 const TICK_MS = 1000;
 
@@ -24,22 +25,13 @@ export function meter() {
 export function seekBar() {
   const one = document.createElement("div");
   one.className = "seek";
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.step = "1000";
-  slider.setAttribute("aria-label", "Place in the song");
+  const bar = slider("Place in the song", (to) => light(one, Number(to), Number(bar.max)),
+    (to) => turnTo("seek", to, { atMs: Number(to) }));
+  bar.step = "1000";
   const times = document.createElement("div");
   times.className = "seek-times";
   times.innerHTML = "<span></span><span></span>";
-  slider.oninput = () => {
-    slider.dataset.held = "1";
-    light(one, Number(slider.value), Number(slider.max));
-  };
-  slider.onchange = () => {
-    delete slider.dataset.held;
-    turnTo("seek", slider.value, { atMs: Number(slider.value) });
-  };
-  one.append(meter(), slider, times);
+  one.append(meter(), bar, times);
   return one;
 }
 
@@ -56,14 +48,13 @@ function light(bar, at, length) {
 function draw() {
   const { at, length } = place() || { at: 0, length: 0 };
   for (const bar of document.querySelectorAll(".mini, .seek")) {
-    const slider = bar.querySelector("input");
-    // Somebody has hold of it.
-    if (slider?.dataset.held) continue;
-    if (slider) {
-      slider.max = String(length);
-      slider.value = String(at);
-      slider.disabled = !length || !on.controls?.sets.includes("seek");
-      slider.setAttribute("aria-valuetext", length ? `${clock(at)} of ${clock(length)}` : "");
+    const handle = bar.querySelector("input");
+    if (handle) {
+      if (isHeld(handle)) continue;
+      handle.max = String(length);
+      handle.value = String(at);
+      handle.disabled = !length || !on.controls?.sets.includes("seek");
+      handle.setAttribute("aria-valuetext", length ? `${clock(at)} of ${clock(length)}` : "");
     }
     light(bar, at, length);
   }
