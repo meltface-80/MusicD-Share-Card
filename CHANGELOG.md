@@ -3,6 +3,12 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.59
+
+- **The controls are back on compilations.** Play, pause, skip, volume and the queue were missing on albums
+  by various artists, such as a Christmas collection, and are there now with every song on them.
+- When Spotify does not answer for a moment the controls stay on the screen, where they went away before.
+
 ## 1.0.58
 
 - **The volume slider goes with your phone's volume buttons**, where it stood still before. The app now

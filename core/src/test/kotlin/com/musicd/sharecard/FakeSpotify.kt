@@ -42,6 +42,9 @@ internal class FakeSpotify {
     /** What it knows, by id: the title, the artist and how many songs. */
     val albums = linkedMapOf<String, Triple<String, String, Int>>()
 
+    /** Who sings a song, by "goo-1", where it matters. */
+    val singers = mutableMapOf<String, String>()
+
     /** The ones that are no albums. */
     val singles = mutableSetOf<String>()
 
@@ -258,7 +261,7 @@ internal class FakeSpotify {
 
     /** The song as the list of what is to come has it. */
     fun coming(id: String, number: Int): JSONObject =
-        track(id, number).put("artists", acts("A Guest")).put("album", record(id))
+        track(id, number).put("artists", acts(singers["$id-$number"] ?: "A Guest")).put("album", record(id))
 
     private fun track(id: String, number: Int) = JSONObject().put("uri", "spotify:track:$id-$number")
         .put("name", "$id $number").put("disc_number", 1).put("track_number", number)

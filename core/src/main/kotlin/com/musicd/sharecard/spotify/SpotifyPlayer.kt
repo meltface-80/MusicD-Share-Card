@@ -1,6 +1,7 @@
 package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.bool
+import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.str
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
@@ -55,8 +56,16 @@ internal data class OnDevice(
     val lengthMs: Long = 0,
     val shuffled: Boolean = false,
     /** "off", "context" for the album or playlist over again, or "track". */
-    val repeat: String = "off"
+    val repeat: String = "off",
+    /** Who sings the song, which a phone and a room tell of instead of the album's own act. */
+    val singer: String = ""
 ) {
+
+    /** The song is not by the act the album is filed under, as on one that is by "Various Artists". */
+    val isOfMany: Boolean get() = singer.isNotEmpty() && !Normalize.namesOverlap(artist, singer)
+
+    fun isBy(act: String): Boolean =
+        Normalize.namesOverlap(artist, act) || Normalize.namesOverlap(singer, act)
 
     companion object {
         /** Null for anything that is not a song: an advertisement, a podcast, or nothing at all. */
@@ -74,7 +83,7 @@ internal data class OnDevice(
                 from = json.optJSONObject("context")?.str("uri").orEmpty(),
                 albumUri = album.str("uri"), cannot = refused(json), lengthMs = item.optLong("duration_ms"),
                 shuffled = json.bool("shuffle_state") || json.bool("smart_shuffle"),
-                repeat = json.str("repeat_state", "off")
+                repeat = json.str("repeat_state", "off"), singer = actsOf(item)
             )
         }
 

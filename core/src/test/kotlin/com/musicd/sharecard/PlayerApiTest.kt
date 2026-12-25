@@ -60,8 +60,14 @@ class PlayerApiTest {
         assertFalse("another record is on the card", isShown(buttons(album = "Dirty")))
         assertFalse("a tablet has no PIN to press with", isShown(buttons(from = ON_LAN)))
         assertFalse(isShown(r7.api(SpotifyStore.inMemory()).get("/api/spotify/player", from = ON_DEVICE).json))
+    }
+
+    @Test
+    fun `where Spotify does not answer all stays as it is, and it is looked again`() {
         spotify.instead = { FakeSpotify.refuses(500) }
-        assertFalse("a card is no worse for Spotify being down", isShown(buttons()))
+        val silent = buttons()
+        assertFalse(silent.getBoolean("looked"))
+        assertTrue(silent.getLong("nextMs") > 0)
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.musicd.sharecard.http.Request
 import com.musicd.sharecard.http.Response
 import com.musicd.sharecard.library.Normalize
 import com.musicd.sharecard.meta.StreamingLinks
+import com.musicd.sharecard.source.Playing
 import com.musicd.sharecard.source.Sources
 import com.musicd.sharecard.source.plainlyNamed
 import com.musicd.sharecard.spotify.Device
@@ -20,6 +21,7 @@ import com.musicd.sharecard.spotify.SpotifyRemote.Dial
 import com.musicd.sharecard.spotify.SpotifyRemote.Outcome
 import com.musicd.sharecard.spotify.SpotifyRemote.Press
 import com.musicd.sharecard.spotify.SpotifySource.Companion.asPlaying
+import com.musicd.sharecard.spotify.isSameSong
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
@@ -53,12 +55,11 @@ internal class PlayerRoutes(
         val now = try {
             account.remote.look(request.param("heard").orEmpty(), request.param("playing")?.let { it == "1" })
         } catch (e: SpotifyRefused) {
-            Log.i(API_TAG, "no buttons for Spotify: ${e.why}")
-            return if (isItself) unseen(account.ownLooks.nextAfterNothing()) else hidden()
+            Log.i(API_TAG, "Spotify did not say what it plays: ${e.why}")
+            return unseen(account.ownLooks.nextAfterNothing())
         }
-        val card = Named(request.param("album").orEmpty(), request.param("artist").orEmpty())
-        val isIts = if (now.device == null) request.param("service") == StreamingLinks.SPOTIFY else isOn(now.on, card)
-        if (!isIts) return if (isItself) instead(request, account, now) else hidden()
+        val isIts = if (now.device == null) isSpotifys(request) else isOn(now.on, named(request))
+        if (!isIts) otherSong(request, account, now)?.let { return it }
         val uri = now.on?.albumUri.orEmpty()
         val answer = buttons(now.device, now.on).put("uri", uri)
         // The page knows whether that one is saved.
@@ -88,12 +89,38 @@ internal class PlayerRoutes(
         Json.obj(JSONObject().put("looked", false).put("nextMs", nextMs ?: JSONObject.NULL))
 
     /**
+     * What to say when the names do not agree, or null where the buttons are the card's all the same:
+     * on one record by many acts each song has another name, and Spotify may still have the last one.
+     */
+    private fun otherSong(request: Request, account: Spotify, now: Moment): Response? {
+        val card = named(request)
+        val heard = request.param("heard").orEmpty()
+        val isItself = request.param("itself") == "1"
+        val isOnIt = isSpotifys(request) && now.on?.isOfMany == true && isSameName(now.on.album, card.album)
+        return when {
+            isOnIt && heard.isNotEmpty() ->
+                if (isSameSong(heard, now.on?.track.orEmpty())) null else unseen(account.ownLooks.nextAfterNothing())
+            isOnIt && !isItself -> null
+            isItself -> instead(request, account, now)
+            else -> hidden().also {
+                val on = now.on?.let { "${it.artist} / ${it.album}, sung by ${it.singer}" } ?: "no song"
+                Log.i(API_TAG, "no buttons: Spotify plays $on, and the card is ${card.artist} / ${card.album}")
+            }
+        }
+    }
+
+    private fun isSpotifys(request: Request) = request.param("service") == StreamingLinks.SPOTIFY
+
+    private fun isSameName(told: String, shown: String): Boolean =
+        Normalize.text(Normalize.albumName(told)) == Normalize.text(Normalize.albumName(shown))
+
+    /**
      * The record that Spotify went on to, where the page was about Spotify's last one. Not what this
      * phone plays itself, and nothing about a room that somebody chose and Spotify does not play in.
      */
     private fun instead(request: Request, account: Spotify, now: Moment): Response {
         val on = now.on?.takeIf { it.album.isNotEmpty() && request.param("heard").isNullOrEmpty() } ?: return hidden()
-        val playing = on.asPlaying().plainlyNamed()
+        val playing = on.namedLike(named(request))
         val room = request.param("zone").orEmpty()
         if (room.isNotEmpty() && room != playing.zoneId) return hidden()
         return Json.obj(
@@ -144,6 +171,9 @@ internal class PlayerRoutes(
         if (chosen !in there) sources.preferredZoneId = there.firstOrNull()
     }
 
+    private fun named(request: Request) =
+        Named(request.param("album").orEmpty(), request.param("artist").orEmpty())
+
     private fun named(body: JSONObject) = Named(body.str("album").trim(), body.str("artist").trim())
 
     private fun with(request: Request, act: (Spotify, JSONObject) -> Response): Response =
@@ -168,13 +198,20 @@ internal class PlayerRoutes(
      */
     private fun JSONObject.putCard(request: Request, done: Outcome.Done, card: Named): JSONObject {
         val changed = done.another || done.on != null && !isOn(done.on, card)
-        val now = done.on?.takeIf { changed }?.asPlaying()?.plainlyNamed()
+        val now = done.on?.takeIf { changed }?.namedLike(card)
             ?.let { cards.about(it, access.isLoopback(request.remoteAddress), it.zoneId) }
         return put("changed", changed).put("card", now ?: JSONObject.NULL)
     }
 
-    private fun isOn(on: OnDevice?, card: Named): Boolean = on != null &&
-        Normalize.namesOverlap(on.album, card.album) && Normalize.namesOverlap(on.artist, card.artist)
+    /** The next card. On the same record it names who sings the song, if the last [card] did. */
+    private fun OnDevice.namedLike(card: Named): Playing {
+        val isSung = isSameName(album, card.album) && !Normalize.namesOverlap(artist, card.artist)
+        val playing = asPlaying()
+        return (if (isSung && singer.isNotEmpty()) playing.copy(artist = singer) else playing).plainlyNamed()
+    }
+
+    private fun isOn(on: OnDevice?, card: Named): Boolean =
+        on != null && Normalize.namesOverlap(on.album, card.album) && on.isBy(card.artist)
 
     /** What is drawn, and which of it can be pressed. */
     private fun buttons(device: Device?, on: OnDevice?): JSONObject {
