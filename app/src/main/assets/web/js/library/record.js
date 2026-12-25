@@ -2,6 +2,7 @@
 /* One album or playlist chosen from the library. */
 import { actions, link } from "../dom.js";
 import { claimStage, clearCardRows, showNode } from "../stage.js";
+import { listSongs } from "../songs.js";
 import { sleeve } from "../tiles.js";
 import { playButton, showRecord, tapped } from "../record.js";
 import { showLibrary } from "./screen.js";
@@ -21,4 +22,5 @@ export function showKept(item, from) {
     tapped("", "Back to Library", () => showLibrary(false))
   );
   actions.firstElementChild?.classList.add("half");
+  listSongs(item);
 }

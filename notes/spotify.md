@@ -72,6 +72,11 @@ the documentation like the rest. Pause and play have been seen to work with the 
   change. A device with `is_restricted` takes no commands, so it is not offered.
 - Play now gives the album's address and not a list of songs, so its end can be added to. It starts at
   the first song with shuffle on as well. What waits for the last song goes on waiting.
+- A record lists its songs (`SongRoutes`), which is one request for fifty, and thirty albums are
+  remembered. Playing from one gives the album and the song's place in it, so what follows is still the
+  album. A playlist's places count songs that are gone.
+- Playing the album that is on from another song is waited for like a skip: its address is the same before
+  and after, and the first answers still have the old song.
 - Nothing is started on a player nobody chose: with none active and several open, the page asks.
 - Volume, seeking, shuffle and repeat are `Dial`s. A volume is believed at once: a player rounds it to
   its own steps, and waiting for the exact number held the slider up. `supports_volume` says who has one.
@@ -125,7 +130,7 @@ measured by that.
   permission it is there, empty, and a tap says what is missing.
 - It is somebody's own collection. The tab is on the phone alone, and the route wants the PIN from
   anybody else.
-- Only albums are saved from here. A playlist's list of songs is not read.
+- Only albums are saved from here.
 
 ### Reading and keeping it
 

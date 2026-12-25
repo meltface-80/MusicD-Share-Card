@@ -1,5 +1,5 @@
 // @ts-check
-/* Playing a record from its first song, on whatever Spotify is playing on. */
+/* Playing a record, on whatever Spotify is playing on. */
 import { errEl } from "../dom.js";
 import { state } from "../state.js";
 import { errorText, send } from "../net.js";
@@ -8,7 +8,7 @@ import { askWhere } from "./where.js";
 /** @typedef {import("./press.js").Answer} Answer */
 
 /**
- * @param {{ album: string, artist: string, uri?: string }} record
+ * @param {{ album: string, artist: string, uri?: string, at?: number }} record and the place of the song to begin with
  * @param {(is: "starting" | "waiting" | "playing", said: string) => void} show how far it is, on the button
  * @param {(answer: Answer) => void} [started]
  * @param {string} [device] where, once somebody has been asked

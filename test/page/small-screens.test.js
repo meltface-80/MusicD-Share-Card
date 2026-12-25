@@ -26,6 +26,9 @@ const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { .
     "/api/spotify/queue": { json: { waiting: [], note: "Shuffle is on, and Spotify tells only these songs.", next: [1, 2, 3].map((n) =>
       ({ uri: "spotify:track:" + n, title: "A song with a name that goes on for longer than the screen is wide", album: "",
         artist: "A long list / Of acts / On it", lengthMs: 3_725_000, can: n > 1 })) } },
+    "/api/spotify/songs": { json: { uri: "spotify:album:a", songs: [1, 2, 3].map((n) => ({ at: n, number: 98 + n, disc: n, can: n < 3,
+      uri: "spotify:track:" + n, title: "A song with a name that goes on for longer than the screen is wide",
+      artist: "A long list / Of acts / On it", lengthMs: 3_725_000 })) } },
     "/api/spotify/library": { json: { matches: 2, note: "", more: false, have: 1, items: [
       { uri: "spotify:album:a", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
         released: "1991", isPlaylist: false, saved: true },
@@ -129,7 +132,9 @@ for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
     assert.equal(await page.evaluate(() => document.querySelector(".wrap")?.scrollTop), 0, "the next screen starts at its top");
     await page.click(".newtile >> nth=0");
     await page.waitForSelector("text=Play now");
-    if (fits) assert.deepEqual(await cutOff(page), [], "a record");
+    await page.waitForSelector(".track");
+    assert.deepEqual(await cutOff(page), [], "a record");
+    assert.ok((await page.locator(".track-words >> nth=0").boundingBox()).width > 120, "a song's name has no room");
     assert.ok((await page.locator(".mini-text").boundingBox()).width > 90, "the bar has no room for the names");
     for (const [n, what] of ["an album", "a playlist"].entries()) {
       await page.click("#tab-library");
@@ -137,7 +142,8 @@ for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
       assert.deepEqual(await cutOff(page), [], "the library");
       await page.click(`.newtile >> nth=${n}`);
       await page.waitForSelector("text=Back to Library");
-      if (fits) assert.deepEqual(await cutOff(page), [], what);
+      await page.waitForSelector(".track");
+      assert.deepEqual(await cutOff(page), [], what);
     }
   });
 }

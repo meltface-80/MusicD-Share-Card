@@ -103,7 +103,7 @@ internal class SpotifyRemote(
         val before = was.on
         val on = when {
             !press.skips -> until { it.playing == (press == Press.PLAY) } ?: before?.copy(playing = press == Press.PLAY)
-            else -> until { it.song != before?.song || it.atMs < before.atMs } ?: before
+            else -> until { it.isAfter(before) } ?: before
         }
         return Outcome.Done(on?.device ?: device, on, another = isAnother(before, on))
     }
@@ -138,23 +138,24 @@ internal class SpotifyRemote(
         return Outcome.Done(on?.device ?: to, on)
     }
 
-    /** The album or playlist at [uri] from its first song, where Spotify is active or on [to]. */
-    fun start(uri: String, to: String?): Outcome {
-        val here = if (to == null) player.ask().device else null
+    /** The album or playlist at [uri] from the song at [place], where Spotify is active or on [to]. */
+    fun start(uri: String, to: String?, place: Int = 0): Outcome {
+        val now = if (to == null) player.ask() else null
+        val here = now?.device
         return when {
-            here == null -> onOne(to) { play(uri, it) }
+            here == null -> onOne(to) { start(uri, place, it, null) }
             // Never from one player to another without being asked.
             here.restricted -> Outcome.Where(devices().ifEmpty { throw SpotifyRefused(notLetInto(here)) })
-            else -> play(uri, here)
+            else -> start(uri, place, here, now.on)
         }
     }
 
     /** By its address and not as a list of songs, so that Spotify knows it is playing an album. */
-    private fun play(uri: String, device: Device): Outcome {
-        // Shuffled, it would start anywhere.
-        tell("$uri on ${device.name}") { play(uri, 0, device.id) }
+    private fun start(uri: String, place: Int, device: Device, before: OnDevice?): Outcome {
+        // Also for the first song: shuffled, it would start anywhere.
+        tell("$uri from ${place + 1} on ${device.name}") { play(uri, place, device.id) }
         store.change { it.copy(linedUp = LinedUp()) }
-        val on = until { it.from == uri && it.playing }
+        val on = until { it.from == uri && it.playing && it.isAfter(before) }
         return Outcome.Done(on?.device ?: device, on, another = true)
     }
 
@@ -218,6 +219,10 @@ internal class SpotifyRemote(
 
     private fun isAnother(before: OnDevice?, now: OnDevice?): Boolean =
         before != null && now != null && (before.album != now.album || before.artist != now.artist)
+
+    /** Whether a song has started since: another one, or the same from its beginning. */
+    private fun OnDevice.isAfter(before: OnDevice?) =
+        before == null || song != before.song || atMs < before.atMs
 
     /** The id may have changed on the way. */
     private fun Device.isSame(other: Device) = id == other.id || name == other.name

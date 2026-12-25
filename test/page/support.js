@@ -220,8 +220,8 @@ export function cutOff(page) {
       if (!e.offsetParent || !box.height) return false;
       if (box.right > innerWidth + 1 || box.left < -1) return true;
       for (let p = e.parentElement; p; p = p.parentElement) {
-        // The whole page scrolls only as a last resort, and what it hides then counts as cut off.
-        const isPage = p.classList.contains("wrap");
+        // Without a list the page scrolls only as a last resort, and what it hides then counts as cut off.
+        const isPage = p.classList.contains("wrap") && !p.classList.contains("long");
         const overflowY = isPage ? "hidden" : getComputedStyle(p).overflowY;
         if (overflowY === "auto") return false;
         const around = p.getBoundingClientRect();

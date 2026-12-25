@@ -41,7 +41,8 @@ queue, and the library with the bar.
 ## Layout
 
 - The page is one screen and the card gives way. Only when the smallest card leaves too little
-  room, on the smallest phones, does the page scroll. Diagnostics, a wall of sleeves and a long
+  room, on the smallest phones, does the page scroll. A record with its songs under it does so as well
+  (`.wrap.long`), and an error then stays at the foot, where whoever tapped a song can see it. Diagnostics, a wall of sleeves and a long
   list of rooms scroll inside the stage.
 - `100dvh`, never `100vh`: on an iPhone the second is taller than what can be seen.
 - Every chip and button is one size, and a label never sets it. Four across, centred when

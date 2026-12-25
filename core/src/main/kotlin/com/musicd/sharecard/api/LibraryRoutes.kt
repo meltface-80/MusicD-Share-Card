@@ -143,7 +143,9 @@ internal class LibraryRoutes(private val spotify: Spotify?, private val access: 
         private val ADDRESS = Regex("spotify:(album|playlist):[0-9A-Za-z]+")
 
         /** The address of the album or playlist a command names, or null where it only gives names. */
-        fun addressIn(body: JSONObject): String? = body.strOrNull("uri")?.takeIf(ADDRESS::matches)
+        fun addressIn(body: JSONObject): String? = address(body.strOrNull("uri"))
+
+        fun address(said: String?): String? = said?.takeIf(ADDRESS::matches)
 
         /** What only somebody's connected Spotify can answer, and its refusals in its own words. */
         fun connected(spotify: Spotify?, act: (Spotify) -> Response): Response {

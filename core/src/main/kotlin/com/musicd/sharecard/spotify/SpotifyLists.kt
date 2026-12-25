@@ -61,7 +61,8 @@ internal class SpotifyLists(
         val NOTHING = Song(emptySet(), 0, 0)
         private const val MOST = 1000
         private const val KEPT_MS = 10 * 60 * 1000L
-        private const val PART = "uri,linked_from(uri),disc_number,track_number"
+        private const val PART =
+            "uri,linked_from(uri),disc_number,track_number,name,artists(name),duration_ms,is_playable"
         private const val FIELDS = "fields=total,items(item($PART),track($PART))"
     }
 }

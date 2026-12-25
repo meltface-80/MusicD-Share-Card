@@ -17,6 +17,7 @@ export const errEl = el("err");
 export const zoneSel = /** @type {HTMLSelectElement} */ (el("zone"));
 export const zoneWrap = el("zone-wrap");
 export const updateEl = el("update");
+export const tracksEl = el("tracks");
 export const linksEl = el("links");
 export const simEl = el("similar");
 export const refresh = /** @type {HTMLButtonElement} */ (el("refresh"));

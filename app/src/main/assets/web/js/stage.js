@@ -2,7 +2,7 @@
 /* The one panel every screen is drawn in, and taking it over from the last one. */
 import {
   actions, errEl, headerEl, hintEl, linksEl, miniEl, nowEl, refresh, settingsBtn, simEl, stage, tabCard, tabHome,
-  tabLibrary, tabNew, wrap
+  tabLibrary, tabNew, tracksEl, wrap
 } from "./dom.js";
 import { state } from "./state.js";
 
@@ -79,7 +79,9 @@ export function clearCardRows() {
   actions.replaceChildren();
   hintEl.textContent = "";
   nowEl.textContent = "";
-  for (const row of [linksEl, simEl]) {
+  wrap.classList.remove("long");
+  tracksEl.inert = false;
+  for (const row of [tracksEl, linksEl, simEl]) {
     row.replaceChildren();
     row.classList.add("hidden");
   }

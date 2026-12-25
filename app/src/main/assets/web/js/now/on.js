@@ -11,6 +11,7 @@
  * @property {{ do: Press, can: boolean }[]} buttons
  * @property {Dial[]} sets what can be set at the moment
  * @property {string} track
+ * @property {string} [song] its address at Spotify
  * @property {number} atMs
  * @property {number} lengthMs
  * @property {number | null} [nextMs] when to look again without being asked to, or null for not at all
