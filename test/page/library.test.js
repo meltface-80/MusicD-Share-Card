@@ -1,5 +1,5 @@
 // @ts-check
-/* The person's Spotify library: the tab, choosing from it and playing it, and the heart on Now playing. */
+/* The person's Spotify library: its wall, choosing from it and playing it, and the heart on Now playing. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { onPhone, held, pause, start } from "./support.js";
@@ -17,14 +17,13 @@ const ALBUMS = [album("goo", "Goo", "Sonic Youth"), album("debut", "Début", "Bj
 const PLAYLISTS = [{ uri: "spotify:playlist:p1", album: "Drive <home>", artist: "Ada", released: "48 songs",
   isPlaylist: true, saved: true }];
 
-/**
- * What the server answers with, of all these. It looks for what was typed in the names, letter by letter.
- * @param {URL} u @param {any[]} all @param {any} [more]
- */
+const HOME = { albums: 3, playlists: 1, note: "", more: false, have: 1, random: ALBUMS[0],
+  sleeves: { added: [], playlists: [], random: [] } };
+
+/** What the server answers with, of all these. @param {URL} u @param {any[]} all @param {any} [more] */
 function found(u, all, more) {
   const [at, many] = ["at", "many"].map((name) => Number(u.searchParams.get(name)));
-  const some = all.filter((one) => one.album.includes(u.searchParams.get("find") || ""));
-  return { items: some.slice(at, at + many), matches: some.length, total: all.length, note: "", more: false, have: 1, ...more };
+  return { items: all.slice(at, at + many), matches: all.length, total: all.length, note: "", more: false, have: 1, ...more };
 }
 
 /**
@@ -45,6 +44,7 @@ async function open(at = {}, options = {}) {
       return is.on?.(what, JSON.parse(body || "{}")) || { json: { said: "Playing on Kitchen", changed: true, card: null, saved: true } };
     }
     if (what === "spotify") return { json: is.account };
+    if (what === "spotify/home") return { json: HOME };
     if (what !== "spotify/library") return undefined;
     const own = await is.part?.(u);
     if (own) return own;
@@ -63,48 +63,60 @@ const openTab = async (page) => {
   await page.click("#tab-library");
   await page.waitForSelector(".newtile");
 };
+/** The playlists are behind their tile on Home. @param {any} page */
+const openPlaylists = async (page) => {
+  await page.click("#tab-home");
+  await page.click(".home-tile >> text=Playlists");
+  await page.waitForSelector("text=48 songs");
+};
 const readings = () => app.asked.filter((line) => line.includes("/api/spotify/library"));
+/** @param {any} page */
+const heading = (page) => page.textContent(".wall-head");
 
-test("there is a Library tab only on the phone, once Spotify is connected", async () => {
+test("there is a Library and a Search only on the phone, once Spotify is connected", async () => {
   const { page } = await open();
   await page.waitForSelector("#tab-library:not(.hidden)");
+  assert.equal(await page.isVisible("#tab-search"), true);
   assert.deepEqual(readings(), [], "it is read when somebody opens it");
   for (const account of [{ ...ACCOUNT, connected: false }, { ...ACCOUNT, onDevice: false }]) {
     const none = await open({ account });
     await none.page.waitForSelector("#similar a");
     assert.equal(await none.page.isVisible("#tab-library"), false);
+    assert.equal(await none.page.isVisible("#tab-search"), false);
   }
 });
 
-test("albums and playlists are a wall each, and the one looked at is remembered", async () => {
+test("the Library is the albums, how many there are over them, and Back leads Home", async () => {
   const { page } = await open();
   await openTab(page);
   assert.equal(await page.getAttribute("#tab-library", "aria-selected"), "true");
+  assert.equal(await heading(page), "Library · 3 albums");
   assert.deepEqual(await names(page), ["Goo", "Début", "Dirty"]);
-  await page.click("text=Playlists");
-  await page.waitForSelector("text=48 songs");
-  assert.deepEqual(await names(page), ["Drive <home>"]);
-  await page.click("#tab-home");
+  assert.deepEqual(await page.$$eval(".newtile:first-child span", (/** @type {HTMLElement[]} */ all) =>
+    all.map((one) => one.textContent)), ["Goo", "Sonic Youth", "1990"]);
+  assert.equal(await page.locator("input:visible").count(), 0, "a field is only there in Search");
+  await page.click('.wall-bar [aria-label="Back to Home"]');
   await page.waitForSelector(".home");
-  await openTab(page);
-  assert.deepEqual(await names(page), ["Drive <home>"]);
 });
 
-test("the server is asked for what was typed, once a word is typed, and clearing it brings all back", async () => {
+test("the playlists open from Home, and the Library is the albums again after them", async () => {
   const { page } = await open();
+  await openPlaylists(page);
+  assert.equal(await heading(page), "Playlists · 1");
+  assert.deepEqual(await names(page), ["Drive <home>"]);
+  await page.click("#tab-library");
+  await page.waitForSelector("text=3 albums");
+  assert.deepEqual(await names(page), ["Goo", "Début", "Dirty"]);
+});
+
+test("thousands and a single one are counted as they are said", async () => {
+  const { page, is } = await open({ part: (/** @type {URL} */ u) => ({ json: found(u, ALBUMS, { total: 17631 }) }) });
   await openTab(page);
-  app.asked.length = 0;
-  await page.type(".library-search", "Début", { delay: 20 });
-  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 1);
-  assert.deepEqual(await names(page), ["Début"]);
-  assert.deepEqual(readings(), ["GET /api/spotify/library?shelf=albums&find=D%C3%A9but&many=60"]);
-  await page.fill(".library-search", "");
-  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 3);
-  await page.fill(".library-search", "zzz");
-  await page.waitForSelector("text=Nothing in your library is called that.");
-  assert.equal(await page.locator(".newtile").count(), 0);
-  await page.press(".library-search", "Enter");
-  assert.equal(await page.evaluate(() => document.activeElement === document.body), true, "the keyboard is out of the way");
+  assert.equal(await heading(page), "Library · 17,631 albums");
+  is.part = (/** @type {URL} */ u) => ({ json: found(u, ALBUMS.slice(0, 1)) });
+  await page.click("#tab-library");
+  await page.waitForSelector("text=Library · 1 album");
+  assert.equal(await heading(page), "Library · 1 album");
 });
 
 const MANY = Array.from({ length: 500 }, (_, n) => album("n" + n, "Album " + n, "Act"));
@@ -134,9 +146,6 @@ test("only as many sleeves are drawn as somebody has scrolled to", async () => {
   await scrollTo(page, 1e6);
   await pause(100);
   assert.equal(readings().filter((line) => line.includes("at=480")).length, 1, "and nothing more is asked for at the end");
-  await page.fill(".library-search", "Album 49");
-  await page.waitForFunction(() => document.querySelectorAll(".newtile").length === 11);
-  assert.equal(await page.evaluate(() => document.querySelector("#stage")?.scrollTop), 0);
 });
 
 test("somebody at the end of what is read gets the next ones as they come", async () => {
@@ -179,7 +188,7 @@ test("what somebody scrolled to is not taken away when there is news", async () 
   assert.deepEqual((await drawn.jsonValue()).filter((/** @type {number} */ n) => n < 240), []);
 });
 
-test("while the library is being read it says how far, and what is found grows with it", async () => {
+test("while the library is being read it says how far, and the wall grows with it", async () => {
   /** @type {((value?: unknown) => void)[]} */
   const go = [];
   let read = 1;
@@ -205,16 +214,10 @@ test("while the library is being read it says how far, and what is found grows w
   await page.waitForSelector("text=Reading: 2 of 3");
   assert.deepEqual(await names(page), ["Goo", "Début"]);
   assert.deepEqual(await gone.jsonValue(), [], "what is there is not drawn again");
-  await page.fill(".library-search", "Dirty");
-  await page.waitForFunction(() => !document.querySelector(".newtile"));
-  assert.equal(await page.locator("text=Nothing in your library is called that.").count(), 0, "it may still come");
-  assert.equal(await page.textContent("#err"), "", "a question that was let go is no fault");
-  while (go.length < 2) await pause(10);
-  read = 2;
-  go.pop()?.();
-  await page.waitForSelector(".newtile");
-  assert.deepEqual(await names(page), ["Dirty"]);
-  assert.equal(await page.textContent(".newwall-note"), "");
+  while (!go.length) await pause(10);
+  go.shift()?.();
+  await page.waitForSelector(".newtile >> nth=2");
+  assert.equal(await page.isVisible(".newwall-note"), false, "there is nothing left to say");
 });
 
 test("a library that cannot be read says why, and is asked for again the next time", async () => {
@@ -224,18 +227,21 @@ test("a library that cannot be read says why, and is asked for again the next ti
   await page.click("#tab-library");
   await page.waitForSelector("text=Spotify did not answer.");
   await page.waitForSelector("text=Your library could not be read.");
+  assert.equal(await page.locator(".ghost").count(), 0, "nothing is on its way");
   isBroken = false;
   await page.click("#tab-home");
   await openTab(page);
   assert.equal((await names(page)).length, 3);
 });
 
-test("refresh has Spotify asked what is new", async () => {
+test("at the foot of Sort is a way to have Spotify asked what is new", async () => {
   const { page } = await open();
   await openTab(page);
   app.asked.length = 0;
-  await page.click(".focus-pill.again");
+  await page.click("#library-sort");
+  await page.click("text=Look again at Spotify");
   await page.waitForSelector(".newtile");
+  assert.equal(await page.isVisible("#sheet"), false);
   assert.deepEqual(readings(), ["GET /api/spotify/library?shelf=albums&refresh=1&many=60"]);
 });
 
@@ -256,7 +262,7 @@ test("an album opens with play now, add and save, each naming that very album", 
     ["spotify/save", { ...debut, saved: false }]]);
   await page.route("**/api/spotify/library?**", () => {});
   await page.click("text=Back to Library");
-  await page.waitForSelector("text=Reading your library…");
+  await page.waitForSelector(".ghost");
   assert.equal(await page.locator(".newtile").count(), 0, "what was taken out is not on the wall as it was");
 });
 
@@ -276,9 +282,7 @@ test("back finds the wall as it was left, and what was saved elsewhere since", a
 
 test("a playlist is played or opened, and there is nothing to look up about it", async () => {
   const { page, sent } = await open();
-  await openTab(page);
-  await page.click("text=Playlists");
-  await page.waitForSelector("text=48 songs");
+  await openPlaylists(page);
   app.asked.length = 0;
   await page.click(".newtile");
   await page.click("text=Play now");
@@ -295,6 +299,8 @@ test("somebody who signed in before is offered the sign-in, here and in Settings
     on: () => ({ json: { url: "https://accounts.spotify.com/authorize?x=1" } }) });
   await page.route("https://accounts.spotify.com/**", (/** @type {any} */ route) => route.fulfill({ body: "Spotify" }));
   await page.click("#tab-library");
+  await page.waitForSelector("text=Sign in to Spotify");
+  assert.equal(await page.locator(".ghost").count(), 0, "nothing is on its way");
   const opened = page.waitForRequest("https://accounts.spotify.com/**");
   await page.click("text=Sign in to Spotify");
   await opened;

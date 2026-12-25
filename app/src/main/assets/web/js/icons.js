@@ -13,6 +13,7 @@ const ICONS = {
   heart: [DRAWN, '<path d="M12 20s-7-4.6-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.4-7 10-7 10z"/>'],
   more: [DRAWN, '<path d="M7 10l5 5 5-5"/>'],
   ribbon: [DRAWN, '<path d="M7 4h10v16l-5-4-5 4z"/>'],
+  search: [DRAWN, '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>'],
   back: [DRAWN, '<path d="M14 6l-6 6 6 6"/>'],
   share: [DRAWN, '<circle cx="6" cy="12" r="2.4"/><circle cx="17" cy="6" r="2.4"/><circle cx="17" cy="18" r="2.4"/>' +
     '<path d="M8.2 11l6.6-3.8M8.2 13l6.6 3.8"/>'],

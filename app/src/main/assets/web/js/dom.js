@@ -29,6 +29,7 @@ export const tabHome = el("tab-home");
 export const tabCard = el("tab-card");
 export const tabNew = el("tab-new");
 export const tabLibrary = el("tab-library");
+export const tabSearch = el("tab-search");
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 

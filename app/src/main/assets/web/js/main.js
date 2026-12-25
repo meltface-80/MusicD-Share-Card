@@ -1,18 +1,20 @@
 // @ts-check
-import { backBtn, refresh, settingsBtn, stage, tabCard, tabHome, tabLibrary, tabNew, zoneSel } from "./dom.js";
+import { backBtn, refresh, settingsBtn, stage, tabCard, tabHome, tabLibrary, tabNew, tabSearch, zoneSel } from "./dom.js";
 import { state } from "./state.js";
 import { checkGrant } from "./grant.js";
 import { again, goBack, load, showNow } from "./playing.js";
 import { noteFaults } from "./log.js";
 import { showNewMusic } from "./discover.js";
 import { showHome } from "./home/screen.js";
-import { showLibrary } from "./library/screen.js";
+import { openShelf, showLibrary } from "./library/screen.js";
 import { hasPlayer, offerLibrary } from "./library/tab.js";
 import { lookByItself } from "./now/again.js";
 import { startBar } from "./now/bar.js";
 import { follow, look } from "./now/follow.js";
 import { showRecord } from "./record.js";
+import { openSearch, showSearch } from "./search/screen.js";
 import { showSettings } from "./settings/menu.js";
+import { makeRoomForKeys } from "./typing.js";
 import { checkForUpdate } from "./update-bar.js";
 
 noteFaults();
@@ -25,13 +27,15 @@ settingsBtn.addEventListener("click", () => showSettings());
 tabHome.addEventListener("click", () => goHome());
 tabCard.addEventListener("click", () => load(false));
 tabNew.addEventListener("click", () => showNewMusic(false));
-tabLibrary.addEventListener("click", () => showLibrary(false));
+tabLibrary.addEventListener("click", () => openShelf("albums"));
+tabSearch.addEventListener("click", () => openSearch(wayBack()));
 zoneSel.addEventListener("change", () => {
   state.pickerUsed = true;
   again(false);
 });
 startBar(() => showNow(wayBack()));
 lookByItself();
+makeRoomForKeys();
 
 /** Home afresh, with the bar under it asking what is on. */
 function goHome() {
@@ -40,13 +44,14 @@ function goHome() {
   return look();
 }
 
-/** From Now playing to the screen the bar was tapped on. */
+/** To the screen that is up now, from Now playing or from Search. */
 function wayBack() {
   const { record } = state;
   if (record) return () => showRecord(record.pick, record.from);
   if (tabHome.classList.contains("on")) return () => showHome(false);
   if (tabNew.classList.contains("on")) return () => showNewMusic(false);
   if (tabLibrary.classList.contains("on")) return () => showLibrary(false);
+  if (tabSearch.classList.contains("on")) return () => showSearch();
   return () => showSettings();
 }
 

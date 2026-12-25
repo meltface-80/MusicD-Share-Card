@@ -12,6 +12,7 @@ import kotlin.concurrent.thread
 /** The person's library as it is shown: its shelves, in an order and a focus, with all of it searched. */
 internal class Library(
     private val spotify: SpotifyLibrary,
+    private val search: SpotifySearch,
     genres: GenreLookup,
     /** Where it is written down, or null to keep it in memory. */
     dir: File?,
@@ -74,10 +75,7 @@ internal class Library(
         val isFiling = isFiled && filing.isGoingOn
         val some = view.arrange(all, isFiling)
         val total = if (now.isWhole) all.size else now.total
-        val note = listOfNotNull(
-            counted(some.size, total, shelf).takeIf { now.isWhole && some.size < total },
-            reading(now, shelf, view), if (isFiled) filing(all) else null
-        )
+        val note = listOfNotNull(reading(now, shelf, view), if (isFiled) filing(all) else null)
         return Look(some, total, note.joinToString(" "), now.isReading || isFiling, count)
     }
 
@@ -95,6 +93,25 @@ internal class Library(
         return spotify.played().map { Filed(it, filing::of) to (it.uri in saved) }
     }
 
+    /** An album of Spotify's, with "Single" or "EP" where it is one, and whether it is saved. */
+    class Elsewhere(val album: Filed, val kind: String, val isSaved: Boolean)
+
+    /**
+     * What Spotify has under these words from place [from] on, and whether there is more. What a
+     * search of the library finds as well is left out: it is shown over these.
+     */
+    fun elsewhere(words: String, from: Int): Pair<List<Elsewhere>, Boolean> {
+        val found = search.albums(words, from)
+        val mine = shown(Shelf.ALBUMS)
+        val saved = mine.mapTo(HashSet()) { it.kept.uri }
+        val shown = LibraryView(find = words).arrange(mine, beingFiled = true).mapTo(HashSet()) { it.kept.uri }
+        val others = found.albums.filter { (album, _) -> album.uri !in shown }
+            .map { (album, kind) -> Elsewhere(Filed(album, filing::of), kind, album.uri in saved) }
+            // The same record is there once for each label and country, and nothing on a tile tells them apart.
+            .distinctBy { listOf(it.album.key, it.album.kept.released.take(YEAR), it.album.kept.songs, it.isSaved) }
+        return others to found.isMore
+    }
+
     /** How many albums there are of each genre, style and decade, by the names a focus has for them. */
     fun genres(have: Int?, waitMs: Long): Pair<Look, Map<String, Int>> {
         val look = look(Shelf.ALBUMS, LibraryView(), have, again = false, waitMs, isFiled = true)
@@ -109,7 +126,7 @@ internal class Library(
         val sofar = counted(now.items.size, now.total, shelf)
         return when {
             now.trouble != null && now.isWhole -> now.trouble
-            now.trouble != null -> "Read so far: $sofar ${now.trouble.trimEnd('.')}. Press refresh to go on."
+            now.trouble != null -> "Read so far: $sofar ${now.trouble.trimEnd('.')}. $AGAIN go on."
             now.isWhole || now.items.isEmpty() -> null
             view.find.isEmpty() -> "Reading your library: $sofar"
             else -> "Still reading, and only what is read can be found: $sofar"
@@ -122,7 +139,7 @@ internal class Library(
             left == 0 -> null
             filing.isGoingOn ->
                 "Looking up genres and dates: %,d to go, also while you are elsewhere.".format(Locale.US, left)
-            else -> "%,d could not be looked up. Press refresh to try again.".format(Locale.US, left)
+            else -> "%,d could not be looked up. $AGAIN try again.".format(Locale.US, left)
         }
     }
 
@@ -150,5 +167,7 @@ internal class Library(
 
     private companion object {
         const val MAX_NOTES = 8
+        const val YEAR = 4
+        const val AGAIN = "Tap Sort, and then Look again, to"
     }
 }

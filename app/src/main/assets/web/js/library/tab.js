@@ -1,6 +1,6 @@
 // @ts-check
-/* Whether Spotify is there to steer: on the phone itself, once it is connected. Home and the Library go with it. */
-import { tabCard, tabHome, tabLibrary } from "../dom.js";
+/* Whether Spotify is there to steer: on the phone itself, once it is connected. Home, the Library and Search go with it. */
+import { tabCard, tabHome, tabLibrary, tabSearch } from "../dom.js";
 import { getJson } from "../net.js";
 import { recall, remember } from "../storage.js";
 
@@ -28,7 +28,6 @@ export function showTab({ connected, onDevice }) {
 
 /** @param {boolean} isThere */
 function offer(isThere) {
-  tabLibrary.classList.toggle("hidden", !isThere);
-  tabHome.classList.toggle("hidden", !isThere);
+  for (const tab of [tabHome, tabLibrary, tabSearch]) tab.classList.toggle("hidden", !isThere);
   tabCard.classList.toggle("hidden", isThere);
 }

@@ -116,7 +116,7 @@ class LibraryViewApiTest {
         groups = null
         val dated = wholeOf("sort" to "released")
         assertEquals(listOf("Third", "Kind Of Blue", "Loveless"), dated.all("album"))
-        assertEquals("3 could not be looked up. Press refresh to try again.", dated.getString("note"))
+        assertEquals("3 could not be looked up. Tap Sort, and then Look again, to try again.", dated.getString("note"))
         assertEquals("an order by name needs nothing looked up", "", wholeOf("sort" to "name").getString("note"))
     }
 
@@ -131,7 +131,6 @@ class LibraryViewApiTest {
         assertTrue(first.all("album").none { it in next.all("album") })
         val found = wholeOf("find" to "PORTIS")
         assertEquals(listOf("Third"), found.all("album"))
-        assertEquals("1 of 1,203 albums.", found.getString("note"))
         assertEquals("read once for all of these", 25, spotify.asked.count { "/me/albums" in it })
         wholeOf("sort" to "name", "refresh" to "1")
         assertEquals("and only looked through when somebody asks", 27, spotify.asked.count { "/me/albums" in it })
@@ -161,7 +160,8 @@ class LibraryViewApiTest {
         for (n in 1..60) spotify.album("n$n", "Album $n", "Act", "1990")
         spotify.instead = { if ("offset=50" in it) FakeSpotify.refuses(400, "no") else null }
         val part = wholeOf("sort" to "name")
-        val said = "Read so far: 50 of 63 albums. Spotify refused: no. Press refresh to go on."
+        val said = "Read so far: 50 of 63 albums. Spotify refused: no. " +
+            "Tap Sort, and then Look again, to go on."
         assertEquals(said, part.getString("note"))
         assertEquals(50, part.getInt("matches"))
         fun times() = spotify.asked.count { "offset=50" in it }

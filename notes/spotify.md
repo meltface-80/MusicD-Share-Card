@@ -147,9 +147,17 @@ measured by that.
   is not in its place something was taken out, and halving finds it in some fourteen questions.
 - Playlists come in the person's own order, so nothing can be told from a part. They are few, and
   read anew.
-- The server searches, narrows and sorts, and the page asks for sixty at a time. It had all of them
-  on the page before, and clearing the search showed every one again.
+- The server searches, narrows and sorts, and the page asks for sixty at a time.
 - While there is more to come, the page asks with `have` and is answered when something changed.
+
+### Searching the rest of Spotify
+
+- `SpotifySearch` asks `/v1/search` for albums. Ten is the most it gives at once since February 2026, and
+  a thousandth place the last. What was answered is kept for an hour, so going back costs nothing.
+- `Library.elsewhere` leaves out what the library's own search shows already, and a second edition of
+  the same record. It marks as saved what is saved but was not found by those words.
+- Spotify calls an EP a single. More than three songs is an EP here.
+- Somebody typed it, so it does not count as a look of the app's own. It waits for half a second without a letter.
 
 ### Focus and dates
 

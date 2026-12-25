@@ -7,6 +7,7 @@ import { claimStage, clearCardRows, selectScreen, showNode, spinnerHtml } from "
 import { iconButton } from "../icons.js";
 import { element, says, tile } from "../tiles.js";
 import { showKept } from "../library/record.js";
+import { lastLine } from "../library/screen.js";
 import { signInAgain } from "../settings/spotify.js";
 import { drawTile } from "./tiles.js";
 
@@ -49,16 +50,16 @@ export async function showPlayed(home) {
   const mine = claimStage();
   clearCardRows();
   selectScreen("home");
-  const node = element('<div class="newwall"><div class="home-head"><h2>Recently played</h2></div>' +
-    '<div class="newgrid"></div><div class="newwall-end"></div></div>');
-  const [head, grid, end] = node.children;
+  const node = element('<div class="newwall"><div class="wall-bar"></div><h2 class="wall-head">Recently played</h2>' +
+    '<div class="newgrid cards"></div><div class="newwall-end"></div></div>');
+  const [bar, , grid, end] = node.children;
   const back = iconButton("back", "Back to Home");
   back.className = "icon-btn";
   back.onclick = () => home.show();
-  head.prepend(back);
+  bar.append(back);
   const from = { ...home, back: "Back", show: () => showPlayed(home) };
   const draw = () => {
-    grid.replaceChildren(...items.map((item) => tile(item, "", () => showKept(item, from))));
+    grid.replaceChildren(...items.map((item) => tile(item, lastLine(item), () => showKept(item, from))));
   };
   draw();
   if (!items.length) end.innerHTML = spinnerHtml("Asking Spotify…");

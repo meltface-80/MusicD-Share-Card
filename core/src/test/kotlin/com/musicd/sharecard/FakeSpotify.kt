@@ -42,6 +42,9 @@ internal class FakeSpotify {
     /** What it knows, by id: the title, the artist and how many songs. */
     val albums = linkedMapOf<String, Triple<String, String, Int>>()
 
+    /** The ones that are no albums. */
+    val singles = mutableSetOf<String>()
+
     /** What it says is playing, or null for nothing at all. */
     var player: JSONObject? = null
 
@@ -146,7 +149,7 @@ internal class FakeSpotify {
             line.startsWith("GET /v1/playlists/") -> lists[line.substringAfter("playlists/").substringBefore('/')]
                 ?.let { list -> part(request, list.map { entry(it, "item") }) } ?: MockResponse().setResponseCode(404)
             line.startsWith("GET /v1/me/tracks") -> part(request, lists.getValue(LIKED).map { entry(it, "track") })
-            line.startsWith("GET /v1/search") -> MockResponse().setBody(found().toString())
+            line.startsWith("GET /v1/search") -> found(request)
             line.startsWith("GET /v1/albums/") -> MockResponse().setBody(songs(request).toString())
             else -> MockResponse().setResponseCode(404)
         }
@@ -235,10 +238,14 @@ internal class FakeSpotify {
         checkNotNull(player).put("device", device(name))
     }
 
-    private fun found() = JSONObject().put("albums", JSONObject().put("items", JSONArray(albums.map { (id, it) ->
-        JSONObject().put("uri", "spotify:album:$id").put("name", it.first).put("album_type", "album")
-            .put("artists", JSONArray().put(JSONObject().put("name", it.second)))
-    })))
+    /** All it has, whatever was asked for. */
+    private fun found(request: RecordedRequest): MockResponse {
+        val from = request.requestUrl!!.queryParameter("offset")?.toInt() ?: 0
+        val rows = albums.keys.drop(from).take(request.requestUrl!!.queryParameter("limit")!!.toInt())
+            .map { record(it).put("album_type", if (it in singles) "single" else "album") }
+        val answer = JSONObject().put("total", albums.size).put("items", JSONArray(rows))
+        return MockResponse().setBody(JSONObject().put("albums", answer).toString())
+    }
 
     private fun songs(request: RecordedRequest): JSONObject {
         val url = checkNotNull(request.requestUrl)

@@ -15,8 +15,8 @@ android {
         targetSdk = 36
         // A new versionName on the default branch is what publishes. versionCode
         // must rise with it, or Android refuses the update.
-        versionCode = 113
-        versionName = "1.0.56"
+        versionCode = 114
+        versionName = "1.0.57"
     }
 
     buildFeatures {

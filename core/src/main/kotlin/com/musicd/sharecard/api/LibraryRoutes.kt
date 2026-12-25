@@ -13,6 +13,7 @@ import com.musicd.sharecard.spotify.Spotify
 import com.musicd.sharecard.spotify.SpotifyAlbums
 import com.musicd.sharecard.spotify.SpotifyLibrary.Shelf
 import com.musicd.sharecard.spotify.SpotifyRefused
+import com.musicd.sharecard.spotify.SpotifySearch
 import com.musicd.sharecard.str
 import com.musicd.sharecard.strOrNull
 import org.json.JSONObject
@@ -82,6 +83,20 @@ internal class LibraryRoutes(private val spotify: Spotify?, private val access: 
     fun played(request: Request): Response = ownLibrary(request) { library ->
         val played = library.played() ?: return@ownLibrary Json.obj(JSONObject().put("signIn", true))
         Json.obj(JSONObject().put("items", Json.array(played.map { (it, saved) -> album(it).put("saved", saved) })))
+    }
+
+    /**
+     * What Spotify has under the words in `find`, from place `at` on. `next` is where to go on, and null
+     * at the end. Nothing of the library is told, so it is there without the permission for that.
+     */
+    fun search(request: Request): Response = access.guard(request) {
+        connected(spotify) {
+            val at = number(request, "at") ?: 0
+            val (others, isMore) = it.library.elsewhere(request.param("find").orEmpty(), at)
+            val items = others.map { one -> album(one.album).put("saved", one.isSaved).put("kind", one.kind) }
+            Json.obj(JSONObject().put("items", Json.array(items))
+                .put("next", if (isMore) at + SpotifySearch.MANY else JSONObject.NULL))
+        }
     }
 
     private fun told(look: Library.Look) = JSONObject()

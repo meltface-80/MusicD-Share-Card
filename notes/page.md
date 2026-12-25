@@ -18,7 +18,8 @@ Plain modules in `app/src/main/assets/web`, served by the app and tested in a br
 ## Screens
 
 The owner asked for Mandarin's layout and approved a drawing of four screens: Home, Now playing, its
-queue, and the library with the bar.
+queue, and the library with the bar. Later they asked for the Library exactly as Mandarin has it, and for
+Search in the foot row, with the field only there once it is tapped.
 
 - Home is there for whoever has Spotify connected on the phone, in place of Playing in the foot row.
   Pressing it is a request: another album, and a new look at what is on. Coming back to it is not.
@@ -37,6 +38,21 @@ queue, and the library with the bar.
   drops out of the hand (`now/movable.js`).
 - Back goes to where the bar was tapped. A record goes back to the wall it was opened from
   (`From` in `record.js`), so whoever opens one says where that is.
+
+### Library and Search
+
+- The measures are those of Mandarin's `LibraryScreen`, `WallGrid` and `AlbumTile` on a phone: a bar 64
+  high that lies over the sleeves, pills of 32, cards of three lines whether they are used or not. What
+  Mandarin has and Spotify does not tell, such as plays and quality, is left out.
+- `library/screen.js` draws its shelf, and Home opens it with the playlists. The tab is always the albums.
+- `openSheet` gives a signal that is aborted when the sheet goes. Focus shows the wall afresh then and not
+  with every chip, which would be a question each.
+- Search asks its three parts by themselves (`search/part.js`), because the library answers in a moment
+  and Spotify does not. What was found for other words is dimmed, not taken away.
+- Ten more of Spotify's come near the end, and at most three tens in a row before somebody scrolls: where
+  everything found is saved already, nothing is drawn, and it would go on by itself.
+- The field gets the focus in the same call as the tap, or the phone keeps its keyboard down.
+- `typing.js`: from Android 15 on the keyboard lies over the page, and only `visualViewport` says so.
 
 ## Layout
 

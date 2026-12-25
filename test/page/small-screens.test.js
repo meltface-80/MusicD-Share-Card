@@ -29,7 +29,10 @@ const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { .
     "/api/spotify/songs": { json: { uri: "spotify:album:a", songs: [1, 2, 3].map((n) => ({ at: n, number: 98 + n, disc: n, can: n < 3,
       uri: "spotify:track:" + n, title: "A song with a name that goes on for longer than the screen is wide",
       artist: "A long list / Of acts / On it", lengthMs: 3_725_000 })) } },
-    "/api/spotify/library": { json: { matches: 2, note: "", more: false, have: 1, items: [
+    "/api/spotify/library/genres": { json: { counts: { alt: 17631 }, note: "Looking up genres: 17,631 albums to go.", more: false, have: 1 } },
+    "/api/spotify/search": { json: { next: null, items: [{ uri: "spotify:album:b", album: "An album with a name that is longer than most",
+      artist: "A long list / Of acts / On it", released: "1991", isPlaylist: false, saved: true, kind: "Single" }] } },
+    "/api/spotify/library": { json: { matches: 17631, total: 17631, note: "", more: false, have: 1, items: [
       { uri: "spotify:album:a", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
         released: "1991", isPlaylist: false, saved: true },
       { uri: "spotify:playlist:p", album: "Sunday morning, slowly", artist: "Ada", released: "1,204 songs", isPlaylist: true, saved: true }
@@ -145,6 +148,19 @@ for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
       await page.waitForSelector(".track");
       assert.deepEqual(await cutOff(page), [], what);
     }
+    await page.click("#tab-library");
+    for (const sheet of ["Sort", "Focus"]) {
+      await page.click(`#library-${sheet.toLowerCase()}`);
+      await page.waitForSelector(sheet === "Sort" ? ".sort-row" : ".focus-chip[data-count]");
+      assert.deepEqual(await cutOff(page), [], sheet);
+      assert.ok((await page.locator(".sheet-panel").boundingBox()).y > 60, `there is nowhere left to put ${sheet} away`);
+      await page.click("#sheet-close");
+    }
+    await page.click("#tab-search");
+    assert.deepEqual(await cutOff(page), [], "an empty search");
+    await page.fill(".search-field input", "album");
+    await page.waitForSelector(".found:nth-of-type(3) .newtile");
+    assert.deepEqual(await cutOff(page), [], "what was found");
   });
 }
 

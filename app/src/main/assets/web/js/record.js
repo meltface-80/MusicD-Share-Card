@@ -20,7 +20,7 @@ import { showServicePicker } from "./settings/music-app.js";
 /**
  * @typedef {import("./extras.js").Extras} Extras
  * @typedef {import("./state.js").Pick} Pick
- * @typedef {{ screen: "home" | "library" | "new", back: string, show: () => void }} From where a record was opened, and
+ * @typedef {{ screen: "home" | "library" | "search" | "new", back: string, show: () => void }} From where a record was opened, and
  *   the words on the button that goes back there
  */
 

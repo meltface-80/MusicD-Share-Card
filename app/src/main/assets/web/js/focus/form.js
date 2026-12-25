@@ -1,6 +1,6 @@
 // @ts-check
 /* The genres, their styles and the years to choose from, for Discover and for the library. */
-import { escapeHtml, stage } from "../dom.js";
+import { escapeHtml } from "../dom.js";
 import { choiceOf, dated, stylesChosen, tapped } from "./choices.js";
 
 /**
@@ -40,12 +40,11 @@ const endHtml = (end, label, decades) =>
 /** @param {HTMLSelectElement} end */
 const endOf = (end) => end.dataset.end === "to" ? "to" : "from";
 
-const ends = () => /** @type {NodeListOf<HTMLSelectElement>} */ (stage.querySelectorAll("[data-end]"));
-const chips = () => /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".focus-chip[data-genre]"));
-const arrows = () => /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".genre-open"));
-
-/** Has the form on screen change what is kept. @param {Genre[]} all @param {Kept} kept */
-export function bindForm(all, kept) {
+/** Has the form that is `within` change what is kept. @param {Element} within @param {Genre[]} all @param {Kept} kept */
+export function bindForm(within, all, kept) {
+  const ends = /** @type {NodeListOf<HTMLSelectElement>} */ (within.querySelectorAll("[data-end]"));
+  const chips = /** @type {NodeListOf<HTMLElement>} */ (within.querySelectorAll(".focus-chip[data-genre]"));
+  const arrows = /** @type {NodeListOf<HTMLElement>} */ (within.querySelectorAll(".genre-open"));
   /** How many there are of each, where that is known. @type {Record<string, number> | null} */
   let counts = null;
   open.clear();
@@ -54,16 +53,16 @@ export function bindForm(all, kept) {
   /** Show the focus as it is, without redrawing: the list would jump back to its top. */
   const paint = () => {
     const focus = kept.current();
-    for (const end of ends()) {
+    for (const end of ends) {
       end.value = String(focus[endOf(end)]);
       end.classList.toggle("on", end.value !== "0");
     }
-    for (const chip of chips()) paintChip(chip, focus, counts);
-    for (const arrow of arrows()) {
+    for (const chip of chips) paintChip(chip, focus, counts);
+    for (const arrow of arrows) {
       const key = arrow.dataset.open || "";
       const shown = open.has(key);
       arrow.setAttribute("aria-expanded", String(shown));
-      stage.querySelector(`[data-styles="${key}"]`)?.classList.toggle("hidden", !shown);
+      within.querySelector(`[data-styles="${key}"]`)?.classList.toggle("hidden", !shown);
       /** @type {HTMLElement} */ (arrow.querySelector(".genre-count")).textContent =
         String(stylesChosen(focus, key) || "");
     }
@@ -73,11 +72,11 @@ export function bindForm(all, kept) {
     kept.set(focus);
     paint();
   };
-  for (const end of ends()) end.onchange = () => change(dated(kept.current(), endOf(end), Number(end.value)));
-  for (const chip of chips()) {
+  for (const end of ends) end.onchange = () => change(dated(kept.current(), endOf(end), Number(end.value)));
+  for (const chip of chips) {
     chip.onclick = () => change(tapped(kept.current(), chip.dataset.genre || "", chip.dataset.style));
   }
-  for (const arrow of arrows()) {
+  for (const arrow of arrows) {
     arrow.onclick = () => {
       const key = arrow.dataset.open || "";
       if (!open.delete(key)) open.add(key);
@@ -91,7 +90,7 @@ export function bindForm(all, kept) {
     /** Says how many there are of each. @param {Record<string, number>} found */
     count(found) {
       counts = found;
-      for (const year of /** @type {NodeListOf<HTMLOptionElement>} */ (stage.querySelectorAll("[data-end] option"))) {
+      for (const year of /** @type {NodeListOf<HTMLOptionElement>} */ (within.querySelectorAll("[data-end] option"))) {
         if (year.value !== "0") year.textContent = `${year.value}s (${found[year.value] || 0})`;
       }
       paint();

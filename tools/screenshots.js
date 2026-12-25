@@ -107,6 +107,18 @@ const WHY = [
 /** The words an album in the library has. @param {number} n */
 const saved = (n) => ({ uri: "spotify:album:" + n, album: RECORDS[n][0], artist: RECORDS[n][1], released: RECORDS[n][2],
   isPlaylist: false, saved: true, art: art(n) });
+/** What Spotify has under the words in the picture of Search: [album, whose sleeve it borrows, year, what it is]. */
+const FOUND = /** @type {[string, number, string, string][]} */ ([
+  ["Cold Slipway", 6, "1992", ""], ["Tidewrack", 4, "1996", ""], ["Lamplighters", 7, "1994", "Single"],
+  ["Live at the Boathouse", 3, "1999", ""], ["Pilot Cutter", 8, "2001", "EP"], ["The Far Shore", 5, "2004", ""]
+]);
+/** @param {URLSearchParams} asked */
+function inLibrary(asked) {
+  const words = asked.get("find");
+  const all = asked.get("shelf") === "playlists" && words ? [] : RECORDS.map((_, n) => saved(n));
+  const items = all.filter((one) => !words || one.artist.toLowerCase().includes(words));
+  return { items, matches: items.length, total: HOME.albums, note: "", more: false, have: 1 };
+}
 /** @param {number[]} some */
 const sleeves = (...some) => some.map(art);
 const HOME = { albums: 1248, playlists: 24, note: "", more: false, have: 1, random: saved(5), sleeves: {
@@ -116,7 +128,7 @@ const house = {
   here: { playing: false },
   full: { choose: true, rooms: ROOMS },
   on: ON,
-  setup: { version: "1.0.56" },
+  setup: { version: "1.0.57" },
   extras: {
     release: "1994-10-17", genre: "Alt. & Indie", bioUrl: "https://en.wikipedia.org/x", bioSource: "Wikipedia",
     bio: "Harbour Lights is the second studio album by the Night Ferries. It was recorded over one winter " +
@@ -131,7 +143,9 @@ const house = {
       "/api/zones": { json: { selected: null, zones: ROOMS } },
       "/api/spotify": { json: { connected: true, onDevice: true, library: true, hasClientId: true, addWhen: "now", waiting: [],
         returnTo: "http://127.0.0.1:8748/spotify" } },
-      "/api/spotify/library": { json: { matches: RECORDS.length, note: "", more: false, have: 1, items: RECORDS.map((_r, n) => saved(n)) } },
+      "/api/spotify/library": { json: inLibrary(u.searchParams) },
+      "/api/spotify/search": { json: { next: null, items: FOUND.map(([name, n, released, kind]) =>
+        ({ ...saved(n), uri: "spotify:album:" + name, album: name, artist: "The Night Ferries", released, kind, saved: false })) } },
       "/api/spotify/home": { json: HOME },
       "/api/spotify/played": { json: { items: [0, 3, 6, 2, 4, 1].map(saved) } },
       "/api/spotify/library/genres": { json: { counts: COUNTS, note: "", more: false, have: 1 } },
@@ -236,6 +250,10 @@ await page.click(".focus-chip[data-genre=jazz]:not([data-style])");
 await page.waitForSelector(".focus-chip[data-count]");
 await shot("library-focus");
 await page.click("#focus-clear");
+await page.click("#tab-search");
+await page.fill(".search-field input", "ferries");
+await page.waitForSelector("text=Tidewrack");
+await shot("search");
 await page.click("#tab-new");
 await page.click("#focus-open");
 await page.waitForSelector(".genre");

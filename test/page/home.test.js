@@ -58,7 +58,7 @@ test("the app opens on Home where Spotify is connected, with what is behind each
   await page.waitForSelector(".home-chance");
   await page.waitForSelector("#mini >> text=Cloud Cover");
   assert.deepEqual(await lit(page), ["Home"]);
-  assert.deepEqual(await page.locator(".foot-go:visible span").allTextContents(), ["Home", "Library", "Discover", "Settings"]);
+  assert.deepEqual(await page.locator(".foot-go:visible span").allTextContents(), ["Home", "Library", "Search", "Discover", "Settings"]);
   assert.deepEqual(await tiles(page), ["Recently played: On Spotify, any player", "Recently added: 17,631 albums",
     "Bookmarks: None yet", "Playlists: 1 playlist", "Discover: Records like yours", "Random albums: Out of your library"]);
   assert.deepEqual(await page.$$eval(".home-sleeves", (/** @type {HTMLElement[]} */ all) =>
@@ -188,6 +188,7 @@ test("what was played last is a wall, and a record goes back to it", async () =>
   await page.waitForSelector(".newtile >> nth=1");
   assert.deepEqual(await page.locator(".newtile-name").allTextContents(), ["Laughing Stock", "Spiderland"]);
   assert.equal(app.asked.filter((line) => line.includes("played")).length, 1, "Home has just asked");
+  assert.deepEqual(await page.locator(".newtile-why").allTextContents(), ["1994", "1994"]);
   await page.click(".newtile >> nth=1");
   await page.click("text=Save to Spotify");
   await page.waitForSelector("text=Saved to Spotify ✓");
