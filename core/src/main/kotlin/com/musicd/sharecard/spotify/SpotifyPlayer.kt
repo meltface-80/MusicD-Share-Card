@@ -3,6 +3,7 @@ package com.musicd.sharecard.spotify
 import com.musicd.sharecard.bool
 import com.musicd.sharecard.str
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Something that Spotify is open on: a phone, a speaker, a music player of its own. */
 internal data class Device(
@@ -121,11 +122,40 @@ internal class Told(val after: String, val songs: List<Upcoming>)
 internal class Moment(val device: Device?, val on: OnDevice?)
 
 /** What the person's Spotify is open on and what it plays. Only read. */
-internal class SpotifyPlayer(private val api: SpotifyApi) {
+internal class SpotifyPlayer(private val api: SpotifyApi, private val clock: () -> Long = System::currentTimeMillis) {
 
-    fun ask(): Moment = api.get(PLAYER).let { Moment(Device.of(it?.optJSONObject("device")), OnDevice.of(it)) }
+    private class Heard(val at: Long, val commands: Int, val moment: Moment)
+
+    @Volatile private var last: Heard? = null
+
+    private val commands = AtomicInteger()
+
+    /** What was heard before a command may no longer be so. */
+    fun commanded() {
+        commands.incrementAndGet()
+    }
+
+    fun ask(): Moment {
+        val before = commands.get()
+        val moment = api.get(PLAYER).let { Moment(Device.of(it?.optJSONObject("device")), OnDevice.of(it)) }
+        last = Heard(clock(), before, moment)
+        return moment
+    }
 
     fun now(): OnDevice? = ask().on
+
+    /** What Spotify has said a moment ago, with the song as far as it is by now, or null. */
+    fun known(): Moment? {
+        val heard = last?.takeIf { it.commands == commands.get() } ?: return null
+        val ago = clock() - heard.at
+        if (ago !in 0 until SAME_MOMENT_MS) return null
+        val on = heard.moment.on?.let { if (it.playing) it.copy(atMs = minOf(it.atMs + ago, it.lengthMs)) else it }
+        return Moment(heard.moment.device, on)
+    }
+
+    /** One answer is about every room, and they are all asked about at the same moment. */
+    @Synchronized
+    fun recent(): Moment = known() ?: ask()
 
     /** What follows, as far as Spotify tells: about twenty songs, in the order they will be played. */
     fun queue(): Told = api.get("$PLAYER/queue").let { said ->
@@ -147,5 +177,8 @@ internal class SpotifyPlayer(private val api: SpotifyApi) {
 
     companion object {
         const val PLAYER = "/me/player"
+
+        /** The rooms, the bar and the buttons all want to know at once. */
+        private const val SAME_MOMENT_MS = 2_000L
     }
 }

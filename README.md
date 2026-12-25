@@ -319,9 +319,9 @@ Tap the bar with what is playing. It is there for whatever Spotify plays on whic
 
 The arrow at the top left goes back to where you were.
 
-The next song is shown by itself as long as Spotify is open on this phone, because Android tells Share
-Card when it changes. If Spotify is closed here and the music is on another player, press **Home** to
-look again.
+The next song is shown by itself. When Spotify is closed on this phone and the music is on another
+player, Share Card looks when a song is over and when you come back to the app. A song you skip on the
+player itself shows up then. Press **Home** to look at once.
 
 **▶ beside a suggestion** plays that album now, from its first song. Discover has **Play now** for the
 same. If Spotify is not playing anywhere, you are asked where.

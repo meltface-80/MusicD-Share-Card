@@ -13,14 +13,13 @@ import com.musicd.sharecard.spotify.SpotifyStore
 import org.json.JSONObject
 
 /** The api of a phone whose Spotify plays the second song of Goo on a music player across the room. */
-internal class PlayingOnR7 {
+internal class PlayingOnR7(val store: SpotifyStore = FakeSpotify.signedIn()) {
 
     val spotify = FakeSpotify().apply {
         albums["goo"] = Triple("Goo", "Sonic Youth", 5)
         albums["dirty"] = Triple("Dirty", "Sonic Youth", 3)
         devices = listOf(R7, "Kitchen")
     }
-    val store = FakeSpotify.signedIn()
 
     init {
         play(2)
@@ -47,9 +46,15 @@ internal class PlayingOnR7 {
 
     val api = api()
 
-    fun buttons(album: String = "Goo", service: String = "spotify", from: String = ON_DEVICE): JSONObject = api.get(
-        "/api/spotify/player", mapOf("album" to album, "artist" to "Sonic Youth", "service" to service), from
-    ).json
+    /** Somebody looks again, some time after the last thing that happened. */
+    fun buttons(
+        album: String = "Goo", service: String = "spotify", from: String = ON_DEVICE,
+        more: Map<String, String> = emptyMap()
+    ): JSONObject {
+        spotify.now += LATER_MS
+        val asked = mapOf("album" to album, "artist" to "Sonic Youth", "service" to service) + more
+        return api.get("/api/spotify/player", asked, from).json
+    }
 
     fun send(path: String, vararg said: Pair<String, String>): Response {
         val body = JSONObject().put("album", "Goo").put("artist", "Sonic Youth")
@@ -61,6 +66,7 @@ internal class PlayingOnR7 {
 
     companion object {
         const val PIN = "482913"
+        const val LATER_MS = 3_000L
         const val R7 = "FiiO R7"
     }
 }

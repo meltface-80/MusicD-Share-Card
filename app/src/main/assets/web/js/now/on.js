@@ -13,6 +13,7 @@
  * @property {string} track
  * @property {number} atMs
  * @property {number} lengthMs
+ * @property {number | null} [nextMs] when to look again without being asked to, or null for not at all
  * @property {boolean} shuffle
  * @property {string} repeat "off", "context" or "track"
  * @property {number | null} volume
@@ -80,6 +81,7 @@ export function going(controls, playing = controls.playing) {
   const middle = playing ? "pause" : "play";
   return {
     ...controls, playing, atMs: place()?.at ?? controls.atMs,
+    nextMs: typeof controls.nextMs === "number" ? Math.max(0, controls.nextMs - (Date.now() - on.since)) : null,
     buttons: controls.buttons.map((b) => b.do === "play" || b.do === "pause" ? { ...b, do: middle } : b)
   };
 }

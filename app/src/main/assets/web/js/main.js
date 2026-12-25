@@ -8,6 +8,7 @@ import { showNewMusic } from "./discover.js";
 import { showHome } from "./home/screen.js";
 import { showLibrary } from "./library/screen.js";
 import { hasPlayer, offerLibrary } from "./library/tab.js";
+import { lookByItself } from "./now/again.js";
 import { startBar } from "./now/bar.js";
 import { follow, look } from "./now/follow.js";
 import { showRecord } from "./record.js";
@@ -30,6 +31,7 @@ zoneSel.addEventListener("change", () => {
   again(false);
 });
 startBar(() => showNow(wayBack()));
+lookByItself();
 
 /** Home afresh, with the bar under it asking what is on. */
 function goHome() {

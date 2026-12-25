@@ -158,6 +158,24 @@ measured by that.
 - How often an album was played, and in what quality it is, are not to be had from Spotify.
 - Both files are left out of backups, and gone when Spotify is disconnected.
 
+## How often it is asked
+
+The owner wanted the app to look by itself and Spotify's limits to hold. Spotify has two and publishes
+neither number: one for requests at one time, and a quota for each kind of request over a longer one.
+About sixty requests a minute have been answered on the owner's phone without a refusal.
+
+- `SpotifyTraffic` keeps what Spotify said (`Retry-After`), for everything in the app at once. Nothing
+  is sent before that time. A break of up to ten seconds is sat out; the card waits for none.
+- With `QUOTA_EXCEEDED` nothing is tried again, and only requests of that kind stop. Which kinds share a
+  quota is not told, so they are parted by what they are about.
+- `OwnLooks` is for what nobody pressed: sixty looks an hour, and none for a quarter of an hour after a
+  break, so that a press is never refused because of one. A look is one request, or two with a new album.
+- The next look is when the song is over and two seconds later. Spotify that still has the old song is
+  asked after 4, 8, 16, 32 and 64 seconds, and then no more.
+- A song skipped on the other player is seen when the old one would have been over, or on coming back.
+- The rooms, the bar and the buttons ask at the same moment, and share one answer (`SpotifyPlayer.recent`).
+- Settings → Diagnostics says how many requests there were within the hour, and every refusal.
+
 ## Hearing the last song
 
 - `SongWatcher` is told by Android when Spotify's media session changes its song. Nothing asks

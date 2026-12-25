@@ -1,9 +1,10 @@
 // @ts-check
-/* Going on with the music: told by the phone, and never by asking again and again. */
+/* Going on with the music as the phone tells of it. What it does not tell of is in again.test.js. */
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
 import { held, onPhone, pause, start } from "./support.js";
-import { R7, coming, controls, lookAgain, onR7, openOn, plays, words } from "./spotify-on.js";
+import { R7, coming, controls, lookAgain, openOn, plays, words } from "./spotify-on.js";
+import { askedOf, openWith as openAt, own } from "./phone.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
 let app;
@@ -11,57 +12,9 @@ before(async () => { app = await start(); });
 after(() => app.stop());
 afterEach(() => app.leave());
 
-/** A phone that tells when its music moves on, as the server passes it on. @param {any} rooms */
-function phone(rooms) {
-  let have = 4;
-  /** @type {(() => void)[]} */
-  let waiting = [];
-  return {
-    /** What it plays itself. @type {any} */
-    here: null,
-    /** What the rooms play, once that is not what the page was opened with. @type {any} */
-    full: null,
-    /** @param {boolean} [isNews] false where the wait was long enough, and nothing happened */
-    tell(isNews = true) {
-      if (isNews) have++;
-      for (const go of waiting) go();
-      waiting = [];
-    },
-    /** @param {URL} u */
-    async answer(u) {
-      if (u.pathname === "/api/now-playing" && u.searchParams.has("here") && this.here) return { json: this.here };
-      if (u.pathname === "/api/now-playing" && !u.searchParams.has("here") && this.full) return { json: this.full };
-      if (u.pathname === "/api/zones" && rooms) return { json: { selected: null, zones: rooms } };
-      if (u.pathname !== "/api/changes") return undefined;
-      if (u.searchParams.get("have") === String(have)) await new Promise((resolve) => { waiting.push(() => resolve(null)); });
-      return { json: { have, follows: true } };
-    }
-  };
-}
-
-/** @param {any} [at] @param {any} [house] `account.connected` says whether Spotify is @param {any} [rooms] */
-async function openWith(at, house = {}, rooms) {
-  const its = phone(rooms);
-  const isOff = house.account?.connected === false;
-  const opened = await openOn(app, at, { ...house, answer: (_, u) => isOff && u.pathname === "/api/spotify"
-    ? { json: house.account } : its.answer(u) }, isOff ? { before: undefined } : {});
-  return { ...opened, its };
-}
-
-/** What was asked, without the waiting and what a new record is looked up for. */
-const asked = () => app.asked.filter((line) => /now-playing|player|zones/.test(line)).map((line) => line.replace("GET /api/", ""));
-
-const own = { ...onR7, zone: { uid: "android:this", name: "", source: "" }, source: "" };
-
-/** What Android's WebView and a browser say when somebody goes to another app and comes back. @param {any} page */
-const leaveAndReturn = (page) => page.evaluate(() => {
-  for (const isHidden of [true, false]) {
-    Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
-    document.dispatchEvent(new Event("visibilitychange"));
-    window.dispatchEvent(new Event(isHidden ? "blur" : "focus"));
-    window.dispatchEvent(new Event(isHidden ? "pagehide" : "pageshow"));
-  }
-});
+/** @param {[any?, any?, any?]} its */
+const openWith = (...its) => openAt(app, ...its);
+const asked = () => askedOf(app);
 
 test("the phone tells of the next song, and only the phone and Spotify are asked about it", async () => {
   const { page, said, its } = await openWith();
@@ -158,8 +111,8 @@ test("while a button is being answered, what the phone tells is not asked about"
   assert.equal(await page.locator(".np .play").count(), 1);
 });
 
-test("coming back is not a request, and neither is a song that is over", async () => {
-  const { page, its } = await openWith({ first: controls(true, { atMs: 9500, lengthMs: 10_000 }) });
+test("one question waits for the phone, and no news is asked about nowhere", async () => {
+  const { page, its } = await openWith();
   await page.waitForSelector(".np .pause");
   await page.waitForFunction(() => performance.getEntriesByName(location.origin + "/api/changes").length === 1);
   await pause(100);
@@ -171,12 +124,7 @@ test("coming back is not a request, and neither is a song that is over", async (
   app.asked.length = 0;
   its.tell(false);
   await pause(300);
-  assert.deepEqual(app.asked, ["GET /api/changes?have=4"], "no news is asked about nowhere");
-  app.asked.length = 0;
-  await leaveAndReturn(page);
-  await pause(2500);
-  assert.deepEqual(app.asked, []);
-  assert.equal(await page.textContent(".seek-times"), "0:100:10", "the clock stands at the end");
+  assert.deepEqual(app.asked, ["GET /api/changes?have=4"]);
 });
 
 test("in a room somebody chose, only its own music is followed", async () => {

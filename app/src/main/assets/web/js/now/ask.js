@@ -4,7 +4,7 @@ import { zoneSel, zoneWrap } from "../dom.js";
 import { state } from "../state.js";
 import { getJson, isAborted } from "../net.js";
 import { hasPlayer } from "../library/tab.js";
-import { isRecord, isSameRecord, nowOn, on } from "./on.js";
+import { going, isRecord, isSameRecord, nowOn, on } from "./on.js";
 
 /**
  * Asks what is playing until the server says that an answer is the last word: first this phone,
@@ -12,12 +12,15 @@ import { isRecord, isSameRecord, nowOn, on } from "./on.js";
  * searched. Each answer is shown as it comes, and `show` says null when nobody is waiting any more.
  * @param {boolean} force @param {RequestInit} signal
  * @param {(playing: any) => Promise<void> | null} show
+ * @param {boolean} [isItself] nobody has pressed anything
  */
-export async function answers(force, signal, show) {
+export async function answers(force, signal, show, isItself = false) {
   let isAsked = false;
   const tell = (/** @type {any} */ playing) => {
+    // Where Spotify is paused stays on the screen, unless something plays elsewhere.
+    const isLess = isItself && !!on.controls && !(isRecord(playing) && playing.playing);
     // Nothing yet is not nothing: the next answer may have more to say.
-    if (isRecord(playing) || playing.settled !== false) isAsked = hear(playing, isAsked);
+    if (!isLess && (isRecord(playing) || playing.settled !== false)) isAsked = hear(playing, isAsked, isItself);
     return show(playing);
   };
   const here = zoneSel.value ? { settled: false } : await askHere(signal);
@@ -39,13 +42,14 @@ export async function answers(force, signal, show) {
 
 /**
  * @param {any} playing @param {boolean} isAsked whether Spotify has been asked in this look
+ * @param {boolean} isItself
  * @returns {boolean} whether it has now
  */
-function hear(playing, isAsked) {
+function hear(playing, isAsked, isItself) {
   const isSame = isSameRecord(on.playing, playing);
   if (!isRecord(playing)) nextTurn();
   nowOn(isSame ? { playing } : { playing, controls: null, isAsking: false });
-  if (isRecord(playing) && !(isSame && isAsked)) askControls();
+  if (isRecord(playing) && !(isSame && isAsked)) askControls({ isItself });
   return isRecord(playing);
 }
 
@@ -59,11 +63,12 @@ export const isLastTurn = (mine) => mine === turn;
 
 /**
  * What Spotify would do for the record that is on. What this phone has just told of is waited for,
- * because Spotify may be a moment behind it.
- * @param {{ track?: string, playing?: boolean }} [told]
- * @returns {Promise<boolean>} whether there is anything
+ * because Spotify may be a moment behind it. Where nobody has pressed anything the server may say
+ * that it did not look, and then all stays as it is.
+ * @param {{ track?: string, playing?: boolean, isItself?: boolean }} [told]
+ * @returns {Promise<boolean | null>} whether there is anything, or null where nobody looked
  */
-export async function askControls({ track, playing } = {}) {
+export async function askControls({ track, playing, isItself = false } = {}) {
   if (!hasPlayer() || !isRecord(on.playing)) return false;
   if (on.isPressing) return true;
   const mine = nextTurn();
@@ -71,15 +76,28 @@ export async function askControls({ track, playing } = {}) {
   const params = new URLSearchParams({ album: album || "", artist: artist || "", service: service || "" });
   if (track) params.set("heard", track);
   if (playing !== undefined) params.set("playing", playing ? "1" : "0");
+  if (isItself) {
+    params.set("itself", "1");
+    params.set("uri", on.controls?.uri || "");
+    if (zoneSel.value) params.set("zone", zoneSel.value);
+  }
   nowOn({ isAsking: true });
-  let controls;
+  let answer;
   try {
-    controls = await getJson("/api/spotify/player?" + params);
+    answer = await getJson("/api/spotify/player?" + params);
   } catch {
-    controls = { shown: false };
+    answer = isItself ? { looked: false, nextMs: null } : { shown: false };
   }
   if (!isLastTurn(mine)) return true;
-  nowOn({ controls: controls.shown ? controls : null, isAsking: false });
+  if (answer.looked === false) {
+    nowOn({ controls: on.controls && { ...going(on.controls), nextMs: answer.nextMs }, isAsking: false });
+    return null;
+  }
+  const { card, ...controls } = answer;
+  nowOn({
+    controls: controls.shown ? { saved: on.controls?.saved, ...controls } : null, isAsking: false,
+    ...(card ? { playing: card } : {})
+  });
   return controls.shown;
 }
 

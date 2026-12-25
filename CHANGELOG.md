@@ -3,6 +3,16 @@
 What changed in each version, newest first. Versions before 1.0.30 are in the
 [commit history](https://github.com/meltface-80/MusicD-Share-Card/commits/main).
 
+## 1.0.54
+
+- **The app keeps up by itself.** It looks at what is on when you come back to it, and when a song is
+  over. Before, music on another player stayed at the old song until you pressed **Home**.
+- It does not look while it is out of sight, and by itself never more than sixty times an hour.
+- **Spotify's limits are kept.** When Spotify says it was asked too often, nothing more is sent until the
+  time it gives, and the message says how long that is.
+- Fewer requests than before: a new song on this phone is no longer looked up while you use another app.
+- Settings → Diagnostics says how often Spotify was asked within the hour.
+
 ## 1.0.53
 
 - **Change the queue.** Open **Queue** behind Now playing and press **Change**. The cross takes a song

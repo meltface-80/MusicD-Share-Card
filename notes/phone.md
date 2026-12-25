@@ -45,10 +45,12 @@ shell copies them into plain data and `:core` decides.
 - The page waits on `/api/changes`, and `PhoneMusic` answers when Android tells of another song, a
   pause or music that goes on. So nothing is asked again and again. It stops listening when no
   page waits, and a change that was missed is what the next question is answered with.
-- Coming back to the app asks nothing, and neither does a song that runs out: the owner's rule is that
-  nothing is asked on a timer or on a return. So the page goes on following behind other apps, and is
-  right when somebody returns. One question is held for five minutes, to have few of them. Chromium
-  holds that long; Android's WebView has not been tried.
+- What Android does not tell of, because the music is on another player, is looked at when somebody
+  comes back and when the song is over. The owner asked for that, within Spotify's limits: see "How
+  often it is asked" in [spotify.md](spotify.md).
+- Behind other apps the page goes on following this phone, which costs nothing. One question is held
+  for five minutes, to have few of them. Chromium holds that long; Android's WebView has not been tried.
+- A WebView counts as seen while its window is. That is Chromium's word for it, and not seen on a phone.
 - What the phone tells is not taken for a room that was chosen, unless that is its own, or Spotify's,
   which plays one thing at a time. No speaker is asked because this phone went on.
 - One song is told several times over, as its cover and its length arrive. The same title, still
