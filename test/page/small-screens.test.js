@@ -23,6 +23,9 @@ const withPlayer = { ...house, here: { ...onPhone, service: "spotify", zone: { .
       random: { uri: "spotify:album:r", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
         released: "1991", isPlaylist: false, saved: true } } },
     "/api/spotify/played": { json: { signIn: true } },
+    "/api/spotify/queue": { json: { waiting: [], note: "Shuffle is on, and Spotify tells only these songs.", next: [1, 2, 3].map((n) =>
+      ({ uri: "spotify:track:" + n, title: "A song with a name that goes on for longer than the screen is wide", album: "",
+        artist: "A long list / Of acts / On it", lengthMs: 3_725_000, can: n > 1 })) } },
     "/api/spotify/library": { json: { matches: 2, note: "", more: false, have: 1, items: [
       { uri: "spotify:album:a", album: "An album with a name that is longer than most", artist: "A long list / Of acts / On it",
         released: "1991", isPlaylist: false, saved: true },
@@ -100,6 +103,13 @@ for (const [width, height, fits] of /** @type {[number, number, boolean][]} */ (
     const beside = await page.locator(".sheet-panel").boundingBox();
     assert.ok(beside.y > 60, "there is nowhere left to put them away");
     await page.keyboard.press("Escape");
+    await page.click(".np-tab >> nth=1");
+    await page.waitForSelector(".queue-edit");
+    assert.deepEqual(await cutOff(page), [], "the queue");
+    await page.click(".queue-edit");
+    assert.deepEqual(await cutOff(page), [], "changing it");
+    assert.ok((await page.locator(".queue-list .queue-words >> nth=0").boundingBox()).width > 70, "the names have no room");
+    await page.click(".queue-cancel");
 
     await page.click('[aria-label="Share card"]');
     await page.waitForSelector(".sim-row button");

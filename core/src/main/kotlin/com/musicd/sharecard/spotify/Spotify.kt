@@ -40,7 +40,11 @@ class Spotify(
     internal val remote = SpotifyRemote(web, player, store, pause)
 
     private val waiting = Waiting(store)
-    private val queue = SpotifyQueue(web, albums, store, waiting, ::listen)
+    private val lineUp = SpotifyLineUp(web, store, System::currentTimeMillis)
+    private val queue = SpotifyQueue(web, albums, store, waiting, lineUp, ::listen)
+
+    /** The songs that are to come, and changing them. */
+    internal val upNext = SpotifyUpNext(web, player, SpotifyLists(web, albums), remote, waiting, lineUp)
     private val lastSong = LastSong(songs, waiting, ::later, queue::songStarted)
 
     private val timer = Executors.newSingleThreadScheduledExecutor { r ->
@@ -101,7 +105,8 @@ class Spotify(
     internal fun addressOf(album: String, artist: String): String = albums.addressOf(album, artist)
         ?: throw SpotifyRefused("Spotify does not have \"$album\" by $artist.")
 
-    internal fun attempts(): List<String> = queue.attempts() + remote.attempts() + library.attempts()
+    internal fun attempts(): List<String> =
+        queue.attempts() + upNext.attempts() + remote.attempts() + library.attempts()
 
     private companion object {
         const val CARD_S = 4L

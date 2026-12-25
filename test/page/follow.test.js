@@ -2,7 +2,7 @@
 /* Going on with the music: told by the phone, and never by asking again and again. */
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
-import { onPhone, pause, start } from "./support.js";
+import { held, onPhone, pause, start } from "./support.js";
 import { R7, coming, controls, lookAgain, onR7, openOn, plays, words } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
@@ -146,11 +146,14 @@ test("a speaker the phone steers keeps its name, which the phone does not know",
 });
 
 test("while a button is being answered, what the phone tells is not asked about", async () => {
-  const { page, its } = await openWith({ press: async () => { await pause(500); return controls(false); } });
+  const answer = held();
+  const { page, its } = await openWith({ press: async () => { await answer.until; return controls(false); } });
   await page.click(".np .pause");
   app.asked.length = 0;
   its.tell();
-  await pause(800);
+  await pause(300);
+  answer.letGo();
+  await pause(300);
   assert.deepEqual(asked(), []);
   assert.equal(await page.locator(".np .play").count(), 1);
 });

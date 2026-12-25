@@ -2,8 +2,6 @@ package com.musicd.sharecard.spotify
 
 import com.musicd.sharecard.library.AttemptLog
 import com.musicd.sharecard.meta.urlEncode
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
  * Puts a record after the one Spotify is playing.
@@ -18,6 +16,7 @@ internal class SpotifyQueue(
     private val albums: SpotifyAlbums,
     private val store: SpotifyStore,
     private val waiting: Waiting,
+    private val lineUp: SpotifyLineUp,
     /** Hears of every song from now on. False where Android does not allow it. */
     private val listen: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis
@@ -80,17 +79,9 @@ internal class SpotifyQueue(
 
     /** The same second of the same song, with the rest of its album and then the records behind it. */
     private fun startAgain(place: Place, records: List<Record>): Outcome {
-        val next = place.next?.songs.orEmpty() + records.flatMap { it.songs }
-        val now = place.now
-        val at = now.atMs + (clock() - now.readAt)
-        val ending = now.lengthMs > 0 && now.lengthMs - at < ENDING_MS
-        val songs = if (ending) next else listOf(now.song.uri) + next
-        api.put(
-            "/me/player/play",
-            JSONObject().put("uris", JSONArray(songs)).put("position_ms", if (ending) 0L else at)
-        )
-        store.change { it.copy(linedUp = LinedUp(songs, at = clock()), waiting = emptyList()) }
-        notes.note("${named(records)}: started again at ${at / 1000} s, with ${songs.size} songs")
+        val done = lineUp.goOn(place.now, place.next?.songs.orEmpty() + records.flatMap { it.songs })
+        store.change { it.copy(waiting = emptyList()) }
+        notes.note("${named(records)}: $done")
         return Outcome(true, ADDED, "")
     }
 
@@ -160,8 +151,5 @@ internal class SpotifyQueue(
         const val WAITS = "Waits for the last song"
         const val CANNOT_HEAR = "Android does not let this app see what the phone is playing, so it would not " +
             "know when the last song starts. Allow it, or choose Straight away in Settings → Spotify."
-
-        /** So near its end a song would be over before Spotify had started it again. */
-        const val ENDING_MS = 2_000
     }
 }

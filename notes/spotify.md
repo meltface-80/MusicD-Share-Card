@@ -82,6 +82,29 @@ the documentation like the rest. Pause and play have been seen to work with the 
 - None of the dials, nor the queue, has been seen with the real Spotify yet.
 - Not known: what becomes of songs in Spotify's own queue when another album is started.
 
+## Changing the queue
+
+The owner asked why it could not be done. Spotify has no call to take a song out of its queue or to
+move one, so a change is a new start: the same song at the same second, and the songs as they are
+wanted behind it (`SpotifyUpNext`, `SpotifyLineUp`). One start for all changes, because each is heard.
+
+- Spotify tells twenty songs, and a list started with those alone would end there. The rest is read
+  from the album, the playlist or the songs with a heart (`SpotifyLists`), or known from the last
+  start. `UpNext` finds the songs that are told in it, and what is left after them goes along.
+- Songs put into Spotify's own queue come first and are in nobody's list. They stay whatever is
+  started, so they are shown apart. Those after the list are what Spotify goes on with by itself.
+- Its own playlists answer 404 to an app, and shuffled it tells no order. Then only what is told can
+  be kept, and that is said before anything is changed.
+- The songs somebody saw come with the change, and what has been played since is let go of. When they
+  are not found any more nothing is done, and the answer is how it is now.
+- When nothing is left after the song, records that wait for the last song go along: nobody would
+  hear that one start.
+- Going to a song starts the list at its place, so what follows stays. In a shuffled list, in the
+  songs with a heart and in Spotify's own queue it is Next, as often as it takes.
+- At most 500 songs are given at a time. Spotify names no limit.
+- None of this has met the real Spotify. To look at first: whether `uris` keeps the second, how long
+  the gap is, and whether a playlist's places count songs that cannot be played, as is taken here.
+
 ## The library
 
 The owner asked to save to it and to choose and play from it, and then for Mandarin's focus,

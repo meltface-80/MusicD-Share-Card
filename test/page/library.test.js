@@ -2,7 +2,7 @@
 /* The person's Spotify library: the tab, choosing from it and playing it, and the heart on Now playing. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { onPhone, pause, start } from "./support.js";
+import { onPhone, held, pause, start } from "./support.js";
 import { ACCOUNT, controls, openOn } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
@@ -318,9 +318,11 @@ test("the heart says whether the album is saved, saves it, and goes back when it
   await page.click('.np .heart[aria-pressed="false"]');
   await page.waitForSelector('.np .heart[aria-pressed="true"]');
   assert.deepEqual(sent, [["save", { album: "Ensoulment", artist: "The The", uri: "spotify:album:e", saved: true }]]);
-  said.press = async () => { await pause(300); return { status: 400, json: { error: "Spotify said no." } }; };
+  const answer = held();
+  said.press = async () => { await answer.until; return { status: 400, json: { error: "Spotify said no." } }; };
   await page.click(".np .heart");
   assert.equal(await page.getAttribute(".np .heart", "aria-pressed"), "false", "seen at once");
+  answer.letGo();
   await page.waitForSelector("text=Spotify said no.");
   assert.equal(await page.getAttribute(".np .heart", "aria-pressed"), "true");
 

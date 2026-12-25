@@ -18,7 +18,7 @@ import { askWhere } from "./where.js";
  * @property {string | null} selected the room the server remembers now
  *
  * @typedef {Told & Controls} Answer
- * @typedef {{ do?: string, to?: string, device?: string }} What
+ * @typedef {{ do?: string, to?: string, device?: string, was?: string[], at?: number }} What
  */
 
 /** @param {import("./on.js").Press} what */
@@ -29,6 +29,9 @@ export function press(what) {
 
 /** @param {import("./on.js").Dial} dial @param {string} to @param {Partial<Controls>} seen what it is then */
 export const turnTo = (dial, to, seen) => tell("player", { do: dial, to }, seen);
+
+/** Goes to the song that is `at` that place among those somebody `was` shown. @param {string[]} was @param {number} at */
+export const goTo = (was, at) => tell("go-to", { was, at }, {});
 
 /** Which players there are is asked when somebody wants to know: Spotify changes their addresses. */
 export async function choosePlayer() {

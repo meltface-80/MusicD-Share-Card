@@ -21,6 +21,8 @@ const ICONS = {
   repeat: [DRAWN, '<path d="M5 11V9a2 2 0 0 1 2-2h11M16 5l2 2-2 2M19 13v2a2 2 0 0 1-2 2H6M8 19l-2-2 2-2"/>'],
   list: [DRAWN, '<path d="M4 7h11M4 12h11M4 17h7M18 7v9"/><circle cx="16.5" cy="16.5" r="1.8"/>'],
   disc: [DRAWN, '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>'],
+  cross: [DRAWN, '<path d="M7 7l10 10M17 7L7 17"/>'],
+  grip: [DRAWN, '<path d="M6 9h12M6 15h12"/>'],
   again: [DRAWN, '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v5h-5"/>']
 };
 

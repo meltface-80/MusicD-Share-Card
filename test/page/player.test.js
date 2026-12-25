@@ -2,7 +2,7 @@
 /* What is pressed on Now playing: Spotify's buttons and dials, the player it goes to, and a record played now. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { inKitchen, onPhone, pause, start } from "./support.js";
+import { held, inKitchen, onPhone, pause, start } from "./support.js";
 import { DEVICES, R7, controls, lookAgain, nextUp, openOn, plays, words } from "./spotify-on.js";
 
 /** @type {Awaited<ReturnType<typeof start>>} */
@@ -46,11 +46,13 @@ test("the buttons are those the server names, and none when it names none", asyn
 });
 
 test("a press is seen at once, and goes back with the reason when it is refused", async () => {
-  const { page, sent, said } = await openOn(app, { press: async () => { await pause(400); return controls(false); } });
+  const answer = held();
+  const { page, sent, said } = await openOn(app, { press: async () => { await answer.until; return controls(false); } });
   await page.click(".np .pause");
   assert.equal(await page.locator(".np .play").count(), 1, "before the answer");
   app.asked.length = 0;
   await lookAgain(page);
+  answer.letGo();
   await pause(500);
   assert.deepEqual(app.asked.filter((line) => line.includes("GET /api/spotify/player")), [], "the answer to the press says it");
   assert.equal(await page.locator(".np .play").count(), 1);

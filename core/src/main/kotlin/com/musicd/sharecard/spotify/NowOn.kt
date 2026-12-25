@@ -25,7 +25,9 @@ internal data class NowOn(
     val shuffled: Boolean,
     val atMs: Long,
     val lengthMs: Long,
-    val readAt: Long
+    val readAt: Long,
+    /** What plays starts over when it is through. */
+    val repeats: Boolean = false
 ) {
 
     /**
@@ -63,7 +65,8 @@ internal data class NowOn(
                 album = item.optJSONObject("album")?.str("uri").orEmpty(),
                 playing = json.bool("is_playing"),
                 shuffled = json.bool("shuffle_state") || json.bool("smart_shuffle"),
-                atMs = json.optLong("progress_ms"), lengthMs = item.optLong("duration_ms"), readAt = readAt
+                atMs = json.optLong("progress_ms"), lengthMs = item.optLong("duration_ms"), readAt = readAt,
+                repeats = json.str("repeat_state") == "context"
             )
         }
     }
